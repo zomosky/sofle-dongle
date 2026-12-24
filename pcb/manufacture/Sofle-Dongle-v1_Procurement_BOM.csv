@@ -1,0 +1,18 @@
+﻿Comment,Designator,Footprint,LCSC Part #,Quantity,Notes
+100R,R_BL1,R0603,C22775,1,ST7789 backlight PWM series damping resistor
+100k,"R_RGB_PU,R_BL2",R0603,C25803,2,Gate pull-up keeping Q_RGB AO3401A strictly OFF (0.000mA) during boot/deep sleep
+100nF,"C5,C6,C4,C2,C3",C0603,C14663,5,Local 100nF decoupling capacitor on VCC_RGB for upper halo LEDs (LED1/LED8/LED9)
+10k,R_FL_CS,R0603,C25804,1,W25Q128 /CS pull-up
+10uF,C1,C0805,C15850,1,Official C15850 0805 10uF bulk decoupling capacitor on VCC
+330R,"R_RGB_DIN,R_LED_EXP",R0603,C23138,2,330R series damping & anti-backfeed protection resistor on SK6812MINI-E data line
+A1254WR-S-2P,CN1,CONN_MX125_2P_SMD,C272975,1,Official C272975 A1254WR-S-2P 1.25mm 2P LiPo socket with MP1/MP2 hold-down tabs (cable entry faces +Y)
+ALPS_SSSS811101,SW_PWR,ALPS_SSSS811101_SMD,C109335,1,"Official C109335 ALPS SSSS811101 (300mA) side slide switch on right flank (UP=ON Pin 1-2, 4x GND anchor tabs)"
+AO3401A,Q_RGB,SOT23_3,C15127,1,"Official C15127 AO3401A P-MOSFET high-side RGB power gate (P1.04 LOW=ON, HIGH/Hi-Z=0.000mA OFF)"
+CPG135001S30,SW1,Kailh_Choc_V1_Hotswap,C5333465,1,"Official C5333465 Kailh Choc V1 hot-swap socket on Bottom matching fixed PG1350 NPTH holes centered at (38.5, 9.2)"
+HDR_2x4_2.54mm_EXP,J_EXP,HDR_2x4_2.54mm_SMD,C9900022998,1,"Official C9900022998 2x4P 2.54mm SMD expansion header (DNP by default, rear shell sealed solid)"
+K2-1114SA-A4SW-06,RSW1,SW_SIDE_K2_1114,C136662,1,Official C136662 K2-1114SA-A4SW-06 side-actuated SMD reset switch (4.8x3.5x1.65mm) on upper-right flank
+PZ254V-11-08P,J_LCD,HDR_1x8_2.54mm,C492407,1,Official C492407 1x8P 2.54mm header for GMT020-02-8P 2.0in ST7789V (GND-VCC-SCL-SDA-RES-DC-CS-BLK)
+ProMicro_nRF52840,U1,ProMicro_24P_PTH,USER_PROMICRO_NRF52840,1,"Horizontal on -Z (rot=270 FIXED): USB-C exits left edge x=0 cleanly, chips face outward toward rear shield"
+SK6812MINI-E,"LED1,LED2,LED3,LED4,LED5,LED6,LED7,LED8,LED9",LED_SK6812MINI_E,C5149201,9,"Top-right brow halo (TOP, shines back into translucent CRT top-right dome; +1.9mm clear behind LCD)"
+SMD_Tact_3x4x2,"SW2,SW3,SW4",SW_SMD_4x4,C26638,3,Official C26638 3x4x2 SMD tactile switch K2 (ESC / Interrupt)
+W25Q128JVSIQ,U2,SOIC8_208MIL,C97521,1,"Official C97521 Winbond W25Q128JVSIQ 16MB SPI NOR Flash (SOIC-8 208mil, rot=90 on Bottom)"

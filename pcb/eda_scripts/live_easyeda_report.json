@@ -1,0 +1,72 @@
+{
+  "project": "Sofle-Dongle-v1-Mac",
+  "startedAt": "2026-12-15 20:25:23",
+  "init": {
+    "projectUuid": "63b7eb5b9571580e8bbc766af831f53e9d17f0387ebaf0a4a83d217bb1513e3d",
+    "projectName": "/Sofle-Dongle-v1-Mac",
+    "boardName": "Board1",
+    "schematicUuid": "0328195c5d3b8a01",
+    "schematicPageUuid": "acd0973f5d903d2a",
+    "pcbUuid": "1a9a8b96dfb647e7"
+  },
+  "library": {
+    "official_lcsc_count": 16,
+    "official_lcsc_3d_count": 16,
+    "custom_count": 3,
+    "promicro_3d": "ProMicro_nRF52840.step|<LCEDA-Pro>/libraries"
+  },
+  "schematic": {
+    "saved": true,
+    "schDrcPass": true,
+    "components": 37
+  },
+  "pcb": {
+    "outline": {
+      "pcbUuid": "1a9a8b96dfb647e7",
+      "segs": 28
+    },
+    "import": {
+      "created": 37,
+      "moved": 37,
+      "padsBound": 134,
+      "has3d": 33,
+      "npthHoles": 5
+    },
+    "placement": {
+      "created": 37,
+      "moved": 37,
+      "padsBound": 134,
+      "has3d": 33,
+      "npthHoles": 5
+    },
+    "live_pad_count": 139,
+    "routing": {
+      "total_nets": 33,
+      "routed_nets": 33,
+      "failed_nets": [],
+      "track_count": 667,
+      "via_count": 124,
+      "gnd_stitch_vias": 21
+    },
+    "pours": {
+      "topOk": true,
+      "botOk": true,
+      "silkOk": 13
+    },
+    "drc": {
+      "pcbUuid": "1a9a8b96dfb647e7",
+      "ratlines": 0,
+      "totalErr": 0,
+      "drcPass": true,
+      "breakdown": [],
+      "saved": true,
+      "netlistAudit": {
+        "sch_refs": 37,
+        "pcb_refs": 37,
+        "only_in_sch": [],
+        "only_in_pcb": [],
+        "pin_diffs": []
+      }
+    }
+  }
+}

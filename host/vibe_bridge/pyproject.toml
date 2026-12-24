@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sofle-vibe-bridge"
+version = "0.1.0"
+description = "Dual-channel (USB CDC-ACM + BLE GATT) Vibe Coding bridge & W25Q128 CJK font flasher for Sofle-Dongle v1"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyserial>=3.5",
+    "bleak>=0.22.0",
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+vibe-bridge = "vibe_bridge.cli:main"
+vibe-ctl = "vibe_bridge.cli:ctl_main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vibe_bridge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

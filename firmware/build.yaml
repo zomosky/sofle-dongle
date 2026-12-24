@@ -1,0 +1,25 @@
+# ZMK standard build matrix — Sofle-Dongle v1 Standalone 1-to-2 Kit
+include:
+  # --- Sofle-Dongle v1 Central Receiver (2.0" ST7789V + W25Q128 + 9x SK6812MINI-E + ZMK Studio) ---
+  - board: nice_nano@2.0.0//zmk
+    shield: sofle_dongle
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DZMK_EXTRA_MODULES=/workspace/module
+    artifact-name: sofle_v21_dongle_studio
+
+  # --- Sofle Left Half (Peripheral for Dongle Mode) ---
+  - board: nice_nano@2.0.0//zmk
+    shield: sofle_left
+    cmake-args: -DCONFIG_ZMK_SPLIT_ROLE_CENTRAL=n -DCONFIG_ZMK_SPLIT_BLE_PERIPHERAL_STACK_SIZE=1536 -DZMK_EXTRA_MODULES=/workspace/module
+    artifact-name: sofle_v21_left_periph
+
+  # --- Sofle Right Half (Peripheral for Dongle Mode) ---
+  - board: nice_nano@2.0.0//zmk
+    shield: sofle_right
+    cmake-args: -DZMK_EXTRA_MODULES=/workspace/module
+    artifact-name: sofle_v21_right_periph
+
+  # --- Bonding Reset Utility ---
+  - board: nice_nano@2.0.0//zmk
+    shield: settings_reset
+    artifact-name: sofle_v21_settings_reset

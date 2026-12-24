@@ -1,0 +1,8 @@
+# Copyright (c) 2026 Sofle RGB v2.1 Improved
+# SPDX-License-Identifier: MIT
+
+description: Sofle-Dongle Vibe Coding & Control Behavior
+
+compatible: "zmk,behavior-sofle-vibe"
+
+include: one_param.yaml

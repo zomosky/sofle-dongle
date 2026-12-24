@@ -1,0 +1,388 @@
+/*
+ * Copyright (c) 2026 Sofle RGB v2.1 Improved — Sofle-Dongle v1 (Rev 2.2.1 2.0" ST7789V IPS + 9x SK6812MINI-E)
+ * SPDX-License-Identifier: MIT
+ *
+ * Hardware pin mapping (ProMicro nRF52840 / nice!nano v2, Rev 2.2.1 verified PCB):
+ *   - 2.0" ST7789V 320x240 IPS SPI (GMT020-02-8P, 4:3 Macintosh CRT) + W25Q128JV 16MB Flash (shared SPI3):
+ *       * SPI3 MOSI (SDA): P0.17 (D2,  Pin 5)
+ *       * SPI3 SCK  (SCL): P0.20 (D3,  Pin 6)
+ *       * SPI3 MISO (DO):  P0.06 (TX0, Pin 1, pure point-to-point W25Q128JV DO)
+ *       * LCD CS    (CS0): P1.13 (D15, Pin 16, active-LOW)
+ *       * Flash CS  (CS1): P0.31 (A3,  Pin 20, active-LOW, 10k pull-up to VCC)
+ *       * LCD DC    (DC):  P1.15 (A0,  Pin 17, active-HIGH)
+ *       * LCD Reset (RES): P0.02 (A1,  Pin 18, active-LOW)
+ *       * LCD BL    (BLK): P0.29 (A2,  Pin 19, PWM2 Ch0 active-HIGH)
+ *       * VCC:             EXT_POWER (P0.13) switched 3.3V rail (0.000 mA in 1h deep sleep!)
+ *   - SW1 (Kailh Choc V1):         P0.08 (RX1)  -> RC(5,0) [pos 60], wakeup-source
+ *   - SW2 (Microswitch K2):        P0.22 (D4)   -> RC(5,1) [pos 61], wakeup-source
+ *   - SW3 (Microswitch K3):        P0.24 (D5)   -> RC(5,2) [pos 62], wakeup-source
+ *   - SW4 (Microswitch K4):        P1.00 (D6)   -> RC(5,3) [pos 63], wakeup-source
+ *   - 9x SK6812MINI-E 360-deg Rainbow Ring (LED1..LED9, C5149201):
+ *       * SPI2 MOSI (DIN): P0.11 (D7,  Pin 10, via 330R R_RGB_DIN, high-freq safe)
+ *       * SPI2 SCK (dummy):P1.11 (D14, Pin 15, NC on PCB, high-freq safe; required by nRF52840 SPIM2)
+ *       * Power Gate Q_RGB:P1.04 (D8,  Pin 11, AO3401A P-MOSFET, active-LOW, 100k pull-up -> 0.000 mA OFF)
+ *       * LED9 DOUT -> R_LED_EXP (330R) -> J_EXP Pin 5 (optional external strip cascade)
+ */
+
+#include <dt-bindings/zmk/matrix_transform.h>
+#include <dt-bindings/led/led.h>
+#include <zephyr/dt-bindings/pwm/pwm.h>
+#include <zephyr/dt-bindings/mipi_dbi/mipi_dbi.h>
+#include <physical_layouts.dtsi>
+
+/ {
+    chosen {
+        zephyr,display = &lcd_st7789;
+        zmk,kscan = &kscan0;
+        zmk,physical-layout = &sofle_dongle_layout;
+    };
+
+    /* 64-key physical layout for ZMK Studio: 60 Sofle keys + 4 Dongle keys below */
+    sofle_dongle_layout: sofle_dongle_layout {
+        compatible = "zmk,physical-layout";
+        display-name = "Sofle + Dongle";
+        transform = <&dongle_transform>;
+        kscan = <&kscan0>;
+
+        keys  //                     w   h    x    y     rot    rx    ry
+            = <&key_physical_attrs 100 100    0   37       0     0     0>
+            , <&key_physical_attrs 100 100  100   37       0     0     0>
+            , <&key_physical_attrs 100 100  200   12       0     0     0>
+            , <&key_physical_attrs 100 100  300    0       0     0     0>
+            , <&key_physical_attrs 100 100  400   12       0     0     0>
+            , <&key_physical_attrs 100 100  500   24       0     0     0>
+            , <&key_physical_attrs 100 100  900   24       0     0     0>
+            , <&key_physical_attrs 100 100 1000   12       0     0     0>
+            , <&key_physical_attrs 100 100 1100    0       0     0     0>
+            , <&key_physical_attrs 100 100 1200   12       0     0     0>
+            , <&key_physical_attrs 100 100 1300   37       0     0     0>
+            , <&key_physical_attrs 100 100 1400   37       0     0     0>
+            , <&key_physical_attrs 100 100    0  137       0     0     0>
+            , <&key_physical_attrs 100 100  100  137       0     0     0>
+            , <&key_physical_attrs 100 100  200  112       0     0     0>
+            , <&key_physical_attrs 100 100  300  100       0     0     0>
+            , <&key_physical_attrs 100 100  400  112       0     0     0>
+            , <&key_physical_attrs 100 100  500  124       0     0     0>
+            , <&key_physical_attrs 100 100  900  124       0     0     0>
+            , <&key_physical_attrs 100 100 1000  112       0     0     0>
+            , <&key_physical_attrs 100 100 1100  100       0     0     0>
+            , <&key_physical_attrs 100 100 1200  112       0     0     0>
+            , <&key_physical_attrs 100 100 1300  137       0     0     0>
+            , <&key_physical_attrs 100 100 1400  137       0     0     0>
+            , <&key_physical_attrs 100 100    0  237       0     0     0>
+            , <&key_physical_attrs 100 100  100  237       0     0     0>
+            , <&key_physical_attrs 100 100  200  212       0     0     0>
+            , <&key_physical_attrs 100 100  300  200       0     0     0>
+            , <&key_physical_attrs 100 100  400  212       0     0     0>
+            , <&key_physical_attrs 100 100  500  224       0     0     0>
+            , <&key_physical_attrs 100 100  900  224       0     0     0>
+            , <&key_physical_attrs 100 100 1000  212       0     0     0>
+            , <&key_physical_attrs 100 100 1100  200       0     0     0>
+            , <&key_physical_attrs 100 100 1200  212       0     0     0>
+            , <&key_physical_attrs 100 100 1300  237       0     0     0>
+            , <&key_physical_attrs 100 100 1400  237       0     0     0>
+            , <&key_physical_attrs 100 100    0  337       0     0     0>
+            , <&key_physical_attrs 100 100  100  337       0     0     0>
+            , <&key_physical_attrs 100 100  200  312       0     0     0>
+            , <&key_physical_attrs 100 100  300  300       0     0     0>
+            , <&key_physical_attrs 100 100  400  312       0     0     0>
+            , <&key_physical_attrs 100 100  500  324       0     0     0>
+            , <&key_physical_attrs 100 100  600  274       0     0     0>
+            , <&key_physical_attrs 100 100  800  274       0     0     0>
+            , <&key_physical_attrs 100 100  900  324       0     0     0>
+            , <&key_physical_attrs 100 100 1000  312       0     0     0>
+            , <&key_physical_attrs 100 100 1100  300       0     0     0>
+            , <&key_physical_attrs 100 100 1200  312       0     0     0>
+            , <&key_physical_attrs 100 100 1300  337       0     0     0>
+            , <&key_physical_attrs 100 100 1400  337       0     0     0>
+            , <&key_physical_attrs 100 100  175  437       0     0     0>
+            , <&key_physical_attrs 100 100  275  412       0     0     0>
+            , <&key_physical_attrs 100 100  375  412       0     0     0>
+            , <&key_physical_attrs 100 100  490  412    1200   490   412>
+            , <&key_physical_attrs 100 150  600  383    2400   600   433>
+            , <&key_physical_attrs 100 150  800  383  (-2400)  900   433>
+            , <&key_physical_attrs 100 100  910  412  (-1200) 1010   412>
+            , <&key_physical_attrs 100 100 1025  412       0     0     0>
+            , <&key_physical_attrs 100 100 1125  412       0     0     0>
+            , <&key_physical_attrs 100 100 1225  437       0     0     0>
+            /* Dongle 4 tactile keys (pos 60..63): K1 Choc + K2/K3/K4 Microswitches */
+            , <&key_physical_attrs 100 150  800  580       0     0     0>
+            , <&key_physical_attrs  80  70  600  580       0     0     0>
+            , <&key_physical_attrs  80  70  690  580       0     0     0>
+            , <&key_physical_attrs 170  70  600  660       0     0     0>
+        ;
+    };
+
+    dongle_transform: keymap_transform_0 {
+        compatible = "zmk,matrix-transform";
+        columns = <12>;
+        rows = <6>;
+        map = <
+RC(0,0) RC(0,1) RC(0,2) RC(0,3) RC(0,4) RC(0,5)                 RC(0,6) RC(0,7) RC(0,8)  RC(0,9) RC(0,10) RC(0,11)
+RC(1,0) RC(1,1) RC(1,2) RC(1,3) RC(1,4) RC(1,5)                 RC(1,6) RC(1,7) RC(1,8)  RC(1,9) RC(1,10) RC(1,11)
+RC(2,0) RC(2,1) RC(2,2) RC(2,3) RC(2,4) RC(2,5)                 RC(2,6) RC(2,7) RC(2,8)  RC(2,9) RC(2,10) RC(2,11)
+RC(3,0) RC(3,1) RC(3,2) RC(3,3) RC(3,4) RC(3,5) RC(4,5) RC(4,6) RC(3,6) RC(3,7) RC(3,8)  RC(3,9) RC(3,10) RC(3,11)
+                RC(4,0) RC(4,1) RC(4,2) RC(4,3) RC(4,4) RC(4,7) RC(4,8) RC(4,9) RC(4,10) RC(4,11)
+                                        RC(5,0) RC(5,1) RC(5,2) RC(5,3)
+        >;
+    };
+
+    /* Direct GPIO kscan with wakeup-source: any of SW1..SW4 wakes Dongle from 1h System OFF */
+    kscan_dongle_direct: kscan_dongle_direct {
+        compatible = "zmk,kscan-gpio-direct";
+        wakeup-source;
+        input-gpios
+            = <&gpio0  8 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* SW1: Kailh Choc V1 (RX1) */
+            , <&gpio0 22 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* SW2: Microswitch K2 (D4) */
+            , <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* SW3: Microswitch K3 (D5) */
+            , <&gpio1  0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>  /* SW4: Microswitch K4 (D6) */
+            ;
+    };
+
+    /* Composite wrapper shifts Dongle local keys to row 5 (RC(5,0..3)) -> zero collision with L/R */
+    kscan0: kscan_composite {
+        compatible = "zmk,kscan-composite";
+        rows = <6>;
+        columns = <12>;
+
+        dongle_keys {
+            kscan = <&kscan_dongle_direct>;
+            row-offset = <5>;
+            col-offset = <0>;
+        };
+    };
+
+    /* Disabled stub encoder nodes so Central routes L/R peripheral EC11 events cleanly */
+    left_encoder: encoder_left {
+        compatible = "alps,ec11";
+        a-gpios = <&pro_micro 21 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        b-gpios = <&pro_micro 20 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        steps = <80>;
+        status = "disabled";
+    };
+
+    right_encoder: encoder_right {
+        compatible = "alps,ec11";
+        a-gpios = <&pro_micro 20 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        b-gpios = <&pro_micro 21 (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+        steps = <80>;
+        status = "disabled";
+    };
+
+    sensors: sensors {
+        compatible = "zmk,keymap-sensors";
+        sensors = <&left_encoder &right_encoder>;
+        triggers-per-rotation = <20>;
+    };
+
+    behaviors {
+        /* 节点名 <= 15 字符且与 sofle_common.dtsi 严格一致（ZMK split behavior_dev[16] 限制） */
+        sofle_rgb: srgb {
+            compatible = "zmk,behavior-sofle-rgb";
+            #binding-cells = <1>;
+            display-name = "Sofle Power-Safe RGB";
+        };
+
+        sofle_oled: soled {
+            compatible = "zmk,behavior-sofle-oled";
+            #binding-cells = <1>;
+            display-name = "Sofle OLED Page";
+        };
+
+        sofle_vibe: svibe {
+            compatible = "zmk,behavior-sofle-vibe";
+            #binding-cells = <1>;
+            display-name = "Sofle Dongle Vibe";
+        };
+    };
+
+    /* Hardware AO3401A P-MOSFET high-side power gate for 9x SK6812MINI-E ring (P1.04 LOW=ON, HIGH=0.000 mA OFF) */
+    dongle_rgb_pwr: dongle_rgb_pwr {
+        compatible = "gpio-leds";
+        rgb_pwr_gate: rgb_pwr_gate {
+            gpios = <&gpio1 4 GPIO_ACTIVE_LOW>;
+            label = "RGB Ring Power Gate";
+        };
+    };
+
+    /* 2.0" ST7789V LCD Backlight PWM (PWM2 Ch0 -> P0.29 / A2, Active HIGH) */
+    dongle_pwm_leds: dongle_pwm_leds {
+        compatible = "pwm-leds";
+        dongle_lcd_bl: dongle_lcd_bl {
+            pwms = <&pwm2 0 PWM_USEC(1000) PWM_POLARITY_NORMAL>;
+        };
+    };
+
+    /* 2.0" ST7789V 320x240 4:3 IPS LCD over 24 MHz SPI3 (GMT020-02 landscape) */
+    mipi_dbi_lcd: mipi_dbi_lcd {
+        compatible = "zephyr,mipi-dbi-spi";
+        spi-dev = <&spi3>;
+        dc-gpios = <&gpio1 15 GPIO_ACTIVE_HIGH>;  /* A0 (Pin 17) */
+        reset-gpios = <&gpio0 2 GPIO_ACTIVE_LOW>; /* A1 (Pin 18) */
+        write-only;
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        lcd_st7789: st7789v@0 {
+            compatible = "sitronix,st7789v";
+            mipi-max-frequency = <24000000>;
+            reg = <0>;
+            width = <320>;
+            height = <240>;
+            x-offset = <0>;
+            y-offset = <0>;
+            vcom = <0x19>;
+            gctrl = <0x35>;
+            vrhs = <0x12>;
+            vdvs = <0x20>;
+            /* 0xA0 (MY|MV) = Landscape 320x240 for GMT020-02-8P rotated 90 deg CW (8P header on RIGHT);
+             * change to 0x60 (MX|MV) only if mounting a 180-deg flipped panel! */
+            mdac = <0xA0>;
+            ready-time-ms = <120>;
+            gamma = <0x01>;
+            colmod = <0x05>;
+            lcm = <0x2c>;
+            porch-param = [0c 0c 00 33 33];
+            cmd2en-param = [5a 69 02 01];
+            pwctrl1-param = [a4 a1];
+            pvgam-param = [D0 04 0D 11 13 2B 3F 54 4C 18 0D 0B 1F 23];
+            nvgam-param = [D0 04 0C 11 13 2C 3F 44 51 2F 1F 1F 20 23];
+            ram-param = [00 F0];
+            rgb-param = [CD 08 14];
+            mipi-mode = "MIPI_DBI_MODE_SPI_4WIRE";
+        };
+    };
+};
+
+&pinctrl {
+    /* SPI2 for 9x SK6812MINI-E 360-deg Rainbow Ring (4 MHz):
+     *   - MOSI = P0.11 (D7, Pin 10 -> R_RGB_DIN 330R -> LED1 DIN), high-freq safe
+     *   - SCK  = P1.11 (D14, Pin 15, NC on PCB), high-freq safe dummy clock required by nRF52840 SPIM2
+     */
+    dongle_spi2_default: dongle_spi2_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_MOSI, 0, 11)>,
+                    <NRF_PSEL(SPIM_SCK, 1, 11)>;
+        };
+    };
+    dongle_spi2_sleep: dongle_spi2_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_MOSI, 0, 11)>,
+                    <NRF_PSEL(SPIM_SCK, 1, 11)>;
+            low-power-enable;
+        };
+    };
+
+    dongle_pwm2_default: dongle_pwm2_default {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 0, 29)>;
+        };
+    };
+    dongle_pwm2_sleep: dongle_pwm2_sleep {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 0, 29)>;
+            low-power-enable;
+        };
+    };
+
+    dongle_spi3_default: dongle_spi3_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 20)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 17)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 6)>;
+        };
+    };
+    dongle_spi3_sleep: dongle_spi3_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 20)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 17)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 6)>;
+            low-power-enable;
+        };
+    };
+};
+
+/* 9x Perimeter SK6812MINI-E Rainbow Ring over dedicated 4 MHz SPI2 (P0.11 MOSI + P1.11 dummy SCK) */
+&spi2 {
+    compatible = "nordic,nrf-spim";
+    status = "okay";
+    interrupts = <35 3>;
+    pinctrl-0 = <&dongle_spi2_default>;
+    pinctrl-1 = <&dongle_spi2_sleep>;
+    pinctrl-names = "default", "sleep";
+
+    dongle_led_strip: ws2812@0 {
+        compatible = "worldsemi,ws2812-spi";
+        reg = <0>;
+        spi-max-frequency = <4000000>;
+        chain-length = <9>;
+        spi-one-frame = <0x70>;
+        spi-zero-frame = <0x40>;
+        reset-delay = <100>;
+        color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+    };
+};
+
+&pwm2 {
+    status = "okay";
+    pinctrl-0 = <&dongle_pwm2_default>;
+    pinctrl-1 = <&dongle_pwm2_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+&pro_micro_i2c {
+    status = "disabled";
+};
+
+/* Dedicated 2nd USB CDC-ACM virtual serial port for Vibe Coding dual-way sync & W25Q128 font burning.
+ * Coexists cleanly alongside ZMK Studio's snippet_studio_rpc_usb_uart (nRF52840 has 7 IN / 7 OUT EPs;
+ * HID + Studio CDC + Vibe CDC uses 5 IN / 3 OUT). */
+&zephyr_udc0 {
+    vibe_usb_uart: vibe_usb_uart {
+        compatible = "zephyr,cdc-acm-uart";
+    };
+};
+
+&spi3 {
+    compatible = "nordic,nrf-spim";
+    status = "okay";
+    interrupts = <47 3>;
+    pinctrl-0 = <&dongle_spi3_default>;
+    pinctrl-1 = <&dongle_spi3_sleep>;
+    pinctrl-names = "default", "sleep";
+    cs-gpios = <&gpio1 13 GPIO_ACTIVE_LOW>, /* CS0: 2.0" ST7789V LCD (D15 / Pin 16) */
+               <&gpio0 31 GPIO_ACTIVE_LOW>; /* CS1: W25Q128JV 16MB Flash (A3 / Pin 20) */
+
+    /* External 16 MB SPI NOR Asset Flash (W25Q128JVSIQ, C97521) for full Chinese fonts,
+     * multi-frame color sprites & Macintosh wallpapers; powered off cleanly with EXT_POWER. */
+    ext_flash: w25q128jv@1 {
+        compatible = "jedec,spi-nor";
+        reg = <1>;
+        spi-max-frequency = <24000000>;
+        jedec-id = [ef 40 18];
+        size = <0x8000000>;
+        has-dpd;
+        t-enter-dpd = <3000>;
+        t-exit-dpd = <3000>;
+        status = "okay";
+
+        partitions {
+            compatible = "fixed-partitions";
+            #address-cells = <1>;
+            #size-cells = <1>;
+
+            ext_fonts_partition: partition@0 {
+                label = "ext_fonts";
+                reg = <0x00000000 0x00400000>; /* 4 MB: full GB2312 / CJK UI fonts */
+            };
+            ext_sprites_partition: partition@400000 {
+                label = "ext_sprites";
+                reg = <0x00400000 0x00800000>; /* 8 MB: full-color animated desk pets & icons */
+            };
+            ext_assets_partition: partition@c00000 {
+                label = "ext_assets";
+                reg = <0x00c00000 0x00400000>; /* 4 MB: Macintosh themes, wallpapers & logs */
+            };
+        };
+    };
+};

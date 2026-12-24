@@ -1,0 +1,69 @@
+/*
+ * Copyright (c) 2026 Sofle RGB v2.1 Improved
+ * SPDX-License-Identifier: MIT
+ *
+ * 适配本工程 Sofle-RGB-v2.1-Improved PCB（36 颗 SK6812MINI-E + 0.91" SSD1306 + EC11）
+ */
+
+/ {
+    chosen {
+        zmk,physical-layout = &josefadamcik_sofle_layout;
+    };
+
+    behaviors {
+        /* 注意：ZMK split 协议中 behavior_dev[16] 最多支持 15 字符（含 NUL 共 16 字节），
+         * 节点名必须 <= 15 字符且与 sofle_dongle.overlay 严格一致，否则跨半同步命令会被截断丢弃！ */
+        sofle_rgb: srgb {
+            compatible = "zmk,behavior-sofle-rgb";
+            #binding-cells = <1>;
+            display-name = "Sofle Power-Safe RGB";
+        };
+
+        sofle_oled: soled {
+            compatible = "zmk,behavior-sofle-oled";
+            #binding-cells = <1>;
+            display-name = "Sofle OLED Page";
+        };
+    };
+
+    /* 故意不配置 soft_off_wakers：
+     * 软关机后彻底禁用键帽唤醒（装包/装盒 0 误触），
+     * 需单击底壳背面 RSW1 复位微动（或插 USB）重新开机。
+     * 注：正常 5 分钟自动浅休眠 / 10 分钟自动深休眠仍保持任意按键秒唤醒。
+     */
+};
+
+&josefadamcik_sofle_layout {
+    kscan = <&kscan0>;
+};
+
+/* 确认每半手为 36 颗 SK6812MINI-E（[0] D37 + [1..6] 底灯 + [7..35] 轴灯） */
+&led_strip {
+    chain-length = <36>;
+};
+
+/*
+ * 蓝牙射频防抢占优化：
+ * 1. 将 i2c0 由老旧无 DMA 的 nrf-twi (100kHz / 500+ 次中断每帧) 升级为 EasyDMA nrf-twim @ 400kHz，
+ *    单帧刷屏降至 ~11.5ms / 1 次 DMA 中断；
+ * 2. 将 i2c0 (OLED) 与 spi3 (RGB) 中断优先级统一降至 Priority 3，严格让位于 BLE 控制器 (LLL=0 / ULL=1)。
+ */
+&i2c0 {
+    compatible = "nordic,nrf-twim";
+    clock-frequency = <400000>;
+    zephyr,concat-buf-size = <1024>;
+    zephyr,flash-buf-max-size = <64>;
+    interrupts = <3 3>;
+};
+
+&spi3 {
+    interrupts = <0x2f 3>;
+};
+
+/*
+ * 使用 SSD1306 标准显示极性 (0xA6 NORMAL_DISPLAY)；
+ * 真正的黑底白字极性由 sofle_oled_screen.c 的 LVGL Canvas 显式控制。
+ */
+&oled {
+    /delete-property/ inversion-on;
+};

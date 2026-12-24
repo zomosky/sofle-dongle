@@ -1,0 +1,2176 @@
+{
+  "project": "Sofle-Dongle-v1-Mac",
+  "revision": "Rev 2.2.1 (9x Perimeter SK6812MINI-E + AO3401A + LED9->J_EXP Fix + B+ Safety Pad)",
+  "board": {
+    "width_mm": 54.0,
+    "height_mm": 56.0,
+    "thickness_mm": 1.6,
+    "corner_radius_mm": 2.0,
+    "layers": 2,
+    "dfm": {
+      "signal_via_od_mm": 0.52,
+      "signal_via_drill_mm": 0.3,
+      "power_via_od_mm": 0.56,
+      "power_via_drill_mm": 0.3,
+      "power_trace_mm": 0.35,
+      "signal_trace_mm": 0.18,
+      "clearance_mm": 0.17
+    }
+  },
+  "keepouts": {
+    "battery_603450_rear_xy": [
+      10.0,
+      1.6,
+      44.0,
+      54.6
+    ],
+    "lcd_active_4x3_top_xy": [
+      6.6,
+      21.9,
+      47.4,
+      52.5
+    ],
+    "mounting_holes": [
+      {
+        "ref": "MH1",
+        "x": 2.5,
+        "y": 2.5,
+        "drill": 2.2,
+        "keepout_dia": 4.0
+      },
+      {
+        "ref": "MH2",
+        "x": 51.5,
+        "y": 2.5,
+        "drill": 2.2,
+        "keepout_dia": 4.0
+      }
+    ],
+    "sw1_npth_holes": [
+      {
+        "x": 38.5,
+        "y": 9.2,
+        "drill": 3.4,
+        "label": "SW1_STEM"
+      },
+      {
+        "x": 33.0,
+        "y": 9.2,
+        "drill": 1.9,
+        "label": "SW1_PEG_L"
+      },
+      {
+        "x": 44.0,
+        "y": 9.2,
+        "drill": 1.9,
+        "label": "SW1_PEG_R"
+      }
+    ],
+    "builtin_footprint_slots": [
+      {
+        "x": 33.5,
+        "y": 5.45,
+        "drill": 3.0,
+        "label": "C5333465_SLOT1"
+      },
+      {
+        "x": 38.5,
+        "y": 3.25,
+        "drill": 3.0,
+        "label": "C5333465_SLOT2"
+      },
+      {
+        "x": 52.1,
+        "y": 22.0,
+        "drill": 0.9,
+        "label": "C109335_LOC1"
+      },
+      {
+        "x": 52.1,
+        "y": 19.0,
+        "drill": 0.9,
+        "label": "C109335_LOC2"
+      },
+      {
+        "x": 50.1,
+        "y": 51.5,
+        "drill": 0.9,
+        "label": "C136662_LOC1"
+      },
+      {
+        "x": 52.7,
+        "y": 51.5,
+        "drill": 0.9,
+        "label": "C136662_LOC2"
+      }
+    ],
+    "builtin_rect_cutouts": [
+      {
+        "ref": "LED1",
+        "x": 33.0,
+        "y": 52.0,
+        "w": 3.5,
+        "h": 3.1,
+        "bbox_xy": [
+          31.25,
+          50.45,
+          34.75,
+          53.55
+        ]
+      },
+      {
+        "ref": "LED2",
+        "x": 44.5,
+        "y": 22.0,
+        "w": 3.5,
+        "h": 3.1,
+        "bbox_xy": [
+          42.75,
+          20.45,
+          46.25,
+          23.55
+        ]
+      },
+      {
+        "ref": "LED3",
+        "x": 49.5,
+        "y": 11.0,
+        "w": 3.1,
+        "h": 3.5,
+        "bbox_xy": [
+          47.95,
+          9.25,
+          51.05,
+          12.75
+        ]
+      },
+      {
+        "ref": "LED4",
+        "x": 28.3,
+        "y": 11.8,
+        "w": 3.1,
+        "h": 3.5,
+        "bbox_xy": [
+          26.75,
+          10.05,
+          29.85,
+          13.55
+        ]
+      },
+      {
+        "ref": "LED5",
+        "x": 11.5,
+        "y": 4.8,
+        "w": 3.5,
+        "h": 3.1,
+        "bbox_xy": [
+          9.75,
+          3.25,
+          13.25,
+          6.35
+        ]
+      },
+      {
+        "ref": "LED6",
+        "x": 5.5,
+        "y": 11.8,
+        "w": 3.1,
+        "h": 3.5,
+        "bbox_xy": [
+          3.95,
+          10.05,
+          7.05,
+          13.55
+        ]
+      },
+      {
+        "ref": "LED7",
+        "x": 6.0,
+        "y": 21.8,
+        "w": 3.5,
+        "h": 3.1,
+        "bbox_xy": [
+          4.25,
+          20.25,
+          7.75,
+          23.35
+        ]
+      },
+      {
+        "ref": "LED8",
+        "x": 8.0,
+        "y": 52.0,
+        "w": 3.5,
+        "h": 3.1,
+        "bbox_xy": [
+          6.25,
+          50.45,
+          9.75,
+          53.55
+        ]
+      },
+      {
+        "ref": "LED9",
+        "x": 20.5,
+        "y": 52.0,
+        "w": 3.5,
+        "h": 3.1,
+        "bbox_xy": [
+          18.75,
+          50.45,
+          22.25,
+          53.55
+        ]
+      }
+    ]
+  },
+  "components": [
+    {
+      "ref": "U1",
+      "value": "ProMicro_nRF52840",
+      "lcsc": "USER_PROMICRO_NRF52840",
+      "package": "ProMicro_24P_PTH",
+      "side": "bottom",
+      "x": 17.05,
+      "y": 35.0,
+      "rot": 270,
+      "bbox_xy": [
+        0.4,
+        26.0,
+        33.7,
+        44.0
+      ],
+      "height_mm": 7.34,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 3.08,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "SPI_MISO"
+        },
+        {
+          "pin": "24",
+          "x": 3.08,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "U1_RAW"
+        },
+        {
+          "pin": "2",
+          "x": 5.62,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "KEY_CHOC"
+        },
+        {
+          "pin": "23",
+          "x": 5.62,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "x": 8.16,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "GND"
+        },
+        {
+          "pin": "22",
+          "x": 8.16,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "RESET"
+        },
+        {
+          "pin": "4",
+          "x": 10.7,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "GND"
+        },
+        {
+          "pin": "21",
+          "x": 10.7,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "VCC"
+        },
+        {
+          "pin": "5",
+          "x": 13.24,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "LCD_SDA"
+        },
+        {
+          "pin": "20",
+          "x": 13.24,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "FLASH_CS"
+        },
+        {
+          "pin": "6",
+          "x": 15.78,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "LCD_SCL"
+        },
+        {
+          "pin": "19",
+          "x": 15.78,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "LCD_BLK_MCU"
+        },
+        {
+          "pin": "7",
+          "x": 18.32,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "KEY_M2"
+        },
+        {
+          "pin": "18",
+          "x": 18.32,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "LCD_RES"
+        },
+        {
+          "pin": "8",
+          "x": 20.86,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "KEY_M3"
+        },
+        {
+          "pin": "17",
+          "x": 20.86,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "LCD_DC"
+        },
+        {
+          "pin": "9",
+          "x": 23.4,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "KEY_M4"
+        },
+        {
+          "pin": "16",
+          "x": 23.4,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "LCD_CS"
+        },
+        {
+          "pin": "10",
+          "x": 25.94,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "RGB_DIN_MCU"
+        },
+        {
+          "pin": "15",
+          "x": 25.94,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "NC_P111"
+        },
+        {
+          "pin": "11",
+          "x": 28.48,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "RGB_PWR_EN"
+        },
+        {
+          "pin": "14",
+          "x": 28.48,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "NC_P010"
+        },
+        {
+          "pin": "12",
+          "x": 31.02,
+          "y": 42.62,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "NC_P106"
+        },
+        {
+          "pin": "13",
+          "x": 31.02,
+          "y": 27.38,
+          "drill": 1.0,
+          "dia": 1.65,
+          "net": "NC_P009"
+        }
+      ],
+      "notes": "Horizontal on -Z (rot=270 FIXED): USB-C exits left edge x=0 cleanly, chips face outward toward rear shield"
+    },
+    {
+      "ref": "J_LCD",
+      "value": "PZ254V-11-08P",
+      "lcsc": "C492407",
+      "package": "HDR_1x8_2.54mm",
+      "side": "top",
+      "x": 51.9,
+      "y": 37.2,
+      "rot": 270,
+      "bbox_xy": [
+        50.4,
+        26.8,
+        53.4,
+        47.6
+      ],
+      "lcd_module_xy": [
+        0.0,
+        18.29,
+        54.0,
+        55.39
+      ],
+      "height_mm": 4.9,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 51.9,
+          "y": 46.09,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 51.9,
+          "y": 43.55,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "VCC"
+        },
+        {
+          "pin": "3",
+          "x": 51.9,
+          "y": 41.01,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "LCD_SCL"
+        },
+        {
+          "pin": "4",
+          "x": 51.9,
+          "y": 38.47,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "LCD_SDA"
+        },
+        {
+          "pin": "5",
+          "x": 51.9,
+          "y": 35.93,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "LCD_RES"
+        },
+        {
+          "pin": "6",
+          "x": 51.9,
+          "y": 33.39,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "LCD_DC"
+        },
+        {
+          "pin": "7",
+          "x": 51.9,
+          "y": 30.85,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "LCD_CS"
+        },
+        {
+          "pin": "8",
+          "x": 51.9,
+          "y": 28.31,
+          "drill": 1.0,
+          "dia": 1.7,
+          "net": "LCD_BLK"
+        }
+      ],
+      "notes": "Official C492407 1x8P 2.54mm header for GMT020-02-8P 2.0in ST7789V (GND-VCC-SCL-SDA-RES-DC-CS-BLK)"
+    },
+    {
+      "ref": "SW1",
+      "value": "CPG135001S30",
+      "lcsc": "C5333465",
+      "package": "Kailh_Choc_V1_Hotswap",
+      "side": "bottom",
+      "x": 36.0,
+      "y": 4.35,
+      "rot": 0,
+      "switch_center_xy": [
+        38.5,
+        9.2
+      ],
+      "top_keepout_xy": [
+        31.6,
+        2.3,
+        45.4,
+        16.1
+      ],
+      "bbox_xy": [
+        28.8,
+        1.8,
+        43.2,
+        7.0
+      ],
+      "height_mm": 1.85,
+      "top_height_mm": 5.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 30.224,
+          "y": 5.45,
+          "net": "KEY_CHOC"
+        },
+        {
+          "pin": "2",
+          "x": 41.776,
+          "y": 3.25,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C5333465 Kailh Choc V1 hot-swap socket on Bottom matching fixed PG1350 NPTH holes centered at (38.5, 9.2)"
+    },
+    {
+      "ref": "SW2",
+      "value": "SMD_Tact_3x4x2",
+      "lcsc": "C26638",
+      "package": "SW_SMD_4x4",
+      "side": "top",
+      "x": 15.5,
+      "y": 12.0,
+      "rot": 0,
+      "bbox_xy": [
+        12.7,
+        10.4,
+        18.3,
+        13.6
+      ],
+      "height_mm": 2.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 13.465,
+          "y": 12.0,
+          "net": "KEY_M2"
+        },
+        {
+          "pin": "2",
+          "x": 17.535,
+          "y": 12.0,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C26638 3x4x2 SMD tactile switch K2 (ESC / Interrupt)"
+    },
+    {
+      "ref": "SW3",
+      "value": "SMD_Tact_3x4x2",
+      "lcsc": "C26638",
+      "package": "SW_SMD_4x4",
+      "side": "top",
+      "x": 22.5,
+      "y": 12.0,
+      "rot": 0,
+      "bbox_xy": [
+        19.7,
+        10.4,
+        25.3,
+        13.6
+      ],
+      "height_mm": 2.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 20.465,
+          "y": 12.0,
+          "net": "KEY_M3"
+        },
+        {
+          "pin": "2",
+          "x": 24.535,
+          "y": 12.0,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C26638 3x4x2 SMD tactile switch K3 (Voice / Vibe Toggle)"
+    },
+    {
+      "ref": "SW4",
+      "value": "SMD_Tact_3x4x2",
+      "lcsc": "C26638",
+      "package": "SW_SMD_4x4",
+      "side": "top",
+      "x": 19.0,
+      "y": 5.8,
+      "rot": 0,
+      "bbox_xy": [
+        16.2,
+        4.2,
+        21.8,
+        7.4
+      ],
+      "height_mm": 2.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 16.965,
+          "y": 5.8,
+          "net": "KEY_M4"
+        },
+        {
+          "pin": "2",
+          "x": 21.035,
+          "y": 5.8,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C26638 3x4x2 SMD tactile switch K4 (Screen Page / USB-BLE Toggle)"
+    },
+    {
+      "ref": "LED1",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "top",
+      "x": 33.0,
+      "y": 52.0,
+      "rot": 0,
+      "bbox_xy": [
+        29.45,
+        50.45,
+        36.55,
+        53.55
+      ],
+      "cutout_xy": [
+        31.25,
+        50.45,
+        34.75,
+        53.55
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "back",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 30.3,
+          "y": 51.276,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 30.3,
+          "y": 52.724,
+          "net": "RGB_D1"
+        },
+        {
+          "pin": "3",
+          "x": 35.7,
+          "y": 52.724,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 35.7,
+          "y": 51.276,
+          "net": "RGB_D2"
+        }
+      ],
+      "notes": "Top-right brow halo (TOP, shines back into translucent CRT top-right dome; +1.9mm clear behind LCD)"
+    },
+    {
+      "ref": "LED2",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "top",
+      "x": 44.5,
+      "y": 22.0,
+      "rot": 0,
+      "bbox_xy": [
+        40.95,
+        20.45,
+        48.05,
+        23.55
+      ],
+      "cutout_xy": [
+        42.75,
+        20.45,
+        46.25,
+        23.55
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "back",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 41.8,
+          "y": 21.276,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 41.8,
+          "y": 22.724,
+          "net": "RGB_D2"
+        },
+        {
+          "pin": "3",
+          "x": 47.2,
+          "y": 22.724,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 47.2,
+          "y": 21.276,
+          "net": "RGB_D3"
+        }
+      ],
+      "notes": "Mid-right flank halo (TOP, shines back into right CRT flank & SW_PWR bezel; +2.56mm above front rib)"
+    },
+    {
+      "ref": "LED3",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "bottom",
+      "x": 49.5,
+      "y": 11.0,
+      "rot": 270,
+      "bbox_xy": [
+        47.95,
+        7.45,
+        51.05,
+        14.55
+      ],
+      "cutout_xy": [
+        47.95,
+        9.25,
+        51.05,
+        12.75
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "front",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 50.224,
+          "y": 13.7,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 48.776,
+          "y": 13.7,
+          "net": "RGB_D3"
+        },
+        {
+          "pin": "3",
+          "x": 48.776,
+          "y": 8.3,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 50.224,
+          "y": 8.3,
+          "net": "RGB_D4"
+        }
+      ],
+      "notes": "Lower-right chin (BOTTOM, 0.00mm front protrusion, shines FORWARD out SW1 Floppy Drive right seam)"
+    },
+    {
+      "ref": "LED4",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "bottom",
+      "x": 28.3,
+      "y": 11.8,
+      "rot": 270,
+      "bbox_xy": [
+        26.75,
+        8.25,
+        29.85,
+        15.35
+      ],
+      "cutout_xy": [
+        26.75,
+        10.05,
+        29.85,
+        13.55
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "front",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 29.024,
+          "y": 14.5,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 27.576,
+          "y": 14.5,
+          "net": "RGB_D4"
+        },
+        {
+          "pin": "3",
+          "x": 27.576,
+          "y": 9.1,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 29.024,
+          "y": 9.1,
+          "net": "RGB_D5"
+        }
+      ],
+      "notes": "Mid-right chin (BOTTOM, 0.00mm front protrusion, shines FORWARD out K3 right & Floppy left seam)"
+    },
+    {
+      "ref": "LED5",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "bottom",
+      "x": 11.5,
+      "y": 4.8,
+      "rot": 180,
+      "bbox_xy": [
+        7.95,
+        3.25,
+        15.05,
+        6.35
+      ],
+      "cutout_xy": [
+        9.75,
+        3.25,
+        13.25,
+        6.35
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "front",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 14.2,
+          "y": 4.076,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 14.2,
+          "y": 5.524,
+          "net": "RGB_D5"
+        },
+        {
+          "pin": "3",
+          "x": 8.8,
+          "y": 5.524,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 8.8,
+          "y": 4.076,
+          "net": "RGB_D6"
+        }
+      ],
+      "notes": "Bottom-left chin (BOTTOM, 0.00mm front protrusion, shines FORWARD out K4/K2 bottom chin seam)"
+    },
+    {
+      "ref": "LED6",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "bottom",
+      "x": 5.5,
+      "y": 11.8,
+      "rot": 90,
+      "bbox_xy": [
+        3.95,
+        8.25,
+        7.05,
+        15.35
+      ],
+      "cutout_xy": [
+        3.95,
+        10.05,
+        7.05,
+        13.55
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "front",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 4.776,
+          "y": 9.1,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 6.224,
+          "y": 9.1,
+          "net": "RGB_D6"
+        },
+        {
+          "pin": "3",
+          "x": 6.224,
+          "y": 14.5,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 4.776,
+          "y": 14.5,
+          "net": "RGB_D7"
+        }
+      ],
+      "notes": "Left-chin rainbow badge (BOTTOM, 0.00mm front protrusion, shines FORWARD out Macintosh badge & left seam)"
+    },
+    {
+      "ref": "LED7",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "top",
+      "x": 6.0,
+      "y": 21.8,
+      "rot": 0,
+      "bbox_xy": [
+        2.45,
+        20.25,
+        9.55,
+        23.35
+      ],
+      "cutout_xy": [
+        4.25,
+        20.25,
+        7.75,
+        23.35
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "back",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 3.3,
+          "y": 21.076,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 3.3,
+          "y": 22.524,
+          "net": "RGB_D7"
+        },
+        {
+          "pin": "3",
+          "x": 8.7,
+          "y": 22.524,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 8.7,
+          "y": 21.076,
+          "net": "RGB_D8"
+        }
+      ],
+      "notes": "Mid-left flank halo (TOP, shines back into left CRT flank & USB-C recessed bay; +2.36mm above front rib)"
+    },
+    {
+      "ref": "LED8",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "top",
+      "x": 8.0,
+      "y": 52.0,
+      "rot": 0,
+      "bbox_xy": [
+        4.45,
+        50.45,
+        11.55,
+        53.55
+      ],
+      "cutout_xy": [
+        6.25,
+        50.45,
+        9.75,
+        53.55
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "back",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 5.3,
+          "y": 51.276,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 5.3,
+          "y": 52.724,
+          "net": "RGB_D8"
+        },
+        {
+          "pin": "3",
+          "x": 10.7,
+          "y": 52.724,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 10.7,
+          "y": 51.276,
+          "net": "RGB_D9"
+        }
+      ],
+      "notes": "Top-left brow halo (TOP, shines back into translucent CRT top-left dome)"
+    },
+    {
+      "ref": "LED9",
+      "value": "SK6812MINI-E",
+      "lcsc": "C5149201",
+      "package": "LED_SK6812MINI_E",
+      "side": "top",
+      "x": 20.5,
+      "y": 52.0,
+      "rot": 0,
+      "bbox_xy": [
+        16.95,
+        50.45,
+        24.05,
+        53.55
+      ],
+      "cutout_xy": [
+        18.75,
+        50.45,
+        22.25,
+        53.55
+      ],
+      "height_mm": 0.65,
+      "emit_dir": "back",
+      "pads": [
+        {
+          "pin": "1",
+          "x": 17.8,
+          "y": 51.276,
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "x": 17.8,
+          "y": 52.724,
+          "net": "RGB_D9"
+        },
+        {
+          "pin": "3",
+          "x": 23.2,
+          "y": 52.724,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "4",
+          "x": 23.2,
+          "y": 51.276,
+          "net": "RGB_D9_OUT"
+        }
+      ],
+      "notes": "Top-center roof halo (TOP, shines back into translucent CRT roof; DOUT cascades to J_EXP via R_LED_EXP)"
+    },
+    {
+      "ref": "Q_RGB",
+      "value": "AO3401A",
+      "lcsc": "C15127",
+      "package": "SOT23_3",
+      "side": "bottom",
+      "x": 28.5,
+      "y": 47.0,
+      "rot": 0,
+      "bbox_xy": [
+        26.8,
+        45.4,
+        30.2,
+        48.6
+      ],
+      "height_mm": 1.15,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 29.651,
+          "y": 47.95,
+          "net": "RGB_PWR_EN"
+        },
+        {
+          "pin": "2",
+          "x": 29.651,
+          "y": 46.05,
+          "net": "VCC"
+        },
+        {
+          "pin": "3",
+          "x": 27.349,
+          "y": 47.0,
+          "net": "VCC_RGB"
+        }
+      ],
+      "notes": "Official C15127 AO3401A P-MOSFET high-side RGB power gate (P1.04 LOW=ON, HIGH/Hi-Z=0.000mA OFF)"
+    },
+    {
+      "ref": "R_RGB_PU",
+      "value": "100k",
+      "lcsc": "C25803",
+      "package": "R0603",
+      "side": "bottom",
+      "x": 33.0,
+      "y": 47.0,
+      "rot": 0,
+      "bbox_xy": [
+        31.85,
+        46.35,
+        34.15,
+        47.65
+      ],
+      "height_mm": 0.55,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 32.2,
+          "y": 47.0,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 33.8,
+          "y": 47.0,
+          "net": "RGB_PWR_EN"
+        }
+      ],
+      "notes": "Gate pull-up keeping Q_RGB AO3401A strictly OFF (0.000mA) during boot/deep sleep"
+    },
+    {
+      "ref": "R_RGB_DIN",
+      "value": "330R",
+      "lcsc": "C23138",
+      "package": "R0603",
+      "side": "bottom",
+      "x": 23.5,
+      "y": 47.0,
+      "rot": 0,
+      "bbox_xy": [
+        22.35,
+        46.35,
+        24.65,
+        47.65
+      ],
+      "height_mm": 0.55,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 22.7,
+          "y": 47.0,
+          "net": "RGB_DIN_MCU"
+        },
+        {
+          "pin": "2",
+          "x": 24.3,
+          "y": 47.0,
+          "net": "RGB_D1"
+        }
+      ],
+      "notes": "330R series damping & anti-backfeed protection resistor on SK6812MINI-E data line"
+    },
+    {
+      "ref": "C5",
+      "value": "100nF",
+      "lcsc": "C14663",
+      "package": "C0603",
+      "side": "bottom",
+      "x": 16.0,
+      "y": 47.0,
+      "rot": 0,
+      "bbox_xy": [
+        14.85,
+        46.35,
+        17.15,
+        47.65
+      ],
+      "height_mm": 0.8,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 15.2,
+          "y": 47.0,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "2",
+          "x": 16.8,
+          "y": 47.0,
+          "net": "GND"
+        }
+      ],
+      "notes": "Local 100nF decoupling capacitor on VCC_RGB for upper halo LEDs (LED1/LED8/LED9)"
+    },
+    {
+      "ref": "C6",
+      "value": "100nF",
+      "lcsc": "C14663",
+      "package": "C0603",
+      "side": "bottom",
+      "x": 32.5,
+      "y": 22.0,
+      "rot": 0,
+      "bbox_xy": [
+        31.35,
+        21.35,
+        33.65,
+        22.65
+      ],
+      "height_mm": 0.8,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 31.7,
+          "y": 22.0,
+          "net": "VCC_RGB"
+        },
+        {
+          "pin": "2",
+          "x": 33.3,
+          "y": 22.0,
+          "net": "GND"
+        }
+      ],
+      "notes": "Local 100nF decoupling capacitor on VCC_RGB for lower chin/flank LEDs (LED2..LED7)"
+    },
+    {
+      "ref": "U2",
+      "value": "W25Q128JVSIQ",
+      "lcsc": "C97521",
+      "package": "SOIC8_208MIL",
+      "side": "bottom",
+      "x": 39.5,
+      "y": 35.5,
+      "rot": 90,
+      "bbox_xy": [
+        34.8,
+        32.6,
+        44.2,
+        38.4
+      ],
+      "height_mm": 1.85,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 35.969,
+          "y": 33.595,
+          "net": "FLASH_CS"
+        },
+        {
+          "pin": "2",
+          "x": 35.969,
+          "y": 34.865,
+          "net": "SPI_MISO"
+        },
+        {
+          "pin": "3",
+          "x": 35.969,
+          "y": 36.135,
+          "net": "VCC"
+        },
+        {
+          "pin": "4",
+          "x": 35.969,
+          "y": 37.405,
+          "net": "GND"
+        },
+        {
+          "pin": "5",
+          "x": 43.031,
+          "y": 37.405,
+          "net": "LCD_SDA"
+        },
+        {
+          "pin": "6",
+          "x": 43.031,
+          "y": 36.135,
+          "net": "LCD_SCL"
+        },
+        {
+          "pin": "7",
+          "x": 43.031,
+          "y": 34.865,
+          "net": "VCC"
+        },
+        {
+          "pin": "8",
+          "x": 43.031,
+          "y": 33.595,
+          "net": "VCC"
+        }
+      ],
+      "notes": "Official C97521 Winbond W25Q128JVSIQ 16MB SPI NOR Flash (SOIC-8 208mil, rot=90 on Bottom)"
+    },
+    {
+      "ref": "R_FL_CS",
+      "value": "10k",
+      "lcsc": "C25804",
+      "package": "R0603",
+      "side": "bottom",
+      "x": 39.5,
+      "y": 30.5,
+      "rot": 0,
+      "bbox_xy": [
+        38.35,
+        29.85,
+        40.65,
+        31.15
+      ],
+      "height_mm": 0.55,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 38.7,
+          "y": 30.5,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 40.3,
+          "y": 30.5,
+          "net": "FLASH_CS"
+        }
+      ],
+      "notes": "W25Q128 /CS pull-up"
+    },
+    {
+      "ref": "C4",
+      "value": "100nF",
+      "lcsc": "C14663",
+      "package": "C0603",
+      "side": "bottom",
+      "x": 39.5,
+      "y": 40.5,
+      "rot": 0,
+      "bbox_xy": [
+        38.35,
+        39.85,
+        40.65,
+        41.15
+      ],
+      "height_mm": 0.8,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 38.7,
+          "y": 40.5,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 40.3,
+          "y": 40.5,
+          "net": "GND"
+        }
+      ],
+      "notes": "Local 100nF decoupling capacitor for U2 W25Q128JVSIQ"
+    },
+    {
+      "ref": "R_BL1",
+      "value": "100R",
+      "lcsc": "C22775",
+      "package": "R0603",
+      "side": "bottom",
+      "x": 42.5,
+      "y": 27.5,
+      "rot": 0,
+      "bbox_xy": [
+        41.35,
+        26.85,
+        43.65,
+        28.15
+      ],
+      "height_mm": 0.55,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 41.7,
+          "y": 27.5,
+          "net": "LCD_BLK_MCU"
+        },
+        {
+          "pin": "2",
+          "x": 43.3,
+          "y": 27.5,
+          "net": "LCD_BLK"
+        }
+      ],
+      "notes": "ST7789 backlight PWM series damping resistor"
+    },
+    {
+      "ref": "R_BL2",
+      "value": "100k",
+      "lcsc": "C25803",
+      "package": "R0603",
+      "side": "bottom",
+      "x": 47.0,
+      "y": 27.5,
+      "rot": 0,
+      "bbox_xy": [
+        45.85,
+        26.85,
+        48.15,
+        28.15
+      ],
+      "height_mm": 0.55,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 46.2,
+          "y": 27.5,
+          "net": "LCD_BLK"
+        },
+        {
+          "pin": "2",
+          "x": 47.8,
+          "y": 27.5,
+          "net": "GND"
+        }
+      ],
+      "notes": "ST7789 backlight pull-down (prevents boot flash)"
+    },
+    {
+      "ref": "SW_PWR",
+      "value": "ALPS_SSSS811101",
+      "lcsc": "C109335",
+      "package": "ALPS_SSSS811101_SMD",
+      "side": "bottom",
+      "x": 51.65,
+      "y": 20.5,
+      "rot": 270,
+      "bbox_xy": [
+        49.45,
+        16.3,
+        53.65,
+        24.7
+      ],
+      "height_mm": 1.4,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 50.1,
+          "y": 22.75,
+          "net": "B_RAW_POS"
+        },
+        {
+          "pin": "2",
+          "x": 50.1,
+          "y": 19.75,
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "3",
+          "x": 50.1,
+          "y": 18.25,
+          "net": "NC_SWPWR"
+        },
+        {
+          "pin": "4",
+          "x": 51.0,
+          "y": 24.15,
+          "net": "GND"
+        },
+        {
+          "pin": "5",
+          "x": 51.0,
+          "y": 16.85,
+          "net": "GND"
+        },
+        {
+          "pin": "6",
+          "x": 53.2,
+          "y": 16.85,
+          "net": "GND"
+        },
+        {
+          "pin": "7",
+          "x": 53.2,
+          "y": 24.15,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C109335 ALPS SSSS811101 (300mA) side slide switch on right flank (UP=ON Pin 1-2, 4x GND anchor tabs)"
+    },
+    {
+      "ref": "RSW1",
+      "value": "K2-1114SA-A4SW-06",
+      "lcsc": "C136662",
+      "package": "SW_SIDE_K2_1114",
+      "side": "bottom",
+      "x": 51.4,
+      "y": 51.5,
+      "rot": 270,
+      "bbox_xy": [
+        49.4,
+        48.2,
+        53.6,
+        54.8
+      ],
+      "height_mm": 1.65,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 50.55,
+          "y": 54.1,
+          "net": "RESET"
+        },
+        {
+          "pin": "2",
+          "x": 50.55,
+          "y": 48.9,
+          "net": "RESET"
+        },
+        {
+          "pin": "3",
+          "x": 52.25,
+          "y": 54.1,
+          "net": "GND"
+        },
+        {
+          "pin": "4",
+          "x": 52.25,
+          "y": 48.9,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C136662 K2-1114SA-A4SW-06 side-actuated SMD reset switch (4.8x3.5x1.65mm) on upper-right flank"
+    },
+    {
+      "ref": "CN1",
+      "value": "A1254WR-S-2P",
+      "lcsc": "C272975",
+      "package": "CONN_MX125_2P_SMD",
+      "side": "bottom",
+      "x": 43.5,
+      "y": 46.5,
+      "rot": 0,
+      "bbox_xy": [
+        39.25,
+        43.0,
+        47.75,
+        50.85
+      ],
+      "height_mm": 1.85,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 42.875,
+          "y": 43.95,
+          "net": "B_RAW_POS"
+        },
+        {
+          "pin": "2",
+          "x": 44.125,
+          "y": 43.95,
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "x": 40.249,
+          "y": 49.05,
+          "net": "GND"
+        },
+        {
+          "pin": "4",
+          "x": 46.751,
+          "y": 49.05,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C272975 A1254WR-S-2P 1.25mm 2P LiPo socket with MP1/MP2 hold-down tabs (cable entry faces +Y)"
+    },
+    {
+      "ref": "J_EXP",
+      "value": "HDR_2x4_2.54mm_EXP",
+      "lcsc": "C9900022998",
+      "package": "HDR_2x4_2.54mm_SMD",
+      "side": "bottom",
+      "x": 21.0,
+      "y": 20.2,
+      "rot": 0,
+      "bbox_xy": [
+        16.7,
+        15.4,
+        25.3,
+        25.0
+      ],
+      "height_mm": 2.5,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 17.19,
+          "y": 17.127,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 19.73,
+          "y": 17.127,
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "x": 22.27,
+          "y": 17.127,
+          "net": "LCD_SDA"
+        },
+        {
+          "pin": "4",
+          "x": 24.81,
+          "y": 17.127,
+          "net": "LCD_SCL"
+        },
+        {
+          "pin": "5",
+          "x": 24.81,
+          "y": 23.273,
+          "net": "EXP_LED_DIN"
+        },
+        {
+          "pin": "6",
+          "x": 22.27,
+          "y": 23.273,
+          "net": "LCD_CS"
+        },
+        {
+          "pin": "7",
+          "x": 19.73,
+          "y": 23.273,
+          "net": "LCD_DC"
+        },
+        {
+          "pin": "8",
+          "x": 17.19,
+          "y": 23.273,
+          "net": "FLASH_CS"
+        }
+      ],
+      "notes": "Official C9900022998 2x4P 2.54mm SMD expansion header (DNP by default, rear shell sealed solid)"
+    },
+    {
+      "ref": "R_LED_EXP",
+      "value": "330R",
+      "lcsc": "C23138",
+      "package": "R0603",
+      "side": "bottom",
+      "x": 28.0,
+      "y": 22.0,
+      "rot": 90,
+      "bbox_xy": [
+        27.35,
+        20.85,
+        28.65,
+        23.15
+      ],
+      "height_mm": 0.55,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 28.0,
+          "y": 21.2,
+          "net": "RGB_D9_OUT"
+        },
+        {
+          "pin": "2",
+          "x": 28.0,
+          "y": 22.8,
+          "net": "EXP_LED_DIN"
+        }
+      ],
+      "notes": "LED9 DOUT -> J_EXP Pin 5 cascade damping resistor (DNP default; isolated from SPI_MISO)"
+    },
+    {
+      "ref": "JP_BAT_RAW",
+      "value": "SJ_2P_OPEN",
+      "lcsc": "DNP",
+      "package": "SJ_2P",
+      "side": "bottom",
+      "x": 37.5,
+      "y": 22.0,
+      "rot": 0,
+      "bbox_xy": [
+        36.2,
+        21.2,
+        38.8,
+        22.8
+      ],
+      "height_mm": 0.2,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 36.9,
+          "y": 22.0,
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "2",
+          "x": 38.1,
+          "y": 22.0,
+          "net": "U1_RAW"
+        }
+      ],
+      "notes": "Default OPEN solder jumper (BAT_POS -> U1.24 RAW). Bridge ONLY after multimeter verifies 0 ohm continuity between RAW and B+ on your controller; otherwise leave OPEN and wire PAD_MCU_BPLUS -> controller B+!"
+    },
+    {
+      "ref": "C1",
+      "value": "10uF",
+      "lcsc": "C15850",
+      "package": "C0805",
+      "side": "bottom",
+      "x": 12.5,
+      "y": 21.2,
+      "rot": 0,
+      "bbox_xy": [
+        11.05,
+        20.35,
+        13.95,
+        22.05
+      ],
+      "height_mm": 1.25,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 11.55,
+          "y": 21.2,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 13.45,
+          "y": 21.2,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C15850 0805 10uF bulk decoupling capacitor on VCC"
+    },
+    {
+      "ref": "C2",
+      "value": "100nF",
+      "lcsc": "C14663",
+      "package": "C0603",
+      "side": "bottom",
+      "x": 12.5,
+      "y": 24.0,
+      "rot": 0,
+      "bbox_xy": [
+        11.35,
+        23.35,
+        13.65,
+        24.65
+      ],
+      "height_mm": 0.8,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 11.7,
+          "y": 24.0,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 13.3,
+          "y": 24.0,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C14663 0603 100nF MCU decoupling capacitor"
+    },
+    {
+      "ref": "C3",
+      "value": "100nF",
+      "lcsc": "C14663",
+      "package": "C0603",
+      "side": "bottom",
+      "x": 47.0,
+      "y": 35.5,
+      "rot": 90,
+      "bbox_xy": [
+        46.35,
+        34.35,
+        47.65,
+        36.65
+      ],
+      "height_mm": 0.8,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 47.0,
+          "y": 34.7,
+          "net": "VCC"
+        },
+        {
+          "pin": "2",
+          "x": 47.0,
+          "y": 36.3,
+          "net": "GND"
+        }
+      ],
+      "notes": "Official C14663 0603 100nF LCD local decoupling capacitor"
+    },
+    {
+      "ref": "PAD_BPLUS",
+      "value": "TP_1.0mm",
+      "lcsc": "DNP",
+      "package": "PTH_1.0mm",
+      "side": "bottom",
+      "x": 37.0,
+      "y": 18.0,
+      "rot": 0,
+      "bbox_xy": [
+        36.0,
+        17.0,
+        38.0,
+        19.0
+      ],
+      "height_mm": 0.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 37.0,
+          "y": 18.0,
+          "drill": 1.0,
+          "dia": 1.75,
+          "net": "B_RAW_POS"
+        }
+      ],
+      "notes": "Bare-wire LiPo B+ input (FIXED: wired to B_RAW_POS BEFORE SW_PWR so switch controls power!)"
+    },
+    {
+      "ref": "PAD_BMINUS",
+      "value": "TP_1.0mm",
+      "lcsc": "DNP",
+      "package": "PTH_1.0mm",
+      "side": "bottom",
+      "x": 41.5,
+      "y": 18.0,
+      "rot": 0,
+      "bbox_xy": [
+        40.5,
+        17.0,
+        42.5,
+        19.0
+      ],
+      "height_mm": 0.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 41.5,
+          "y": 18.0,
+          "drill": 1.0,
+          "dia": 1.75,
+          "net": "GND"
+        }
+      ],
+      "notes": "Bare-wire LiPo B- (GND) input pad"
+    },
+    {
+      "ref": "PAD_MCU_BPLUS",
+      "value": "TP_1.0mm",
+      "lcsc": "DNP",
+      "package": "PTH_1.0mm",
+      "side": "bottom",
+      "x": 35.5,
+      "y": 24.8,
+      "rot": 0,
+      "bbox_xy": [
+        34.5,
+        23.8,
+        36.5,
+        25.8
+      ],
+      "height_mm": 0.0,
+      "pads": [
+        {
+          "pin": "1",
+          "x": 35.5,
+          "y": 24.8,
+          "drill": 1.0,
+          "dia": 1.75,
+          "net": "BAT_POS"
+        }
+      ],
+      "notes": "Switched LiPo B+ output (AFTER SW_PWR) directly above JP_BAT_RAW — fallback wire pad if a clone isolates RAW (5V VBUS) from B+ (leave JP_BAT_RAW OPEN!)"
+    }
+  ],
+  "nets": {
+    "BAT_POS": [
+      "JP_BAT_RAW.1",
+      "PAD_MCU_BPLUS.1",
+      "SW_PWR.2"
+    ],
+    "B_RAW_POS": [
+      "CN1.1",
+      "PAD_BPLUS.1",
+      "SW_PWR.1"
+    ],
+    "EXP_LED_DIN": [
+      "J_EXP.5",
+      "R_LED_EXP.2"
+    ],
+    "FLASH_CS": [
+      "J_EXP.8",
+      "R_FL_CS.2",
+      "U1.20",
+      "U2.1"
+    ],
+    "GND": [
+      "C1.2",
+      "C2.2",
+      "C3.2",
+      "C4.2",
+      "C5.2",
+      "C6.2",
+      "CN1.2",
+      "CN1.3",
+      "CN1.4",
+      "J_EXP.2",
+      "J_LCD.1",
+      "LED1.1",
+      "LED2.1",
+      "LED3.1",
+      "LED4.1",
+      "LED5.1",
+      "LED6.1",
+      "LED7.1",
+      "LED8.1",
+      "LED9.1",
+      "PAD_BMINUS.1",
+      "RSW1.3",
+      "RSW1.4",
+      "R_BL2.2",
+      "SW1.2",
+      "SW2.2",
+      "SW3.2",
+      "SW4.2",
+      "SW_PWR.4",
+      "SW_PWR.5",
+      "SW_PWR.6",
+      "SW_PWR.7",
+      "U1.23",
+      "U1.3",
+      "U1.4",
+      "U2.4"
+    ],
+    "KEY_CHOC": [
+      "SW1.1",
+      "U1.2"
+    ],
+    "KEY_M2": [
+      "SW2.1",
+      "U1.7"
+    ],
+    "KEY_M3": [
+      "SW3.1",
+      "U1.8"
+    ],
+    "KEY_M4": [
+      "SW4.1",
+      "U1.9"
+    ],
+    "LCD_BLK": [
+      "J_LCD.8",
+      "R_BL1.2",
+      "R_BL2.1"
+    ],
+    "LCD_BLK_MCU": [
+      "R_BL1.1",
+      "U1.19"
+    ],
+    "LCD_CS": [
+      "J_EXP.6",
+      "J_LCD.7",
+      "U1.16"
+    ],
+    "LCD_DC": [
+      "J_EXP.7",
+      "J_LCD.6",
+      "U1.17"
+    ],
+    "LCD_RES": [
+      "J_LCD.5",
+      "U1.18"
+    ],
+    "LCD_SCL": [
+      "J_EXP.4",
+      "J_LCD.3",
+      "U1.6",
+      "U2.6"
+    ],
+    "LCD_SDA": [
+      "J_EXP.3",
+      "J_LCD.4",
+      "U1.5",
+      "U2.5"
+    ],
+    "NC_P009": [
+      "U1.13"
+    ],
+    "NC_P010": [
+      "U1.14"
+    ],
+    "NC_P106": [
+      "U1.12"
+    ],
+    "NC_P111": [
+      "U1.15"
+    ],
+    "NC_SWPWR": [
+      "SW_PWR.3"
+    ],
+    "RESET": [
+      "RSW1.1",
+      "RSW1.2",
+      "U1.22"
+    ],
+    "RGB_D1": [
+      "LED1.2",
+      "R_RGB_DIN.2"
+    ],
+    "RGB_D2": [
+      "LED1.4",
+      "LED2.2"
+    ],
+    "RGB_D3": [
+      "LED2.4",
+      "LED3.2"
+    ],
+    "RGB_D4": [
+      "LED3.4",
+      "LED4.2"
+    ],
+    "RGB_D5": [
+      "LED4.4",
+      "LED5.2"
+    ],
+    "RGB_D6": [
+      "LED5.4",
+      "LED6.2"
+    ],
+    "RGB_D7": [
+      "LED6.4",
+      "LED7.2"
+    ],
+    "RGB_D8": [
+      "LED7.4",
+      "LED8.2"
+    ],
+    "RGB_D9": [
+      "LED8.4",
+      "LED9.2"
+    ],
+    "RGB_D9_OUT": [
+      "LED9.4",
+      "R_LED_EXP.1"
+    ],
+    "RGB_DIN_MCU": [
+      "R_RGB_DIN.1",
+      "U1.10"
+    ],
+    "RGB_PWR_EN": [
+      "Q_RGB.1",
+      "R_RGB_PU.2",
+      "U1.11"
+    ],
+    "SPI_MISO": [
+      "U1.1",
+      "U2.2"
+    ],
+    "U1_RAW": [
+      "JP_BAT_RAW.2",
+      "U1.24"
+    ],
+    "VCC": [
+      "C1.1",
+      "C2.1",
+      "C3.1",
+      "C4.1",
+      "J_EXP.1",
+      "J_LCD.2",
+      "Q_RGB.2",
+      "R_FL_CS.1",
+      "R_RGB_PU.1",
+      "U1.21",
+      "U2.3",
+      "U2.7",
+      "U2.8"
+    ],
+    "VCC_RGB": [
+      "C5.1",
+      "C6.1",
+      "LED1.3",
+      "LED2.3",
+      "LED3.3",
+      "LED4.3",
+      "LED5.3",
+      "LED6.3",
+      "LED7.3",
+      "LED8.3",
+      "LED9.3",
+      "Q_RGB.3"
+    ]
+  },
+  "verification": {
+    "passed": true,
+    "component_count": 37,
+    "net_count": 38,
+    "pcb_area_mm2": 3024.0
+  }
+}
