@@ -1,47 +1,59 @@
-# Sofle-Dongle v1 · ZMK 4.1 独立 1 拖 2 固件工程（FW 2.4.0）
+# Sofle-Dongle v1 · ZMK 4.1 独立 1 拖 2 固件工程（FW 2.5.0）
 
 本目录包含完整的 **1 拖 2 无线套件 ZMK 固件源码、Devicetree / Kconfig 配置、本地 Docker 一键编译脚本以及预编译 `.uf2` 产物**，涵盖接收器主机（Central Dongle）与 Sofle 左/右手从机（Peripherals），可独立克隆并完整编译。
 
-![FW 2.4.0 10 套主题与 Sofle 映射预览](./dongle_screen_preview.png)
+![FW 2.5.0 新增 #22 RX-0 独角兽高达三机体本体与变形预览（含神圣结晶透出）](./dongle_unicorn_gundam_preview.png)
+
+![FW 2.5.0 全 22 套主题实时按键与修饰键反馈预览](./dongle_keyfx_demo_preview.png)
+
+![FW 2.5.0 新增 12 套全彩高清主题总览预览](./dongle_themes_hd_new11_preview.png)
+
+![FW 2.5.0 经典 10 套主题与 Sofle 映射预览](./dongle_screen_preview.png)
+
+![FW 2.5.0 经典麦金塔开机与浅睡唤醒过场预览](./dongle_boot_wake_preview.png)
+
+![FW 2.5.0 8 套全彩高清 1000 键打字里程碑彩蛋预览](./dongle_milestone_eggs_preview.png)
+
+> 实时像素级 GIF 动图位于 [`previews/`](./previews/)：[`dongle_3upgrades_anim.gif`](./previews/dongle_3upgrades_anim.gif)、[`dongle_unicorn_gundam_anim.gif`](./previews/dongle_unicorn_gundam_anim.gif)、[`dongle_keyfx_demo_anim.gif`](./previews/dongle_keyfx_demo_anim.gif)、[`dongle_4themes_upgraded_anim.gif`](./previews/dongle_4themes_upgraded_anim.gif)、[`dongle_themes_hd_new11_anim.gif`](./previews/dongle_themes_hd_new11_anim.gif)、[`dongle_themes_anim.gif`](./previews/dongle_themes_anim.gif)、[`dongle_boot_wake_anim.gif`](./previews/dongle_boot_wake_anim.gif)、[`dongle_milestone_eggs_anim.gif`](./previews/dongle_milestone_eggs_anim.gif)。
 
 ## 1. 硬件映射基线（Rev 2.2.1 主板）
 
 | 模块 | 规格 | GPIO / 总线映射 |
 | :--- | :--- | :--- |
 | **主控** | ProMicro nRF52840 / nice!nano v2 | `nice_nano@2.0.0//zmk`（Central + ZMK Studio） |
-| **2.0 寸彩屏** | `GMT020-02-8P` `ST7789V` 320×240 IPS | `spi1`（`SCK=P1.13`, `MOSI=P1.15`, `CS=P0.02`, `DC=P1.11`, `RST=P0.10`, `BL=P0.09` PWM） |
-| **外置 Flash** | `W25Q128JVSIQ` 16 MB SPI Flash | 复用 `spi1`（`MISO=P0.29`, `CS=P0.31`），存放 16 px GB2312 中文字库 |
-| **9 颗彩虹灯环** | 9× `SK6812MINI-E` 环绕串链 | `spi3`（`DIN=P0.11`）+ `AO3401A` 高侧断电门（`P1.04` 低有效，关灯 0.000 mA 漏电） |
-| **机身 4 按键** | `SW1` Choc 软驱主轴 + `SW2/SW3/SW4` 微动 | 直连 GPIO（`P0.22 / P0.24 / P1.00 / P0.17`），声明 `wakeup-source` 支持深休眠硬件唤醒 |
+| **2.0 寸彩屏** | `GMT020-02-8P` `ST7789V` 320×240 IPS | `spi3`（`MOSI=P0.17`, `SCK=P0.20`, `CS0=P1.13`, `DC=P1.15`, `RST=P0.02`, `BL=P0.29` PWM2, IRQ Priority 3） |
+| **外置 Flash** | `W25Q128JVSIQ` 16 MB SPI Flash | 复用 `spi3`（`MISO=P0.06`, `CS1=P0.31`），存放 16 px GB2312 中文字库 |
+| **9 颗彩虹灯环** | 9× `SK6812MINI-E` 环绕串链 | `spi2`（`DIN/MOSI=P0.11`, 虚拟 `SCK=P1.11`, IRQ Priority 3）+ `AO3401A` 高侧断电门（`P1.04` 低有效，关灯 0.000 mA 漏电） |
+| **机身 4 按键** | `SW1` Choc 软驱主轴 + `SW2/SW3/SW4` 微动 | 直连 GPIO（`P0.08 / P0.22 / P0.24 / P1.00`），声明 `wakeup-source` 支持深休眠硬件唤醒 |
 | **双通道通信** | USB-C 双 CDC-ACM + 加密 BLE GATT | 串口 1 为 ZMK Studio，串口 2 为 Vibe Coding 状态通道；拔线自动切换至 BLE GATT |
 
-## 2. 固件核心能力（FW 2.4.0）
+## 2. 固件核心能力（FW 2.5.0）
 
-- **Page 1 · 10 套麦金塔 / 像素宠物 / 复古动效舞台**（共享 `150×76` 原生 RGB565 缓冲，2× 邻近放大无锯齿，零 LVGL 堆碎片）：
-  1. `MAC 1984`（System 1.0 Finder 桌面 + 6 色苹果栏 + 微笑麦金塔 + 软盘/废纸篓）
-  2. `HELLO 1984`（1984 发布会手写 `hello.` + 彩虹条 + 桌面时钟）
-  3. `TOASTERS`（经典 After Dark 飞翔烤面包机）
-  4. `BONGO v3`（高细节 Bongo Cat + 朝向自身旋转 180° 的发光 Sofle 分体键盘）
-  5. `LUNA v2`（暮色山林奔跑像素小狗）
-  6. `WALK v2`（月夜屋顶橘猫追小鱼干）
-  7. `EYES v2`（赛博霓虹大眼 + 敲击视线追踪）
-  8. `RAINBOW EQ`（6 色复古 16 段频谱 + 示波器）
-  9. `MATRIX`（翠绿数字雨 + 十六进制键码 HUD）
-  10. `SYNTHWAVE`（1984 落日山脉 + 霓虹透视网格）
-- **Page 2 · Sofle 实时键位映射与双 OLED 主题同步**：6×4 独立键帽矩阵 + 左右半手迷你竖屏 OLED 窗口，实时镜像左右键盘当前主题与电量状态。
-- **Page 3 · Vibe Coding AI 终端大屏**：联动 [`host/vibe_bridge/`](../host/vibe_bridge/) 接收多 Agent 任务状态（支持 W25Q128 16 px 抗锯齿中文渲染），机身 `SW1` 软驱轴确认、`K2` 打断、`K3` 语音/快捷、`K4` 切页或长按拉起待审批窗口。
-- **USB / 电池双态灯光与休眠**：
-  - USB 供电：高刷屏幕 + 全灯环彩虹/状态动效，永不深休眠；
-  - 纯电池供电：屏幕自动降帧，5–15 分钟阶梯浅休眠、1 小时深休眠（按任意机身键 0.3 秒唤醒）；灯环自动切换为低功耗模式（仅单颗低亮状态灯，按键/通知时短暂亮起）。
+- **左右键盘 100% 功能保留（1 拖 2 协同）**：
+  - **20 套竖屏 OLED 主题**：10 套独立模式（含 4 套 3D）+ 10 套双屏跨半联动模式（含 4 套 3D），支持 5 分钟随机不重复洗牌轮播、晶振锁相 125 ms 环形时钟零撕裂同步、`BASE` 层全部 9 组 7 秒全屏彩蛋组合键；
+  - **开机与浅睡唤醒过场动画**：冷启动 / 复位 / 深睡唤醒播放 3.6 秒 10 主题缩略图胶片滚动进度条 + 扫描线过渡（左手展示 P1–P10，右手展示 P11–P20）；浅睡唤醒播放 1.05 秒 CRT 束线展开 + 目标页缩略图靶框 + 本半手电量过渡；
+  - **方案 B 互补顶栏**：主机 `USB/BT1..5`、OS 图标与双电量留在 Dongle 彩屏，左右键盘 OLED 仅显示本半手电量/动画 `CHG`、3 格信号、同步层加粗胶囊及互补遥测（左手 `LNK/PWR` + WPM/时长/按键数，右手 `RGB` 灯效/亮度/色相/轮播）；
+  - **50 FPS 省电限流 RGB**：通过 `IS_LEFT_HALF` 解耦左右手矩阵、镜像坐标、`1–5`/`6–0` 查电进度条与 3 字节 GATT 遥测；
+  - **全三端蓝牙稳定性加固**：片内定期校准 32 kHz RC（4 s 周期、`MAX_SKIP=0`、`500 ppm`）、`BT_CTLR_XTAL_ADVANCED=n`、`+8 dBm` 发射功率、NVMC 3 ms 分片擦除、15 ms 谐波对齐连接间隔、`ZLI` 零延迟射频中断、EasyDMA TWIM + Priority 3 中断降级、低优先级队列 NVS 写盘与无锁预打包同步。
+- **Dongle 彩屏开机/唤醒过场与 3 大视图**：
+  - **1984 经典麦金塔开机（`3.6 s`）与浅睡唤醒（`1.05 s`）过场**：以 System 1.0 点阵桌面、6 色苹果菜单栏与 `WELCOME TO SOFLE MAC` 经典启动窗为底图，与左右键盘同步播放 20 套 OLED 主题 24×24 彩色缩略图胶片（左 `01–10`、右 `11–20`）、中央 Happy Mac 与发光迷你 Sofle 分体套件缩略图、6 色苹果彩虹进度条及扫描线/CRT 光圈转场；按 `K4` 切页或收到高优 Vibe `WAIT/ERR` 立即打断进入主界面；
+  - **8 套全彩高清 1000 键打字里程碑彩蛋（`7.0 s`，与左右 OLED 实时同步 + 灯环主题脉冲）**：每敲满 1,000 键自动触发（也支持 `OLED_EGG` 与 `BASE` 层全部 9 组彩蛋组合键手动点播），复用全屏 `160×120`（2× 满屏 `320×240`）RGB565 画布搭配原生 `320×240` 抗锯齿毛玻璃里程碑 HUD 与底部倒计时条，呈现跨年海湾烟花倒影、超级单体龙卷风闪电、双程星际巨龙吐息、四幕飞碟劫持影院、炽焰流星雨陨石撞击、重型火箭级间分离、月夜深海巨鲸双跃、黑洞坍缩超新星脉冲星；
+  - **Page 1 · 22 套全彩高清舞台主题（麦金塔经典 + 20 套 Sofle OLED 全量高清版 + RX-0 独角兽高达机战像素主题）**：
+    - 经典 10 套：`MAC 1984`、`HELLO 1984`、`TOASTERS`、`BONGO v3`、`LUNA v2`、`WALK v2`、`EYES v3`（复刻 OLED 锐利斜切赛博眼）、`RAINBOW EQ`、`MATRIX`、`SYNTHWAVE`；
+    - 新增 12 套高清主题：`SONAR RADAR`、`AQUARIUM`、`STAR DUEL`、`STORM COAST`、`3D B-DNA HELIX`、`3D/4D POLYHEDRA`、`3D SATURN`（带深空流星）、`3D CONTOUR FLYOVER`（Voxel-Space 3D 立体等高线飞掠 + 低频优雅 360° 翻滚视角）、`3D TRENCH`、`3D WEB DONUT.C`（等宽 ASCII `donut.c` + 镜头远近缩放视差）、`3D WARP NCC`，以及 **`RX-0 UNICORN GUNDAM`（日式机战 SRW 10 组 `88×66` 4-bit 像素原画：1 号机本体→红毁灭→蓝完美 DE 翼盾→神圣光之结晶体翠绿实体结晶透出，以及 2 号机报丧女妖与 3 号机菲尼克斯各自独立本体→半开变形→毁灭模式）**；
+    - **全 22 套主题实时按键与修饰键反馈**：通过 `zmk_keycode_state_changed` + `hid_indicators` 实时驱动每套主题对 `CAPS` / `SHIFT` / `CTRL` / `ALT` / `GUI` / `SPACE` / `ENTER` / `TAB` / `BSPC` / `ESC` 的专属动态特效，并在右下角无遮挡显示活跃按键胶囊（空闲零遮挡）；
+  - **Page 2 · Sofle 实时键位映射与双 OLED 20 页同步镜像**；
+  - **Page 3 · Vibe Coding AI 终端大屏**（W25Q128 16 px 中文渲染，支持 USB CDC-ACM 与 BLE GATT 双通道）。
+- **`ADJUST` 层防误触重启/刷机与软关机**：保留键盘左右 1.5 s 长按 `V=BOOT_L*` / `B=RST_L*` / `N=RST_R*` / `M=BOOT_R*`，并新增 Dongle 本体 Central 域 1.5 s 长按 `0=RST_D*` / `BSPC=BOOT_D*` 与 `\|=SOFTOF*` 广播键盘双半边软关机。
 
 ## 3. 预编译产物（[`out/`](./out/)）
 
-| 固件文件 | 刷入目标 | 说明 |
-| :--- | :--- | :--- |
-| `sofle_v21_dongle_studio.uf2` | **Sofle-Dongle 接收器** | Central 主机 + FW 2.4.0 彩屏/灯环/Vibe 通道 + ZMK Studio |
-| `sofle_v21_left_periph.uf2` | **Sofle 左手键盘** | Peripheral 从机（保留左手 OLED 与 RGB 联动） |
-| `sofle_v21_right_periph.uf2` | **Sofle 右手键盘** | Peripheral 从机（保留右手 OLED 与 RGB 联动） |
-| `sofle_v21_settings_reset.uf2` | **首次配对前清槽用** | 三台主控首次 1 拖 2 配对前先刷此固件清空旧蓝牙绑定 |
+| 固件文件 | 刷入目标 | 体积 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `sofle_v21_dongle_studio.uf2` | **Sofle-Dongle 接收器** | `1.3 MB` | Central 主机 + FW 2.5.0 22 套全彩高清主题（含 RX-0 三机体本体/变形/神圣结晶 + 全主题实时按键反馈） / 开机过场 / 8 套里程碑彩蛋 / 9 灯环 / 双通道 Vibe / 1 拖 2 调度器 + BLE 稳定性加固 + ZMK Studio |
+| `sofle_v21_left_periph.uf2` | **Sofle 左手键盘** | `724 KB` | Peripheral 从机（20 套 OLED + 开机/唤醒过场动画 + 方案 B 顶栏 + 50 FPS RGB + BLE 稳定性加固） |
+| `sofle_v21_right_periph.uf2` | **Sofle 右手键盘** | `724 KB` | Peripheral 从机（20 套 OLED + 开机/唤醒过场动画 + 方案 B 顶栏 + 50 FPS RGB + BLE 稳定性加固） |
+| `sofle_v21_settings_reset.uf2` | **首次配对前清槽用** | `103 KB` | 三台主控首次 1 拖 2 配对前先刷此固件清空旧蓝牙绑定 |
 
 ## 4. 本地 Docker 一键编译
 
@@ -53,13 +65,16 @@ cd firmware
 # 默认编译完整 1 拖 2 套件全部 4 个 .uf2（Dongle + 左从机 + 右从机 + settings_reset）
 ./build_local.sh
 
-# 按需单独增量编译
+# 仅编译核心 3 件（Dongle + 左从机 + 右从机）
+./build_local.sh dongle
+
+# 按需单独增量编译（检测 .conf / .overlay / .keymap / Kconfig 变动会自动触发 pristine 重建与配置校验）
 ./build_local.sh dongle_only   # 仅接收器
 ./build_local.sh left_periph   # 仅左手从机
 ./build_local.sh right_periph  # 仅右手从机
 ./build_local.sh reset         # 仅配对重置固件
 ./build_local.sh update        # 更新 ZMK / Zephyr 源码依赖
-./build_local.sh clean         # 清空本地构建缓存
+./build_local.sh clean         # 仅清空本套件构建缓存（不误删共享 workspace 内其他工程缓存）
 ```
 
-> 若网络环境需要代理拉取 ZMK/Zephyr，脚本默认使用 `ZMK_DOCKER_PROXY=http://host.docker.internal:7890`，可在执行前按需覆写环境变量。
+> 若网络环境需要代理拉取 ZMK/Zephyr，脚本默认使用 `ZMK_DOCKER_PROXY=http://host.docker.internal:7890`，可在执行前按需覆写环境变量；也可通过 `ZMK_WEST_WORKSPACE` 或在 `firmware/.west-workspace` 建立软链复用已有的 ZMK/Zephyr 源码缓存。

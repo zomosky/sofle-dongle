@@ -120,10 +120,6 @@ static const char *const rgb_eff_short[SOFLE_RGB_EFF_COUNT] = {
 
 static const char *const rgb_decay_short[DECAY_COUNT] = {"SHRT", "MID", "LONG"};
 
-static const char *const egg_short_names[OLED_MS_COUNT] = {
-    "FIREWORK", "TORNADO", "DRAGON", "UFO BEAM", "METEORS", "ROCKETS", "WHALES", "SUPERNOVA",
-};
-
 static inline bool oled_is_linked_page(uint8_t page) {
     return (page >= SOFLE_OLED_PAGE_EYES && page < SOFLE_OLED_PAGE_COUNT);
 }
@@ -238,7 +234,10 @@ struct dongle_oled_state {
     uint8_t milestone_kind;
     uint8_t milestone_last;
     uint8_t egg_bag_mask;
+    int64_t milestone_start_ms;
     int64_t milestone_until_ms;
+    uint32_t milestone_keys;
+    bool milestone_auto;
     bool caps_on;
     uint8_t wpm_curr;
     uint8_t layer_idx;
@@ -1291,6 +1290,21 @@ void sofle_dongle_get_kbd_oled_state(uint8_t *kbd_page_l, uint8_t *kbd_page_r, b
     k_mutex_unlock(&dhub_lock);
 }
 
+static void dhub_notify_milestone_led(uint8_t kind) {
+    static const uint8_t rgb_tbl[OLED_MS_COUNT][3] = {
+        {255, 190,  40}, /* 1. Fireworks: festive gold */
+        { 56, 189, 248}, /* 2. Tornado: storm lightning cyan */
+        {251, 100,  50}, /* 3. Dragon: dragonfire orange-red */
+        { 52, 211, 153}, /* 4. UFO: alien tractor-beam emerald */
+        {251, 146,  60}, /* 5. Meteors: molten meteor amber */
+        { 96, 165, 250}, /* 6. Rocket: orbital sky blue */
+        { 34, 211, 238}, /* 7. Whale: bioluminescent aqua */
+        {167, 139, 250}, /* 8. Supernova: cosmic pulsar violet */
+    };
+    uint8_t idx = (kind >= 1U && kind <= OLED_MS_COUNT) ? (uint8_t)(kind - 1U) : 0U;
+    sofle_dongle_led_notify_pulse(rgb_tbl[idx][0], rgb_tbl[idx][1], rgb_tbl[idx][2], 2200U);
+}
+
 /* ============================================================================
  * 125 ms Crystal-Clock Linked Physics + 20-Page Auto-Carousel Driver
  * ============================================================================ */
@@ -1725,13 +1739,22 @@ static int dhub_event_listener(const zmk_event_t *eh) {
             }
         }
 
-        /* 7.0s Dual-Screen Easter Egg every 1000 keypresses */
+        /* 7.0s Dual-Screen + Dongle HD Full-Color Easter Egg every 1000 keypresses */
+        uint8_t hit_kind = OLED_MS_NONE;
+        int64_t hit_until = 0;
+        uint32_t hit_keys = 0;
         if ((doled.key_count % 1000U) == 0U) {
             uint8_t kind = dlink_pick_milestone_egg_locked(now);
             doled.milestone_kind = kind;
+            doled.milestone_start_ms = now;
             doled.milestone_until_ms = now + MILESTONE_FX_MS;
+            doled.milestone_keys = doled.key_count;
+            doled.milestone_auto = true;
             dhub_queue_milestone_sync_locked(kind);
             milestone_hit = true;
+            hit_kind = kind;
+            hit_until = doled.milestone_until_ms;
+            hit_keys = doled.key_count;
         }
         k_mutex_unlock(&dhub_lock);
 
@@ -1739,6 +1762,8 @@ static int dhub_event_listener(const zmk_event_t *eh) {
             k_work_submit(&dongle_push_wake_work);
         }
         if (milestone_hit) {
+            sofle_dongle_screen_on_milestone(hit_kind, now, hit_until, hit_keys, true);
+            dhub_notify_milestone_led(hit_kind);
             dhub_queue_save();
         }
         return 0;
@@ -2275,6 +2300,10 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
     ARG_UNUSED(event);
     int64_t now = k_uptime_get();
     bool need_save = false;
+    bool cancel_egg = false;
+    uint8_t trigger_egg_kind = OLED_MS_NONE;
+    int64_t trigger_egg_until = 0;
+    uint32_t trigger_egg_keys = 0;
     char t1[16] = {0};
     char t2[16] = {0};
 
@@ -2286,6 +2315,7 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         bool fwd = (binding->param1 == OLED_NEXT);
         doled.last_auto_cycle_ms = now;
         doled.milestone_kind = OLED_MS_NONE;
+        cancel_egg = true;
         dlink_step_carousel_locked(fwd);
         dlink_reset_linked_fx_locked();
         bool linked = oled_is_linked_page(doled.left_page);
@@ -2306,6 +2336,7 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
     case OLED_L_NEXT: {
         doled.last_auto_cycle_ms = now;
         doled.milestone_kind = OLED_MS_NONE;
+        cancel_egg = true;
         uint8_t new_l = (uint8_t)((doled.left_page + 1U) % SOFLE_OLED_PAGE_COUNT);
         bool push_r = false;
         if (oled_is_linked_page(new_l)) {
@@ -2341,6 +2372,7 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
     case OLED_R_NEXT: {
         doled.last_auto_cycle_ms = now;
         doled.milestone_kind = OLED_MS_NONE;
+        cancel_egg = true;
         uint8_t new_r = (uint8_t)((doled.right_page + 1U) % SOFLE_OLED_PAGE_COUNT);
         bool push_l = false;
         if (oled_is_linked_page(new_r)) {
@@ -2418,6 +2450,7 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         }
         doled.auto_cycle = false;
         doled.milestone_kind = OLED_MS_NONE;
+        cancel_egg = true;
         doled.left_page = target;
         doled.right_page = target;
         if (!oled_is_linked_page(target)) {
@@ -2501,11 +2534,14 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
             doled.milestone_last = kind;
         }
         doled.milestone_kind = kind;
+        doled.milestone_start_ms = now;
         doled.milestone_until_ms = now + MILESTONE_FX_MS;
+        doled.milestone_keys = doled.key_count;
+        doled.milestone_auto = false;
         dhub_queue_milestone_sync_locked(kind);
-        snprintf(t1, sizeof(t1), "KBD EGG");
-        snprintf(t2, sizeof(t2), "%s",
-                 (kind >= 1U && kind <= OLED_MS_COUNT) ? egg_short_names[kind - 1U] : "SHOW");
+        trigger_egg_kind = kind;
+        trigger_egg_until = doled.milestone_until_ms;
+        trigger_egg_keys = doled.key_count;
         break;
     }
     default:
@@ -2514,6 +2550,14 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
 
     k_mutex_unlock(&dhub_lock);
 
+    if (cancel_egg) {
+        sofle_dongle_screen_cancel_milestone();
+    }
+    if (trigger_egg_kind != OLED_MS_NONE) {
+        sofle_dongle_screen_on_milestone(trigger_egg_kind, now, trigger_egg_until,
+                                         trigger_egg_keys, false);
+        dhub_notify_milestone_led(trigger_egg_kind);
+    }
     if (t1[0] != '\0') {
         sofle_oled_notify_toast(t1, t2);
     }

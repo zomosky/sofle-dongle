@@ -116,17 +116,29 @@ enum sofle_dongle_page {
 };
 
 enum sofle_art_theme {
-    SOFLE_ART_MAC84 = 0,    /* 1984 System 1.0 Finder desktop simulation */
-    SOFLE_ART_HELLO84 = 1,  /* 1984 keynote cursive hello. + 6-color Apple rainbow */
-    SOFLE_ART_TOASTERS = 2, /* 1989 Mac After Dark Flying Toasters screensaver */
-    SOFLE_ART_BONGO = 3,    /* Cozy desk Bongo Cat w/ 180-deg rotated Sofle split */
-    SOFLE_ART_LUNA = 4,     /* Shiba/Corgi pixel pup sprinting across dusk parallax */
-    SOFLE_ART_WALK = 5,     /* Night city rooftop orange tabby chasing golden fish */
-    SOFLE_ART_EYES = 6,     /* Layered neon cyber visor eyes w/ gaze & expressions */
-    SOFLE_ART_EQ = 7,       /* Retro 6-color Apple rainbow typing spectrum + scope */
-    SOFLE_ART_MATRIX = 8,   /* Full-color emerald/cyan digital rain + HEX keys */
-    SOFLE_ART_SYNTH = 9,    /* 1984 Outrun striped sunset + 3D perspective grid */
-    SOFLE_ART_THEME_COUNT = 10,
+    SOFLE_ART_MAC84 = 0,     /* 1984 System 1.0 Finder desktop simulation */
+    SOFLE_ART_HELLO84 = 1,   /* 1984 keynote cursive hello. + 6-color Apple rainbow */
+    SOFLE_ART_TOASTERS = 2,  /* 1989 Mac After Dark Flying Toasters screensaver */
+    SOFLE_ART_BONGO = 3,     /* Cozy desk Bongo Cat w/ 180-deg rotated Sofle split */
+    SOFLE_ART_LUNA = 4,      /* Shiba/Corgi pixel pup sprinting across dusk parallax */
+    SOFLE_ART_WALK = 5,      /* Night city rooftop orange tabby chasing golden fish */
+    SOFLE_ART_EYES = 6,      /* Layered neon cyber visor eyes w/ gaze & expressions */
+    SOFLE_ART_EQ = 7,        /* Retro 6-color Apple rainbow typing spectrum + scope */
+    SOFLE_ART_MATRIX = 8,    /* Full-color emerald/cyan digital rain + HEX keys */
+    SOFLE_ART_SYNTH = 9,     /* 1984 Outrun striped sunset + 3D perspective grid */
+    SOFLE_ART_RADAR = 10,    /* HD tactical emerald sonar radar w/ phosphor sweep & blips */
+    SOFLE_ART_AQUARIUM = 11, /* HD sunlit coral reef aquarium w/ clownfish & angelfish */
+    SOFLE_ART_DUEL = 12,     /* HD deep-space starfighter laser dogfight w/ shields */
+    SOFLE_ART_STORM = 13,    /* HD coastal thunderstorm horizon + lighthouse beam */
+    SOFLE_ART_HELIX = 14,    /* HD 3D depth-shaded cyan/magenta rotating DNA double helix */
+    SOFLE_ART_CUBE = 15,     /* HD 3D rotating neon hypercube / polyhedron wireframe */
+    SOFLE_ART_GLOBE = 16,    /* HD 3D rotating ringed Saturn hologram globe + moon */
+    SOFLE_ART_TERRAIN = 17,  /* HD 3D altitude-colored holographic topo mountain valley */
+    SOFLE_ART_TRENCH = 18,   /* HD 3D banking sci-fi canyon flight trench run + HUD */
+    SOFLE_ART_DONUT = 19,    /* HD full-res Z-buffer 3D shaded iridescent holo torus */
+    SOFLE_ART_WARP = 20,     /* HD 3D blazing warp starfield + sleek NCC starship */
+    SOFLE_ART_UNICORN = 21,  /* HD RX-0 Unicorn Gundam transforming NT-D + 4 variants */
+    SOFLE_ART_THEME_COUNT = 22,
 };
 
 enum sofle_dongle_ring_mode {
@@ -136,6 +148,19 @@ enum sofle_dongle_ring_mode {
     SOFLE_RING_BREATHE = 3, /* Warm Macintosh-cream & pastel halo breathing */
     SOFLE_RING_OFF = 4,     /* Ambient ring OFF (AO3401A hardware cutoff = 0.000 mA) */
     SOFLE_RING_MODE_COUNT = 5,
+};
+
+enum sofle_milestone_egg {
+    SOFLE_EGG_NONE      = 0,
+    SOFLE_EGG_FIREWORKS = 1, /* 1. Grand Harbor Fireworks over Lit Skyline & Water Reflection */
+    SOFLE_EGG_TORNADO   = 2, /* 2. Towering Supercell Funnel Vortex + Forked Cloud Lightning */
+    SOFLE_EGG_DRAGON    = 3, /* 3. Round-Trip Cosmic Armored Dragon + Volumetric Plasma Breath */
+    SOFLE_EGG_UFO       = 4, /* 4. 4-Act Alien Mothership Tractor Beam Abduction + Warp Jump */
+    SOFLE_EGG_METEORS   = 5, /* 5. Blazing Diagonal Meteor Storm + Molten Lunar Crater Impacts */
+    SOFLE_EGG_ROCKET    = 6, /* 6. Heavy Rocket Liftoff + Stage Separation + Orbital Burn */
+    SOFLE_EGG_WHALE     = 7, /* 7. Bioluminescent Moonlit Ocean Whale Double Breach + Spray */
+    SOFLE_EGG_SUPERNOVA = 8, /* 8. Black Hole Accretion Implosion -> Relativistic Supernova */
+    SOFLE_EGG_COUNT     = 8,
 };
 
 #if IS_ENABLED(CONFIG_SOFLE_DONGLE_HUB)
@@ -186,6 +211,9 @@ void sofle_dongle_screen_next_theme(void);
 void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle);
 void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_vibe_state next,
                                         bool from_host);
+void sofle_dongle_screen_on_milestone(uint8_t kind, int64_t start_ms, int64_t until_ms,
+                                      uint32_t key_count, bool is_auto_milestone);
+void sofle_dongle_screen_cancel_milestone(void);
 uint8_t sofle_dongle_get_connected_peers(void);
 void sofle_dongle_get_rgb_summary(bool *ambient_on, uint8_t *effect, bool *usb_plus, bool *boost);
 void sofle_dongle_get_kbd_oled_state(uint8_t *kbd_page_l, uint8_t *kbd_page_r, bool *auto_cycle,
@@ -195,12 +223,57 @@ void sofle_dongle_get_kbd_oled_state(uint8_t *kbd_page_l, uint8_t *kbd_page_r, b
 void sofle_dongle_get_half_telemetry(uint8_t half_idx, bool *connected, bool *usb_powered,
                                      uint8_t *batt_pct, bool *batt_valid);
 
-/* FW 2.5 Shared 150x76 Pixel-Art Stage & Dual-OLED Sofle Map Renderer */
+/* FW 2.5 Shared Pixel-Art Stage, Dual-OLED Sofle Map & Macintosh Boot/Wake Splash */
 #include <lvgl.h>
 
-#define SOFLE_ART_STAGE_W 150U
-#define SOFLE_ART_STAGE_H 76U
-#define SOFLE_ART_SOFLE_H 44U
+#define SOFLE_ART_STAGE_W  150U
+#define SOFLE_ART_STAGE_H  76U
+#define SOFLE_ART_SOFLE_H  44U
+#define SOFLE_ART_SPLASH_W 160U
+#define SOFLE_ART_SPLASH_H 120U
+
+struct sofle_art_splash_ctx {
+    int64_t elapsed_ms;
+    int64_t total_ms;
+    uint8_t kbd_page_l;
+    uint8_t kbd_page_r;
+    uint8_t batt_dongle;
+    uint8_t batt_l;
+    uint8_t batt_r;
+    bool batt_l_valid;
+    bool batt_r_valid;
+    bool half_usb_l;
+    bool half_usb_r;
+    bool usb_powered;
+    bool is_usb_transport;
+    uint8_t bt_profile;
+    bool bt_connected;
+};
+
+struct sofle_art_egg_ctx {
+    uint8_t kind;           /* 1..8 (enum sofle_milestone_egg) */
+    int64_t elapsed_ms;     /* 0..7000 ms */
+    int64_t total_ms;       /* 7000 ms */
+    uint32_t key_count;     /* Lifetime key odometer at trigger */
+    bool is_auto_milestone; /* True on automatic 1000-key hit; false on manual trigger */
+};
+
+/* Live held modifier bitmask for Page 1 & Page 2 key feedback */
+#define SOFLE_MOD_SHIFT (1U << 0)
+#define SOFLE_MOD_CTRL  (1U << 1)
+#define SOFLE_MOD_ALT   (1U << 2)
+#define SOFLE_MOD_GUI   (1U << 3)
+
+/* Expressive special-key pulse IDs (mirroring Sofle OLED key feedback) */
+enum sofle_art_key_fx {
+    SOFLE_ART_FX_NONE  = 0,
+    SOFLE_ART_FX_SPACE = 1,
+    SOFLE_ART_FX_ENTER = 2,
+    SOFLE_ART_FX_TAB   = 3,
+    SOFLE_ART_FX_CAPS  = 4,
+    SOFLE_ART_FX_BSPC  = 5,
+    SOFLE_ART_FX_ESC   = 6,
+};
 
 struct sofle_art_ctx {
     uint32_t frame;
@@ -231,16 +304,25 @@ struct sofle_art_ctx {
     uint8_t col_row[12];
     bool thumb_hit[2];
     bool enc_hit[2];
+    uint8_t mods_held;   /* Bitmask of SOFLE_MOD_* currently held */
+    uint8_t key_fx;      /* Active enum sofle_art_key_fx */
+    uint8_t key_fx_prog; /* 0..15 decay progress (0 = fresh impact, 15 = faded) */
 };
 
 const lv_image_dsc_t *sofle_art_get_stage_dsc(void);
 const lv_image_dsc_t *sofle_art_get_sofle_dsc(void);
+const lv_image_dsc_t *sofle_art_get_splash_dsc(void);
 const char *sofle_art_theme_name(uint8_t theme);
 const char *sofle_art_oled_name(uint8_t kbd_page);
+const char *sofle_art_egg_title(uint8_t kind);
+uint32_t sofle_art_egg_accent_hex(uint8_t kind);
 void sofle_art_render_theme(uint8_t theme, const struct sofle_art_ctx *ctx, char *foot_l,
                             size_t fl_sz, char *foot_r, size_t fr_sz, uint32_t *foot_col_hex,
                             uint32_t *border_hex);
 void sofle_art_render_sofle_map(const struct sofle_art_ctx *ctx);
+void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx);
+void sofle_art_render_wake_splash(const struct sofle_art_splash_ctx *ctx);
+void sofle_art_render_milestone_egg(const struct sofle_art_egg_ctx *ctx);
 
 /* Dual-channel Vibe link (USB CDC-ACM + BLE GATT) */
 #if IS_ENABLED(CONFIG_SOFLE_DONGLE_VIBE_LINK)

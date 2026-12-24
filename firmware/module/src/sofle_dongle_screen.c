@@ -35,6 +35,8 @@
 #include <lvgl.h>
 
 #include <dt-bindings/zmk/hid_indicators.h>
+#include <dt-bindings/zmk/hid_usage.h>
+#include <dt-bindings/zmk/hid_usage_pages.h>
 #include <zmk/activity.h>
 #include <zmk/battery.h>
 #include <zmk/ble.h>
@@ -47,6 +49,7 @@
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/hid_indicators_changed.h>
+#include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/wpm_state_changed.h>
@@ -73,6 +76,19 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define USB_SAVER_MS 250U /* 4 FPS calm screensaver on USB idle */
 #define BAT_FAST_MS  (1000U / CONFIG_SOFLE_DONGLE_BAT_FAST_FPS)
 #define BAT_SLOW_MS  625U /* ~1.6 FPS quiet battery refresh */
+
+#define DONGLE_SPLASH_MS      64U  /* ~15.6 FPS smooth Macintosh boot & shallow-wake splash */
+#define DONGLE_BOOT_SPLASH_MS 3600 /* 3.6s cold boot / deep-sleep wake (synced w/ Sofle OLEDs) */
+#define DONGLE_WAKE_SPLASH_MS 1050 /* 1.05s snappy shallow-sleep (IDLE -> ACTIVE) wake */
+#define DONGLE_BOOT_WIPE_MS   220  /* Final 220ms top-to-bottom scanline reveal */
+#define DONGLE_WAKE_WIPE_MS   230  /* Final 230ms center-out CRT visor iris reveal */
+#define DONGLE_EGG_WIPE_MS    220  /* Final 220ms smooth scanline exit after 7.0s celebration */
+
+enum dongle_splash_kind {
+    DONGLE_SPLASH_NONE = 0,
+    DONGLE_SPLASH_BOOT = 1,
+    DONGLE_SPLASH_WAKE = 2,
+};
 
 /* Retro-Modern Macintosh Dark Graphite Palette */
 #define COL_BG         lv_color_hex(0x0D1117)
@@ -114,6 +130,14 @@ struct dongle_ui_state {
     char layer_name[12];
     bool caps_on;
 
+    /* Live held modifier & expressive special-key pulse state (Page 1 & Page 2) */
+    uint8_t mod_raw_mask;         /* Raw 8-bit HID L/R explicit modifiers (0xE0..0xE7) */
+    uint8_t implicit_mods_mask;   /* Recent implicit modifiers from combo keycodes */
+    int64_t implicit_mods_until_ms;
+    uint8_t key_fx;               /* Active enum sofle_art_key_fx */
+    int64_t key_fx_start_ms;
+    int64_t key_fx_until_ms;
+
     uint32_t key_count;
     uint8_t wpm_curr;
     uint8_t wpm_peak;
@@ -144,6 +168,18 @@ struct dongle_ui_state {
     uint8_t auto_return_page;
     bool auto_switched_vibe;
 
+    /* Classic Macintosh 3.6s boot & 1.05s shallow-wake splash state */
+    uint8_t splash_kind;
+    int64_t splash_start_ms;
+    int64_t splash_until_ms;
+
+    /* 1000-key milestone 7.0s full-screen HD celebration state */
+    uint8_t egg_kind;
+    int64_t egg_start_ms;
+    int64_t egg_until_ms;
+    uint32_t egg_keys;
+    bool egg_is_auto;
+
     uint32_t frame;
     uint32_t curr_period_ms;
 };
@@ -173,6 +209,16 @@ static lv_obj_t *page_cont[SOFLE_DONGLE_PAGE_COUNT];
 static lv_obj_t *saver_cont;
 static lv_obj_t *saver_badge;
 static lv_obj_t *saver_sub;
+static lv_obj_t *splash_cont;
+static lv_obj_t *splash_img;
+static lv_obj_t *splash_iris_top;
+static lv_obj_t *splash_iris_bot;
+static lv_obj_t *egg_hud_cont;
+static lv_obj_t *egg_pill_l;
+static lv_obj_t *egg_lbl_l;
+static lv_obj_t *egg_pill_r;
+static lv_obj_t *egg_lbl_r;
+static lv_obj_t *egg_prog_bar;
 static lv_obj_t *toast_box;
 static lv_obj_t *toast_lbl1;
 static lv_obj_t *toast_lbl2;
@@ -242,6 +288,60 @@ static const char *const rgb_eff_names[SOFLE_RGB_EFF_COUNT] = {
     "SWIRL",  "RAIN",  "STAR",   "BREATH", "SOLID",  "UGLOW",
 };
 
+static inline uint8_t dongle_hid_mods_to_art(uint8_t raw) {
+    uint8_t out = 0U;
+    if ((raw & ((1U << 1) | (1U << 5))) != 0U) { /* LSHIFT | RSHIFT */
+        out |= SOFLE_MOD_SHIFT;
+    }
+    if ((raw & ((1U << 0) | (1U << 4))) != 0U) { /* LCTRL | RCTRL */
+        out |= SOFLE_MOD_CTRL;
+    }
+    if ((raw & ((1U << 2) | (1U << 6))) != 0U) { /* LALT | RALT */
+        out |= SOFLE_MOD_ALT;
+    }
+    if ((raw & ((1U << 3) | (1U << 7))) != 0U) { /* LGUI | RGUI */
+        out |= SOFLE_MOD_GUI;
+    }
+    return out;
+}
+
+static inline int64_t dongle_key_fx_duration_ms(uint8_t fx) {
+    switch (fx) {
+    case SOFLE_ART_FX_SPACE:
+        return 700LL;
+    case SOFLE_ART_FX_ENTER:
+        return 900LL;
+    case SOFLE_ART_FX_TAB:
+        return 750LL;
+    case SOFLE_ART_FX_CAPS:
+        return 950LL;
+    case SOFLE_ART_FX_BSPC:
+        return 600LL;
+    case SOFLE_ART_FX_ESC:
+        return 600LL;
+    default:
+        return 0LL;
+    }
+}
+
+static void populate_art_key_fx(struct sofle_art_ctx *actx, const struct dongle_ui_state *snap,
+                                int64_t now) {
+    uint8_t raw_mods = snap->mod_raw_mask;
+    if (snap->implicit_mods_mask != 0U && now < snap->implicit_mods_until_ms) {
+        raw_mods |= snap->implicit_mods_mask;
+    }
+    actx->mods_held = dongle_hid_mods_to_art(raw_mods);
+    if (snap->key_fx != SOFLE_ART_FX_NONE && now < snap->key_fx_until_ms) {
+        int64_t span = MAX(1LL, snap->key_fx_until_ms - snap->key_fx_start_ms);
+        int64_t prog = ((now - snap->key_fx_start_ms) * 15LL) / span;
+        actx->key_fx = snap->key_fx;
+        actx->key_fx_prog = (uint8_t)CLAMP(prog, 0LL, 15LL);
+    } else {
+        actx->key_fx = SOFLE_ART_FX_NONE;
+        actx->key_fx_prog = 0U;
+    }
+}
+
 static void set_backlight_pct(uint8_t pct) {
     if (pct > 100U) {
         pct = 100U;
@@ -270,6 +370,11 @@ static lv_color_t batt_color(uint8_t pct, bool valid) {
 }
 
 static uint32_t compute_period_ms_locked(int64_t now) {
+    bool in_splash = (dui.splash_kind != DONGLE_SPLASH_NONE && now < dui.splash_until_ms);
+    bool in_egg = (dui.egg_kind != SOFLE_EGG_NONE && now < dui.egg_until_ms);
+    if ((in_splash || in_egg) && dui.awake) {
+        return dui.usb_powered ? MIN(USB_FRAME_MS, DONGLE_SPLASH_MS) : DONGLE_SPLASH_MS;
+    }
     if (dui.usb_powered) {
         return dui.awake ? USB_FRAME_MS : USB_SAVER_MS;
     }
@@ -280,11 +385,16 @@ static uint32_t compute_period_ms_locked(int64_t now) {
 }
 
 static uint8_t compute_backlight_pct_locked(int64_t now) {
+    bool in_splash = (dui.splash_kind != DONGLE_SPLASH_NONE && now < dui.splash_until_ms);
+    bool in_egg = (dui.egg_kind != SOFLE_EGG_NONE && now < dui.egg_until_ms);
     if (dui.usb_powered) {
         return dui.awake ? (uint8_t)CONFIG_SOFLE_DONGLE_BL_USB_PCT : 25U;
     }
     if (!dui.awake) {
         return 0U;
+    }
+    if (in_splash || in_egg) {
+        return (uint8_t)CONFIG_SOFLE_DONGLE_BL_BAT_PCT;
     }
     return ((now - dui.last_activity_ms) < BAT_SLOWDOWN_MS)
                ? (uint8_t)CONFIG_SOFLE_DONGLE_BL_BAT_PCT
@@ -667,6 +777,109 @@ static void build_screensaver(lv_obj_t *scr) {
     set_obj_visible(saver_cont, false);
 }
 
+static void build_splash(lv_obj_t *scr) {
+    /* Full-screen 160x120 @ 2x = 320x240 Macintosh Boot / Shallow-Wake Splash */
+    splash_cont = lv_obj_create(scr);
+    lv_obj_remove_style_all(splash_cont);
+    lv_obj_set_pos(splash_cont, 0, 0);
+    lv_obj_set_size(splash_cont, SCREEN_W, SCREEN_H);
+    lv_obj_clear_flag(splash_cont, LV_OBJ_FLAG_SCROLLABLE);
+
+    splash_img = lv_image_create(splash_cont);
+    lv_obj_set_pos(splash_img, 0, 0);
+    lv_obj_set_size(splash_img, SCREEN_W, SCREEN_H);
+    lv_image_set_src(splash_img, sofle_art_get_splash_dsc());
+    lv_image_set_inner_align(splash_img, LV_IMAGE_ALIGN_STRETCH);
+    lv_image_set_antialias(splash_img, false);
+    set_obj_visible(splash_cont, false);
+
+    /* Hardware-clipped CRT shutter curtains for final 220ms boot scan / 230ms wake iris reveal */
+    splash_iris_top = lv_obj_create(scr);
+    lv_obj_remove_style_all(splash_iris_top);
+    lv_obj_set_style_bg_color(splash_iris_top, lv_color_hex(0x06080E), 0);
+    lv_obj_set_style_bg_opa(splash_iris_top, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(splash_iris_top, COL_CYAN, 0);
+    lv_obj_set_style_border_width(splash_iris_top, 2, 0);
+    lv_obj_set_style_border_side(splash_iris_top, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_clear_flag(splash_iris_top, LV_OBJ_FLAG_SCROLLABLE);
+    set_obj_visible(splash_iris_top, false);
+
+    splash_iris_bot = lv_obj_create(scr);
+    lv_obj_remove_style_all(splash_iris_bot);
+    lv_obj_set_style_bg_color(splash_iris_bot, lv_color_hex(0x06080E), 0);
+    lv_obj_set_style_bg_opa(splash_iris_bot, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(splash_iris_bot, COL_CYAN, 0);
+    lv_obj_set_style_border_width(splash_iris_bot, 3, 0);
+    lv_obj_set_style_border_side(splash_iris_bot, LV_BORDER_SIDE_TOP, 0);
+    lv_obj_clear_flag(splash_iris_bot, LV_OBJ_FLAG_SCROLLABLE);
+    set_obj_visible(splash_iris_bot, false);
+
+    /* Native 320x240 anti-aliased glass HUD floating above 7.0s full-color milestone stage */
+    egg_hud_cont = lv_obj_create(scr);
+    lv_obj_remove_style_all(egg_hud_cont);
+    lv_obj_set_pos(egg_hud_cont, 0, 0);
+    lv_obj_set_size(egg_hud_cont, SCREEN_W, SCREEN_H);
+    lv_obj_clear_flag(egg_hud_cont, LV_OBJ_FLAG_SCROLLABLE);
+
+    egg_pill_l = lv_obj_create(egg_hud_cont);
+    lv_obj_remove_style_all(egg_pill_l);
+    lv_obj_set_pos(egg_pill_l, 8, 6);
+    lv_obj_set_size(egg_pill_l, LV_SIZE_CONTENT, 24);
+    lv_obj_set_style_bg_color(egg_pill_l, lv_color_hex(0x0B101B), 0);
+    lv_obj_set_style_bg_opa(egg_pill_l, LV_OPA_80, 0);
+    lv_obj_set_style_border_color(egg_pill_l, COL_AMBER, 0);
+    lv_obj_set_style_border_width(egg_pill_l, 1, 0);
+    lv_obj_set_style_radius(egg_pill_l, 6, 0);
+    lv_obj_set_style_pad_left(egg_pill_l, 8, 0);
+    lv_obj_set_style_pad_right(egg_pill_l, 8, 0);
+    lv_obj_set_style_pad_top(egg_pill_l, 4, 0);
+    lv_obj_set_style_pad_bottom(egg_pill_l, 4, 0);
+    lv_obj_clear_flag(egg_pill_l, LV_OBJ_FLAG_SCROLLABLE);
+    egg_lbl_l = make_label(egg_pill_l, &lv_font_montserrat_12, COL_AMBER, "1,000 KEYS!");
+    lv_obj_center(egg_lbl_l);
+
+    egg_pill_r = lv_obj_create(egg_hud_cont);
+    lv_obj_remove_style_all(egg_pill_r);
+    lv_obj_align(egg_pill_r, LV_ALIGN_TOP_RIGHT, -8, 6);
+    lv_obj_set_size(egg_pill_r, LV_SIZE_CONTENT, 24);
+    lv_obj_set_style_bg_color(egg_pill_r, lv_color_hex(0x0B101B), 0);
+    lv_obj_set_style_bg_opa(egg_pill_r, LV_OPA_80, 0);
+    lv_obj_set_style_border_color(egg_pill_r, COL_CYAN, 0);
+    lv_obj_set_style_border_width(egg_pill_r, 1, 0);
+    lv_obj_set_style_radius(egg_pill_r, 6, 0);
+    lv_obj_set_style_pad_left(egg_pill_r, 8, 0);
+    lv_obj_set_style_pad_right(egg_pill_r, 8, 0);
+    lv_obj_set_style_pad_top(egg_pill_r, 4, 0);
+    lv_obj_set_style_pad_bottom(egg_pill_r, 4, 0);
+    lv_obj_clear_flag(egg_pill_r, LV_OBJ_FLAG_SCROLLABLE);
+    egg_lbl_r = make_label(egg_pill_r, &lv_font_montserrat_12, COL_TEXT, "FIREWORKS");
+    lv_obj_center(egg_lbl_r);
+
+    egg_prog_bar = lv_bar_create(egg_hud_cont);
+    lv_obj_set_pos(egg_prog_bar, 0, SCREEN_H - 4);
+    lv_obj_set_size(egg_prog_bar, SCREEN_W, 4);
+    lv_bar_set_range(egg_prog_bar, 0, 100);
+    lv_bar_set_value(egg_prog_bar, 100, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(egg_prog_bar, lv_color_hex(0x090D16), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(egg_prog_bar, LV_OPA_70, LV_PART_MAIN);
+    lv_obj_set_style_radius(egg_prog_bar, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(egg_prog_bar, COL_AMBER, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(egg_prog_bar, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(egg_prog_bar, 0, LV_PART_INDICATOR);
+    set_obj_visible(egg_hud_cont, false);
+}
+
+static void format_commas_u32(uint32_t v, char *out, size_t sz) {
+    if (v >= 1000000U) {
+        snprintf(out, sz, "%u,%03u,%03u", (unsigned)(v / 1000000U),
+                 (unsigned)((v / 1000U) % 1000U), (unsigned)(v % 1000U));
+    } else if (v >= 1000U) {
+        snprintf(out, sz, "%u,%03u", (unsigned)(v / 1000U), (unsigned)(v % 1000U));
+    } else {
+        snprintf(out, sz, "%u", (unsigned)v);
+    }
+}
+
 static void build_toast(lv_obj_t *scr) {
     toast_box = make_card(scr, 44, 82, 232, 74, lv_color_hex(0x111827), COL_CYAN);
     lv_obj_set_style_border_width(toast_box, 2, 0);
@@ -715,6 +928,23 @@ static void refresh_ui_work_handler(struct k_work *work) {
         need_unblank = true;
     }
 
+    if (dui.splash_kind != DONGLE_SPLASH_NONE && now >= dui.splash_until_ms) {
+        dui.splash_kind = DONGLE_SPLASH_NONE;
+        dui.splash_until_ms = 0;
+    }
+    if (dui.egg_kind != SOFLE_EGG_NONE && now >= dui.egg_until_ms) {
+        dui.egg_kind = SOFLE_EGG_NONE;
+        dui.egg_until_ms = 0;
+    }
+    if (dui.key_fx != SOFLE_ART_FX_NONE && now >= dui.key_fx_until_ms) {
+        dui.key_fx = SOFLE_ART_FX_NONE;
+        dui.key_fx_until_ms = 0;
+    }
+    if (dui.implicit_mods_mask != 0U && now >= dui.implicit_mods_until_ms) {
+        dui.implicit_mods_mask = 0U;
+        dui.implicit_mods_until_ms = 0;
+    }
+
     want_bl = compute_backlight_pct_locked(now);
     reschedule_timer_locked(now);
     snap = dui;
@@ -752,6 +982,10 @@ static void refresh_ui_work_handler(struct k_work *work) {
 
     /* USB 10-min Idle Screensaver */
     if (!snap.awake && snap.usb_powered) {
+        set_obj_visible(splash_cont, false);
+        set_obj_visible(splash_iris_top, false);
+        set_obj_visible(splash_iris_bot, false);
+        set_obj_visible(egg_hud_cont, false);
         set_obj_visible(saver_cont, true);
         int32_t sx = 24 + (int32_t)((snap.frame * 5U) % 136U);
         int32_t sy = 36 + (int32_t)((snap.frame * 3U) % 120U);
@@ -764,6 +998,105 @@ static void refresh_ui_work_handler(struct k_work *work) {
         return;
     }
     set_obj_visible(saver_cont, false);
+
+    /* Classic Macintosh 3.6s Cold Boot / 1.05s Shallow-Wake Splash */
+    bool splash_active = (snap.splash_kind != DONGLE_SPLASH_NONE && now < snap.splash_until_ms);
+    int64_t splash_elapsed = splash_active ? (now - snap.splash_start_ms) : 0;
+    bool boot_wipe = splash_active && (snap.splash_kind == DONGLE_SPLASH_BOOT) &&
+                     (splash_elapsed >= (DONGLE_BOOT_SPLASH_MS - DONGLE_BOOT_WIPE_MS));
+    bool wake_wipe = splash_active && (snap.splash_kind == DONGLE_SPLASH_WAKE) &&
+                     (splash_elapsed >= (DONGLE_WAKE_SPLASH_MS - DONGLE_WAKE_WIPE_MS));
+
+    if (splash_active && !boot_wipe && !wake_wipe) {
+        uint8_t kpage_l = 0, kpage_r = 0, egaze = 0, emood = 0;
+        bool kauto = false, krand = false, pleft = false, egg_on = false;
+        int16_t pxw = 0;
+        sofle_dongle_get_kbd_oled_state(&kpage_l, &kpage_r, &kauto, &krand, &egaze, &emood, &pxw,
+                                        &pleft, &egg_on);
+
+        struct sofle_art_splash_ctx sctx = {0};
+        sctx.elapsed_ms = splash_elapsed;
+        sctx.total_ms = (snap.splash_kind == DONGLE_SPLASH_BOOT) ? DONGLE_BOOT_SPLASH_MS
+                                                                 : DONGLE_WAKE_SPLASH_MS;
+        sctx.kbd_page_l = kpage_l;
+        sctx.kbd_page_r = kpage_r;
+        sctx.batt_dongle = snap.batt_dongle;
+        sctx.batt_l = snap.batt_peer[0];
+        sctx.batt_r = snap.batt_peer[1];
+        sctx.batt_l_valid = snap.batt_peer_valid[0];
+        sctx.batt_r_valid = snap.batt_peer_valid[1];
+        sctx.half_usb_l = half_usb[0];
+        sctx.half_usb_r = half_usb[1];
+        sctx.usb_powered = snap.usb_powered;
+        sctx.is_usb_transport = (snap.transport == ZMK_TRANSPORT_USB);
+        sctx.bt_profile = snap.bt_profile;
+        sctx.bt_connected = snap.bt_connected;
+
+        if (snap.splash_kind == DONGLE_SPLASH_BOOT) {
+            sofle_art_render_boot_splash(&sctx);
+        } else {
+            sofle_art_render_wake_splash(&sctx);
+        }
+        set_obj_visible(splash_iris_top, false);
+        set_obj_visible(splash_iris_bot, false);
+        set_obj_visible(egg_hud_cont, false);
+        set_obj_visible(toast_box, false);
+        set_obj_visible(splash_cont, true);
+        lv_obj_invalidate(splash_img);
+        return;
+    }
+
+    /* 1000-Key Milestone 7.0s Full-Screen HD Celebration (synced 1:1 w/ Sofle OLEDs) */
+    bool egg_active = (!splash_active && snap.egg_kind != SOFLE_EGG_NONE && now < snap.egg_until_ms);
+    int64_t egg_total = (snap.egg_until_ms > snap.egg_start_ms)
+                            ? (snap.egg_until_ms - snap.egg_start_ms)
+                            : 7000LL;
+    int64_t egg_elapsed = egg_active ? (now - snap.egg_start_ms) : 0;
+    bool egg_wipe = egg_active && (egg_elapsed >= (egg_total - DONGLE_EGG_WIPE_MS));
+
+    if (egg_active && !egg_wipe) {
+        struct sofle_art_egg_ctx ectx = {
+            .kind = snap.egg_kind,
+            .elapsed_ms = egg_elapsed,
+            .total_ms = egg_total,
+            .key_count = snap.egg_keys,
+            .is_auto_milestone = snap.egg_is_auto,
+        };
+        sofle_art_render_milestone_egg(&ectx);
+
+        lv_color_t acol = lv_color_hex(sofle_art_egg_accent_hex(snap.egg_kind));
+        char kbuf[16], lbuf[40];
+        format_commas_u32(snap.egg_keys, kbuf, sizeof(kbuf));
+        if (snap.egg_is_auto && snap.egg_keys > 0U) {
+            snprintf(lbuf, sizeof(lbuf), "%s KEYS!", kbuf);
+        } else if (snap.egg_keys > 0U) {
+            snprintf(lbuf, sizeof(lbuf), "EGG #%u  %s", (unsigned)snap.egg_kind, kbuf);
+        } else {
+            snprintf(lbuf, sizeof(lbuf), "EGG #%u SHOW", (unsigned)snap.egg_kind);
+        }
+        lv_label_set_text(egg_lbl_l, lbuf);
+        lv_obj_set_style_text_color(egg_lbl_l, snap.egg_is_auto ? COL_AMBER : acol, 0);
+        lv_obj_set_style_border_color(egg_pill_l, snap.egg_is_auto ? COL_AMBER : acol, 0);
+
+        lv_label_set_text(egg_lbl_r, sofle_art_egg_title(snap.egg_kind));
+        lv_obj_set_style_border_color(egg_pill_r, acol, 0);
+
+        int32_t rem_pct = 100 - (int32_t)((egg_elapsed * 100LL) / MAX(1LL, egg_total - DONGLE_EGG_WIPE_MS));
+        if (rem_pct < 0) rem_pct = 0;
+        if (rem_pct > 100) rem_pct = 100;
+        lv_bar_set_value(egg_prog_bar, rem_pct, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(egg_prog_bar, acol, LV_PART_INDICATOR);
+
+        set_obj_visible(splash_iris_top, false);
+        set_obj_visible(splash_iris_bot, false);
+        set_obj_visible(toast_box, false);
+        set_obj_visible(splash_cont, true);
+        set_obj_visible(egg_hud_cont, true);
+        lv_obj_invalidate(splash_img);
+        return;
+    }
+    set_obj_visible(splash_cont, false);
+    set_obj_visible(egg_hud_cont, false);
 
     /* Update Top Menu Bar */
     char conn_buf[10];
@@ -931,6 +1264,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         actx.pet_world_x = pxw;
         actx.pet_dir_left = pleft;
         actx.usb_powered = snap.usb_powered;
+        populate_art_key_fx(&actx, &snap, now);
 
         char fl[28] = {0}, fr[20] = {0};
         uint32_t fcol_hex = 0x38BDF8U, bcol_hex = 0x303A4AU;
@@ -980,6 +1314,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         actx.thumb_hit[1] = (now < snap.sofle_thumb_until[1]);
         actx.enc_hit[0] = (now < snap.sofle_enc_until[0]);
         actx.enc_hit[1] = (now < snap.sofle_enc_until[1]);
+        populate_art_key_fx(&actx, &snap, now);
 
         sofle_art_render_sofle_map(&actx);
         lv_obj_invalidate(sofle_map_img);
@@ -1166,13 +1501,50 @@ static void refresh_ui_work_handler(struct k_work *work) {
         }
     }
 
-    /* Toast Popup Overlay */
-    if (now < snap.toast_until_ms) {
-        lv_label_set_text(toast_lbl1, snap.toast_l1);
-        lv_label_set_text(toast_lbl2, snap.toast_l2);
-        set_obj_visible(toast_box, true);
-    } else {
+    /* Final 220ms Boot/Egg Scanline Reveal / 230ms Wake CRT Visor Iris Reveal over live UI */
+    if (boot_wipe || egg_wipe) {
+        int64_t wel = boot_wipe ? (splash_elapsed - (DONGLE_BOOT_SPLASH_MS - DONGLE_BOOT_WIPE_MS))
+                                : (egg_elapsed - (egg_total - DONGLE_EGG_WIPE_MS));
+        int64_t wtot = boot_wipe ? DONGLE_BOOT_WIPE_MS : DONGLE_EGG_WIPE_MS;
+        int32_t y_scan = (int32_t)((wel * (int64_t)SCREEN_H) / wtot);
+        if (y_scan < 0) y_scan = 0;
+        if (y_scan < SCREEN_H) {
+            set_obj_visible(splash_iris_top, false);
+            lv_obj_set_pos(splash_iris_bot, 0, y_scan);
+            lv_obj_set_size(splash_iris_bot, SCREEN_W, SCREEN_H - y_scan);
+            set_obj_visible(splash_iris_bot, true);
+        } else {
+            set_obj_visible(splash_iris_top, false);
+            set_obj_visible(splash_iris_bot, false);
+        }
         set_obj_visible(toast_box, false);
+    } else if (wake_wipe) {
+        int64_t wel = splash_elapsed - (DONGLE_WAKE_SPLASH_MS - DONGLE_WAKE_WIPE_MS);
+        int32_t half = (int32_t)((wel * (int64_t)(SCREEN_H / 2)) / DONGLE_WAKE_WIPE_MS);
+        int32_t top_h = (SCREEN_H / 2) - half;
+        if (top_h > 0) {
+            lv_obj_set_pos(splash_iris_top, 0, 0);
+            lv_obj_set_size(splash_iris_top, SCREEN_W, top_h);
+            set_obj_visible(splash_iris_top, true);
+            lv_obj_set_pos(splash_iris_bot, 0, (SCREEN_H / 2) + half);
+            lv_obj_set_size(splash_iris_bot, SCREEN_W, top_h);
+            set_obj_visible(splash_iris_bot, true);
+        } else {
+            set_obj_visible(splash_iris_top, false);
+            set_obj_visible(splash_iris_bot, false);
+        }
+        set_obj_visible(toast_box, false);
+    } else {
+        set_obj_visible(splash_iris_top, false);
+        set_obj_visible(splash_iris_bot, false);
+        /* Toast Popup Overlay */
+        if (now < snap.toast_until_ms) {
+            lv_label_set_text(toast_lbl1, snap.toast_l1);
+            lv_label_set_text(toast_lbl2, snap.toast_l2);
+            set_obj_visible(toast_box, true);
+        } else {
+            set_obj_visible(toast_box, false);
+        }
     }
 }
 
@@ -1197,6 +1569,10 @@ void sofle_oled_set_page(uint8_t page) {
     k_mutex_lock(&dui_lock, K_FOREVER);
     dui.page = page % SOFLE_DONGLE_PAGE_COUNT;
     dui.auto_switched_vibe = false;
+    dui.splash_kind = DONGLE_SPLASH_NONE;
+    dui.splash_until_ms = 0;
+    dui.egg_kind = SOFLE_EGG_NONE;
+    dui.egg_until_ms = 0;
     dui.last_activity_ms = k_uptime_get();
     reschedule_timer_locked(dui.last_activity_ms);
     k_mutex_unlock(&dui_lock);
@@ -1213,6 +1589,10 @@ void sofle_dongle_screen_next_page(int8_t delta) {
     }
     dui.page = (uint8_t)next;
     dui.auto_switched_vibe = false;
+    dui.splash_kind = DONGLE_SPLASH_NONE;
+    dui.splash_until_ms = 0;
+    dui.egg_kind = SOFLE_EGG_NONE;
+    dui.egg_until_ms = 0;
     dui.last_activity_ms = k_uptime_get();
     reschedule_timer_locked(dui.last_activity_ms);
     uint8_t p = dui.page;
@@ -1232,6 +1612,10 @@ void sofle_dongle_screen_next_theme(void) {
     } else {
         dui.pet_theme++;
     }
+    dui.splash_kind = DONGLE_SPLASH_NONE;
+    dui.splash_until_ms = 0;
+    dui.egg_kind = SOFLE_EGG_NONE;
+    dui.egg_until_ms = 0;
     dui.pet_theme_last_ms = now;
     dui.last_activity_ms = now;
     reschedule_timer_locked(now);
@@ -1249,6 +1633,10 @@ void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle) {
     if (theme >= 0 && theme < SOFLE_ART_THEME_COUNT) {
         dui.pet_theme = (uint8_t)theme;
     }
+    dui.splash_kind = DONGLE_SPLASH_NONE;
+    dui.splash_until_ms = 0;
+    dui.egg_kind = SOFLE_EGG_NONE;
+    dui.egg_until_ms = 0;
     dui.pet_theme_last_ms = now;
     dui.last_activity_ms = now;
     reschedule_timer_locked(now);
@@ -1268,6 +1656,10 @@ void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_v
             dui.auto_switched_vibe = true;
             dui.page = SOFLE_DONGLE_PAGE_VIBE;
         }
+        dui.splash_kind = DONGLE_SPLASH_NONE;
+        dui.splash_until_ms = 0;
+        dui.egg_kind = SOFLE_EGG_NONE;
+        dui.egg_until_ms = 0;
         dui.awake = true;
         dui.last_activity_ms = now;
     } else if (next == SOFLE_VIBE_IDLE && dui.auto_switched_vibe &&
@@ -1277,6 +1669,44 @@ void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_v
     }
     reschedule_timer_locked(now);
     k_mutex_unlock(&dui_lock);
+}
+
+void sofle_dongle_screen_on_milestone(uint8_t kind, int64_t start_ms, int64_t until_ms,
+                                      uint32_t key_count, bool is_auto_milestone) {
+    if (kind < SOFLE_EGG_FIREWORKS || kind > SOFLE_EGG_COUNT) {
+        return;
+    }
+    int64_t now = k_uptime_get();
+    k_mutex_lock(&dui_lock, K_FOREVER);
+    dui.egg_kind = kind;
+    dui.egg_start_ms = start_ms;
+    dui.egg_until_ms = until_ms;
+    dui.egg_keys = key_count;
+    dui.egg_is_auto = is_auto_milestone;
+    dui.awake = true;
+    dui.last_activity_ms = now;
+    reschedule_timer_locked(now);
+    bool ready = screen_ready;
+    k_mutex_unlock(&dui_lock);
+
+    if (ready) {
+        k_work_submit_to_queue(zmk_display_work_q(), &dongle_ui_work);
+    }
+}
+
+void sofle_dongle_screen_cancel_milestone(void) {
+    int64_t now = k_uptime_get();
+    k_mutex_lock(&dui_lock, K_FOREVER);
+    bool was_active = (dui.egg_kind != SOFLE_EGG_NONE);
+    dui.egg_kind = SOFLE_EGG_NONE;
+    dui.egg_until_ms = 0;
+    reschedule_timer_locked(now);
+    bool ready = screen_ready;
+    k_mutex_unlock(&dui_lock);
+
+    if (was_active && ready) {
+        k_work_submit_to_queue(zmk_display_work_q(), &dongle_ui_work);
+    }
 }
 
 static int dui_event_listener(const zmk_event_t *eh) {
@@ -1330,7 +1760,13 @@ static int dui_event_listener(const zmk_event_t *eh) {
             }
 
             dui.last_activity_ms = now;
-            dui.awake = true;
+            if (!dui.awake) {
+                /* Keypress woke Dongle from shallow sleep: trigger 1.05s Macintosh wake splash */
+                dui.awake = true;
+                dui.splash_kind = DONGLE_SPLASH_WAKE;
+                dui.splash_start_ms = now;
+                dui.splash_until_ms = now + DONGLE_WAKE_SPLASH_MS;
+            }
             reschedule_timer_locked(now);
         }
         k_mutex_unlock(&dui_lock);
@@ -1339,11 +1775,101 @@ static int dui_event_listener(const zmk_event_t *eh) {
 
     const struct zmk_activity_state_changed *act = as_zmk_activity_state_changed(eh);
     if (act) {
+        bool was_awake = dui.awake;
         dui.awake = (act->state == ZMK_ACTIVITY_ACTIVE);
         if (dui.awake) {
             dui.last_activity_ms = now;
+            if (!was_awake) {
+                dui.splash_kind = DONGLE_SPLASH_WAKE;
+                dui.splash_start_ms = now;
+                dui.splash_until_ms = now + DONGLE_WAKE_SPLASH_MS;
+            }
+        } else {
+            dui.mod_raw_mask = 0U;
+            dui.implicit_mods_mask = 0U;
+            dui.implicit_mods_until_ms = 0;
+            dui.key_fx = SOFLE_ART_FX_NONE;
+            dui.key_fx_until_ms = 0;
+            dui.splash_kind = DONGLE_SPLASH_NONE;
+            dui.splash_until_ms = 0;
+            dui.egg_kind = SOFLE_EGG_NONE;
+            dui.egg_until_ms = 0;
         }
         reschedule_timer_locked(now);
+        k_mutex_unlock(&dui_lock);
+        return 0;
+    }
+
+    const struct zmk_keycode_state_changed *kc = as_zmk_keycode_state_changed(eh);
+    if (kc) {
+        if (kc->usage_page == HID_USAGE_KEY &&
+            kc->keycode >= HID_USAGE_KEY_KEYBOARD_LEFTCONTROL &&
+            kc->keycode <= HID_USAGE_KEY_KEYBOARD_RIGHT_GUI) {
+            uint8_t mod_bit =
+                (uint8_t)(1U << (kc->keycode - HID_USAGE_KEY_KEYBOARD_LEFTCONTROL));
+            if (kc->state) {
+                dui.mod_raw_mask |= (uint8_t)(mod_bit | kc->explicit_modifiers);
+                dui.last_activity_ms = now;
+                reschedule_timer_locked(now);
+            } else {
+                dui.mod_raw_mask &= (uint8_t)~(mod_bit | kc->explicit_modifiers);
+            }
+        } else if (kc->explicit_modifiers != 0U) {
+            if (kc->state) {
+                dui.mod_raw_mask |= kc->explicit_modifiers;
+                dui.last_activity_ms = now;
+                reschedule_timer_locked(now);
+            } else {
+                dui.mod_raw_mask &= (uint8_t)~kc->explicit_modifiers;
+            }
+        }
+
+        if (kc->state && kc->implicit_modifiers != 0U) {
+            if (now >= dui.implicit_mods_until_ms) {
+                dui.implicit_mods_mask = kc->implicit_modifiers;
+            } else {
+                dui.implicit_mods_mask |= kc->implicit_modifiers;
+            }
+            dui.implicit_mods_until_ms = now + 320LL;
+            dui.last_activity_ms = now;
+            reschedule_timer_locked(now);
+        }
+
+        if (kc->state && kc->usage_page == HID_USAGE_KEY) {
+            uint8_t fx = SOFLE_ART_FX_NONE;
+            switch (kc->keycode) {
+            case HID_USAGE_KEY_KEYBOARD_SPACEBAR:
+                fx = SOFLE_ART_FX_SPACE;
+                break;
+            case HID_USAGE_KEY_KEYBOARD_RETURN_ENTER:
+            case HID_USAGE_KEY_KEYPAD_ENTER:
+                fx = SOFLE_ART_FX_ENTER;
+                break;
+            case HID_USAGE_KEY_KEYBOARD_TAB:
+                fx = SOFLE_ART_FX_TAB;
+                break;
+            case HID_USAGE_KEY_KEYBOARD_CAPS_LOCK:
+                fx = SOFLE_ART_FX_CAPS;
+                break;
+            case HID_USAGE_KEY_KEYBOARD_DELETE_BACKSPACE:
+            case HID_USAGE_KEY_KEYBOARD_DELETE_FORWARD:
+                fx = SOFLE_ART_FX_BSPC;
+                break;
+            case HID_USAGE_KEY_KEYBOARD_ESCAPE:
+                fx = SOFLE_ART_FX_ESC;
+                break;
+            default:
+                break;
+            }
+            if (fx != SOFLE_ART_FX_NONE) {
+                dui.key_fx = fx;
+                dui.key_fx_start_ms = now;
+                dui.key_fx_until_ms = now + dongle_key_fx_duration_ms(fx);
+                dui.last_activity_ms = now;
+                reschedule_timer_locked(now);
+            }
+        }
+
         k_mutex_unlock(&dui_lock);
         return 0;
     }
@@ -1404,7 +1930,15 @@ static int dui_event_listener(const zmk_event_t *eh) {
 
     const struct zmk_hid_indicators_changed *hid = as_zmk_hid_indicators_changed(eh);
     if (hid) {
-        dui.caps_on = (hid->indicators & HID_INDICATOR_CAPS_LOCK) != 0;
+        bool new_caps = (hid->indicators & HID_INDICATOR_CAPS_LOCK) != 0;
+        if (new_caps && !dui.caps_on) {
+            dui.key_fx = SOFLE_ART_FX_CAPS;
+            dui.key_fx_start_ms = now;
+            dui.key_fx_until_ms = now + dongle_key_fx_duration_ms(SOFLE_ART_FX_CAPS);
+            dui.last_activity_ms = now;
+            reschedule_timer_locked(now);
+        }
+        dui.caps_on = new_caps;
         k_mutex_unlock(&dui_lock);
         return 0;
     }
@@ -1426,6 +1960,7 @@ static int dui_event_listener(const zmk_event_t *eh) {
 
 ZMK_LISTENER(sofle_dongle_screen, dui_event_listener);
 ZMK_SUBSCRIPTION(sofle_dongle_screen, zmk_position_state_changed);
+ZMK_SUBSCRIPTION(sofle_dongle_screen, zmk_keycode_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_screen, zmk_activity_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_screen, zmk_wpm_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_screen, zmk_battery_state_changed);
@@ -1461,12 +1996,17 @@ lv_obj_t *zmk_display_status_screen(void) {
     build_page_stat(page_cont[SOFLE_DONGLE_PAGE_STAT]);
     build_page_vibe(page_cont[SOFLE_DONGLE_PAGE_VIBE]);
     build_screensaver(scr);
+    build_splash(scr);
     build_toast(scr);
 
     k_mutex_lock(&dui_lock, K_FOREVER);
     dui.last_activity_ms = k_uptime_get();
     dui.last_wpm_ms = dui.last_activity_ms;
     dui.pet_theme_last_ms = dui.last_activity_ms;
+    /* Cold boot / reset / System-OFF deep-sleep wake: play 3.6s classic Macintosh splash */
+    dui.splash_kind = DONGLE_SPLASH_BOOT;
+    dui.splash_start_ms = dui.last_activity_ms;
+    dui.splash_until_ms = dui.last_activity_ms + DONGLE_BOOT_SPLASH_MS;
     dui.batt_dongle = zmk_battery_state_of_charge();
 #if IS_ENABLED(CONFIG_USB_DEVICE_STACK)
     dui.usb_powered = zmk_usb_is_powered();

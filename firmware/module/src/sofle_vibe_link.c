@@ -464,6 +464,34 @@ static void handle_vibe_command(char *line, bool from_ble) {
             tid = SOFLE_ART_MATRIX;
         } else if (strcmp(tok, "SYNTH") == 0 || strcmp(tok, "OUTRUN") == 0) {
             tid = SOFLE_ART_SYNTH;
+        } else if (strcmp(tok, "RADAR") == 0 || strcmp(tok, "RADR") == 0) {
+            tid = SOFLE_ART_RADAR;
+        } else if (strcmp(tok, "FISH") == 0 || strcmp(tok, "AQUA") == 0 ||
+                   strcmp(tok, "AQUARIUM") == 0) {
+            tid = SOFLE_ART_AQUARIUM;
+        } else if (strcmp(tok, "DUEL") == 0) {
+            tid = SOFLE_ART_DUEL;
+        } else if (strcmp(tok, "STORM") == 0 || strcmp(tok, "STRM") == 0) {
+            tid = SOFLE_ART_STORM;
+        } else if (strcmp(tok, "HELIX") == 0 || strcmp(tok, "DNA") == 0) {
+            tid = SOFLE_ART_HELIX;
+        } else if (strcmp(tok, "CUBE") == 0) {
+            tid = SOFLE_ART_CUBE;
+        } else if (strcmp(tok, "GLOBE") == 0 || strcmp(tok, "SATURN") == 0) {
+            tid = SOFLE_ART_GLOBE;
+        } else if (strcmp(tok, "TOPO") == 0 || strcmp(tok, "MESH") == 0 ||
+                   strcmp(tok, "TERRAIN") == 0) {
+            tid = SOFLE_ART_TERRAIN;
+        } else if (strcmp(tok, "TRENCH") == 0 || strcmp(tok, "TRNCH") == 0) {
+            tid = SOFLE_ART_TRENCH;
+        } else if (strcmp(tok, "DONUT") == 0 || strcmp(tok, "TORUS") == 0) {
+            tid = SOFLE_ART_DONUT;
+        } else if (strcmp(tok, "WARP") == 0 || strcmp(tok, "NCC") == 0) {
+            tid = SOFLE_ART_WARP;
+        } else if (strcmp(tok, "UNICORN") == 0 || strcmp(tok, "GUNDAM") == 0 ||
+                   strcmp(tok, "RX0") == 0 || strcmp(tok, "NTD") == 0 ||
+                   strcmp(tok, "BANSHEE") == 0) {
+            tid = SOFLE_ART_UNICORN;
         }
         if (tid >= 0) {
             sofle_dongle_screen_set_theme((int8_t)tid, false);

@@ -101,8 +101,17 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define SLEEP_PET_IDLE_MS 10000
 #define OLED_FAST_MS 125 /* 8 FPS during active typing / animations / toasts */
 #define OLED_SLOW_MS 625 /* ~1.6 FPS when idle > 5s on non-animated pages */
+#define OLED_SPLASH_MS 64 /* ~15.6 FPS silky smooth during boot & shallow-wake splashes */
+#define OLED_BOOT_SPLASH_MS 3600 /* 3.6s cold boot / power-on / deep-sleep wake splash */
+#define OLED_WAKE_SPLASH_MS 1050 /* 1.05s snappy shallow-sleep (IDLE->ACTIVE) wake splash */
 #define OLED_IDLE_SLOWDOWN_MS 5000
 #define OLED_CYCLE_SPD_COUNT 6
+
+enum oled_splash_kind {
+    OLED_SPLASH_NONE = 0,
+    OLED_SPLASH_BOOT = 1, /* Power-on / reset / System-OFF deep-sleep wake */
+    OLED_SPLASH_WAKE = 2, /* Shallow-sleep (IDLE -> ACTIVE) fast wake */
+};
 
 /* 6-level adjustable OLED auto-cycle interval table (fastest -> slowest) */
 static const uint16_t oled_cycle_secs[OLED_CYCLE_SPD_COUNT] = {60, 300, 900, 1800, 3600, 14400};
@@ -286,6 +295,10 @@ struct oled_state {
     uint8_t egg_bag_mask;
     int64_t milestone_start_ms;
     int64_t milestone_until_ms;
+    /* Boot / deep-sleep wake (3.6s) & shallow-sleep wake (1.05s) splash animations */
+    uint8_t splash_kind;
+    int64_t splash_start_ms;
+    int64_t splash_until_ms;
 };
 
 static struct oled_state ost = {
@@ -372,6 +385,9 @@ static struct oled_state ost = {
     .egg_bag_mask = 0xFFU,
     .milestone_start_ms = 0,
     .milestone_until_ms = 0,
+    .splash_kind = OLED_SPLASH_NONE,
+    .splash_start_ms = 0,
+    .splash_until_ms = 0,
 };
 
 static K_MUTEX_DEFINE(oled_lock);
@@ -2396,6 +2412,8 @@ static bool oled_unpack_link_state_locked(uint32_t v, int64_t now, bool *out_nee
             }
             if (show_toast) {
                 ost.milestone_kind = OLED_MS_NONE;
+                ost.splash_kind = OLED_SPLASH_NONE;
+                ost.splash_until_ms = 0;
                 snprintf(ost.toast_l1, sizeof(ost.toast_l1), "PAGE");
                 snprintf(ost.toast_l2, sizeof(ost.toast_l2), "%s", oled_page_labels[p]);
                 ost.toast_os = -1;
@@ -5984,6 +6002,719 @@ static void draw_toast_overlay(void) {
 }
 
 /* ============================================================================
+ * Boot Splash (3.6s, Theme Thumbnail Showcase + Progress Bar) &
+ * Shallow-Sleep Wake Splash (1.05s, Fast Cyber-Visor + Target Page Preview)
+ * ============================================================================ */
+static const char *const oled_thumb_names[SOFLE_OLED_PAGE_COUNT] = {
+    "PET",  "WPM",  "DASH", "LUNA", "MTRX", "RADR", "HLX",  "CUBE", "GRID", "GLB",
+    "EYES", "WALK", "FISH", "DUEL", "WAVE", "STRM", "TOPO", "TRNH", "DNUT", "WARP",
+};
+
+static inline void thumb_px(int ox, int oy, int x, int y, uint8_t on, int clip_x0, int clip_x1) {
+    int xx = ox + x;
+    if (xx >= clip_x0 && xx < clip_x1 && y >= 0 && y < 24) {
+        fb_px(xx, oy + y, on);
+    }
+}
+
+static void thumb_line(int ox, int oy, int x0, int y0, int x1, int y1, uint8_t on, int clip_x0,
+                       int clip_x1) {
+    int dx = (x1 > x0) ? (x1 - x0) : (x0 - x1);
+    int sx = (x0 < x1) ? 1 : -1;
+    int dy = -((y1 > y0) ? (y1 - y0) : (y0 - y1));
+    int sy = (y0 < y1) ? 1 : -1;
+    int err = dx + dy;
+    for (;;) {
+        thumb_px(ox, oy, x0, y0, on, clip_x0, clip_x1);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        int e2 = 2 * err;
+        if (e2 >= dy) {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            err += dx;
+            y0 += sy;
+        }
+    }
+}
+
+static void thumb_sprite(int ox, int oy, int dy, const char *const *rows, int nrows, int clip_x0,
+                         int clip_x1) {
+    for (int r = 0; r < nrows; r++) {
+        const char *s = rows[r];
+        for (int c = 0; s[c] != '\0'; c++) {
+            if (s[c] == '#') {
+                thumb_px(ox, oy, c, r + dy, 1, clip_x0, clip_x1);
+            }
+        }
+    }
+}
+
+/* Crisp 24x24 pixel-art thumbnails for all 20 OLED themes (pure integer arithmetic) */
+static void draw_theme_thumb_24x24(int ox, int oy, uint8_t page, uint32_t phase, int clip_x0,
+                                   int clip_x1) {
+    static const int8_t sin32[32] = {
+        0,   2,   5,   7,   8,   10,  11,  12,  12,  12,  11,  10,  8,   7,   5,   2,
+        0,   -2,  -5,  -7,  -8,  -10, -11, -12, -12, -12, -11, -10, -8,  -7,  -5,  -2,
+    };
+
+    switch (page % SOFLE_OLED_PAGE_COUNT) {
+    case SOFLE_OLED_PAGE_PET: {
+        static const char *const art[16] = {
+            "....##............##....",
+            "...#..#..........#..#...",
+            "..#....##########....#..",
+            "..#..................#..",
+            ".#....................#.",
+            ".#...##..........##...#.",
+            ".#...##....##....##...#.",
+            ".#........#..#........#.",
+            "..#..................#..",
+            "..#..###........###..#..",
+            ".#..#...#......#...#..#.",
+            "####....########....####",
+            "........................",
+            "########################",
+            "..###..............###..",
+            "..###..............###..",
+        };
+        thumb_sprite(ox, oy, 4, art, 16, clip_x0, clip_x1);
+        if (phase & 1U) {
+            for (int i = 0; i < 4; i++) {
+                thumb_px(ox, oy, 3 + i, 15, 1, clip_x0, clip_x1);
+                thumb_px(ox, oy, 3 + i, 16, 1, clip_x0, clip_x1);
+            }
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_WPM: {
+        static const uint8_t bars[8] = {4, 7, 6, 11, 9, 15, 13, 18};
+        for (int i = 0; i < 8; i++) {
+            int hh = bars[i] + ((i == 7 && (phase & 1U)) ? 1 : 0);
+            for (int y = 21 - hh; y < 21; y++) {
+                thumb_px(ox, oy, i * 3, y, 1, clip_x0, clip_x1);
+                thumb_px(ox, oy, i * 3 + 1, y, 1, clip_x0, clip_x1);
+            }
+        }
+        for (int x = 0; x < 24; x++) {
+            thumb_px(ox, oy, x, 22, 1, clip_x0, clip_x1);
+        }
+        thumb_px(ox, oy, 21, 1, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 22, 1, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 21, 2, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 22, 2, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_DASH: {
+        static const int8_t arc[14][2] = {
+            {3, 13},  {3, 11},  {4, 9},   {5, 7},   {7, 5},   {9, 4},   {11, 4},
+            {13, 4},  {15, 4},  {17, 5},  {19, 7},  {20, 9},  {21, 11}, {21, 13},
+        };
+        for (int i = 0; i < 14; i++) {
+            thumb_px(ox, oy, arc[i][0], arc[i][1], 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, arc[i][0], arc[i][1] - 1, 1, clip_x0, clip_x1);
+        }
+        thumb_line(ox, oy, 12, 13, (phase & 1U) ? 17 : 15, (phase & 1U) ? 7 : 6, 1, clip_x0,
+                   clip_x1);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                thumb_px(ox, oy, 12 + dx, 13 + dy, 1, clip_x0, clip_x1);
+            }
+        }
+        for (int x = 2; x < 22; x++) {
+            thumb_px(ox, oy, x, 18, (x < 16 || (x % 2 == 0)) ? 1 : 0, clip_x0, clip_x1);
+            thumb_px(ox, oy, x, 19, (x < 16) ? 1 : 0, clip_x0, clip_x1);
+            thumb_px(ox, oy, x, 21, (x < 12 || (x % 2 == 0)) ? 1 : 0, clip_x0, clip_x1);
+            thumb_px(ox, oy, x, 22, (x < 12) ? 1 : 0, clip_x0, clip_x1);
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_LUNA: {
+        static const char *const art[13] = {
+            "................###.....",
+            "...............#####....",
+            "..............##.#.##...",
+            ".............########...",
+            "....#.......######......",
+            "...##......######.......",
+            "....##############......",
+            ".....#############......",
+            ".....#############......",
+            ".....###.......###......",
+            ".....##.........##......",
+            ".....##.........##......",
+            "....###........###......",
+        };
+        thumb_sprite(ox, oy, 6, art, 13, clip_x0, clip_x1);
+        if (phase & 1U) {
+            thumb_px(ox, oy, 21, 5, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, 22, 4, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, 22, 7, 1, clip_x0, clip_x1);
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_MTRX: {
+        static const uint8_t cols[6][2] = {{2, 4}, {6, 12}, {10, 7}, {14, 16}, {18, 10}, {22, 14}};
+        for (int i = 0; i < 6; i++) {
+            int cx = cols[i][0];
+            int hy = (int)((cols[i][1] + phase * 3U) % 22U);
+            thumb_px(ox, oy, cx, hy, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, cx - 1, hy, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, cx, (hy + 23) % 24, 1, clip_x0, clip_x1);
+            for (int k = 2; k < 10; k += 2) {
+                thumb_px(ox, oy, cx, (hy + 24 - k) % 24, 1, clip_x0, clip_x1);
+            }
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_RADR: {
+        static const int8_t ring[8][2] = {
+            {10, 0}, {10, 2}, {9, 4}, {8, 6}, {6, 8}, {4, 9}, {2, 10}, {0, 10},
+        };
+        for (int i = 0; i < 8; i++) {
+            int rx = ring[i][0];
+            int ry = ring[i][1];
+            thumb_px(ox, oy, 12 + rx, 12 + ry, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, 12 - rx, 12 + ry, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, 12 + rx, 12 - ry, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, 12 - rx, 12 - ry, 1, clip_x0, clip_x1);
+        }
+        for (int i = 4; i <= 20; i += 3) {
+            thumb_px(ox, oy, i, 12, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, 12, i, 1, clip_x0, clip_x1);
+        }
+        thumb_line(ox, oy, 12, 12, 19, 5, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 12, 12, 20, 8, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 16, 8, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 17, 8, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 16, 9, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 7, 15, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 8, 15, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_HELIX: {
+        for (int y = 2; y < 22; y++) {
+            uint8_t a = (uint8_t)((y * 2 + (int)(phase * 3U)) & 31);
+            int s = (sin32[a] * 7) / 12;
+            int x1 = 12 + s;
+            int x2 = 12 - s;
+            thumb_px(ox, oy, x1, y, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, x1 + 1, y, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, x2, y, 1, clip_x0, clip_x1);
+            thumb_px(ox, oy, x2 - 1, y, 1, clip_x0, clip_x1);
+            if ((y % 4) == 0) {
+                thumb_line(ox, oy, x1, y, x2, y, 1, clip_x0, clip_x1);
+            }
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_CUBE: {
+        static const int8_t v[6][2] = {{12, 2}, {21, 7}, {21, 17}, {12, 22}, {3, 17}, {3, 7}};
+        for (int i = 0; i < 6; i++) {
+            int j = (i + 1) % 6;
+            thumb_line(ox, oy, v[i][0], v[i][1], v[j][0], v[j][1], 1, clip_x0, clip_x1);
+        }
+        thumb_line(ox, oy, 12, 12, 12, 22, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 12, 12, 3, 7, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 12, 12, 21, 7, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 12, 6, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 12, 9, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_GRID: {
+        static const uint8_t sun_half[9] = {0, 2, 4, 5, 5, 0, 5, 0, 4};
+        for (int i = 0; i < 9; i++) {
+            int y = 2 + i;
+            int h = sun_half[i];
+            if (h > 0) {
+                for (int x = 12 - h; x <= 12 + h; x++) {
+                    thumb_px(ox, oy, x, y, 1, clip_x0, clip_x1);
+                }
+            }
+        }
+        thumb_line(ox, oy, 0, 12, 23, 12, 1, clip_x0, clip_x1);
+        static const uint8_t rays[5] = {0, 6, 12, 18, 23};
+        for (int i = 0; i < 5; i++) {
+            thumb_line(ox, oy, 12, 12, rays[i], 23, 1, clip_x0, clip_x1);
+        }
+        thumb_line(ox, oy, 0, 15, 23, 15, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 0, 18, 23, 18, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 0, 22, 23, 22, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_GLOBE: {
+        for (int dy = -6; dy <= 6; dy++) {
+            for (int dx = -6; dx <= 6; dx++) {
+                int d2 = dx * dx + dy * dy;
+                if (d2 <= 36) {
+                    if (d2 >= 26 || (dx + dy) < 0 || (((dx + dy) & 1) == 0)) {
+                        thumb_px(ox, oy, 12 + dx, 12 + dy, 1, clip_x0, clip_x1);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < 32; i++) {
+            int cv = sin32[(i + 8) & 31];
+            int sv = sin32[i];
+            int rx = (11 * cv) / 12;
+            int ry = (4 * sv) / 12;
+            int tx = (rx * 9 - ry * 4) / 10;
+            int ty = (rx * 4 + ry * 9) / 10;
+            if (ry >= 0 || (tx * tx + ty * ty) > 38) {
+                thumb_px(ox, oy, 12 + tx, 12 + ty, 1, clip_x0, clip_x1);
+            }
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_EYES: {
+        thumb_line(ox, oy, 2, 7, 21, 11, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 2, 8, 21, 12, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 2, 7, 5, 16, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 21, 11, 18, 18, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 5, 16, 18, 18, 1, clip_x0, clip_x1);
+        for (int y = 10; y < 16; y++) {
+            for (int x = 10; x < 15; x++) {
+                thumb_px(ox, oy, x, y, 1, clip_x0, clip_x1);
+            }
+        }
+        thumb_px(ox, oy, 11, 11, 0, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_WALK: {
+        static const char *const art[11] = {
+            "............#..#........",
+            "...........######.......",
+            "..........##.##.##......",
+            "....#.....#######.......",
+            "...#......######........",
+            "....############........",
+            ".....###########........",
+            ".....##########.........",
+            ".....##.....##..........",
+            "....##.......##.........",
+            "...##.........##........",
+        };
+        thumb_sprite(ox, oy, 6, art, 11, clip_x0, clip_x1);
+        thumb_line(ox, oy, 0, 10, 2, 10, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 0, 13, 3, 13, 1, clip_x0, clip_x1);
+        for (int x = 0; x < 24; x += 2) {
+            thumb_px(ox, oy, x, 19, 1, clip_x0, clip_x1);
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_FISH: {
+        static const char *const art[11] = {
+            ".................#......",
+            "................#.#.....",
+            ".................#......",
+            ".............#..........",
+            "......####..............",
+            "....########....#.......",
+            "..##########..###.......",
+            ".####.###########.......",
+            "..##########..###.......",
+            "....########....#.......",
+            "......####..............",
+        };
+        thumb_sprite(ox, oy, 6, art, 11, clip_x0, clip_x1);
+        for (int x = 0; x < 24; x++) {
+            thumb_px(ox, oy, x, 2 + (((x / 3) & 1) ? 1 : 0), 1, clip_x0, clip_x1);
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_DUEL: {
+        static const char *const art[5] = {
+            "..##................##..",
+            "..####............####..",
+            ".#######........#######.",
+            "..####............####..",
+            "..##................##..",
+        };
+        thumb_sprite(ox, oy, 9, art, 5, clip_x0, clip_x1);
+        thumb_line(ox, oy, 9, 11, 14, 11, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 11, 8, 13, 14, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 13, 8, 11, 14, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_WAVE: {
+        static const int8_t pts[9][2] = {
+            {0, 13}, {4, 13}, {6, 10}, {8, 15}, {10, 4}, {12, 20}, {14, 11}, {16, 13}, {23, 13},
+        };
+        for (int i = 0; i < 8; i++) {
+            thumb_line(ox, oy, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 1, clip_x0,
+                       clip_x1);
+            thumb_line(ox, oy, pts[i][0], pts[i][1] - 1, pts[i + 1][0], pts[i + 1][1] - 1, 1,
+                       clip_x0, clip_x1);
+        }
+        for (int x = 0; x < 24; x += 3) {
+            thumb_px(ox, oy, x, 19, 1, clip_x0, clip_x1);
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_STRM: {
+        static const char *const art[13] = {
+            ".........#####..........",
+            ".......#########........",
+            ".....#############......",
+            "....################....",
+            "....################....",
+            ".....##############.....",
+            "............####........",
+            "...........####.........",
+            "..........######........",
+            "............###.........",
+            "...........###..........",
+            "..........##............",
+            ".........#..............",
+        };
+        thumb_sprite(ox, oy, 4, art, 13, clip_x0, clip_x1);
+        thumb_px(ox, oy, 6, 16, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 5, 18, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 19, 15, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 18, 17, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_MESH: {
+        static const uint8_t r1[24] = {18, 17, 15, 13, 12, 13, 15, 16, 15, 13, 11, 10,
+                                       11, 13, 15, 16, 17, 16, 14, 13, 14, 16, 17, 18};
+        static const uint8_t r2[24] = {13, 12, 10, 9,  8,  9,  11, 12, 11, 9,  7,  6,
+                                       7,  9,  11, 12, 12, 11, 10, 9,  10, 11, 12, 13};
+        static const uint8_t r3[24] = {8, 7, 6, 5, 5, 6, 7, 8, 7, 6, 4, 3,
+                                       4, 6, 7, 8, 8, 7, 6, 6, 7, 7, 8, 8};
+        for (int x = 0; x < 23; x++) {
+            thumb_line(ox, oy, x, r1[x], x + 1, r1[x + 1], 1, clip_x0, clip_x1);
+            thumb_line(ox, oy, x, r2[x], x + 1, r2[x + 1], 1, clip_x0, clip_x1);
+            if ((x & 1) == 0) {
+                thumb_px(ox, oy, x, r3[x], 1, clip_x0, clip_x1);
+            }
+        }
+        thumb_line(ox, oy, 9, 22, 12, 20, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 12, 20, 15, 22, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_TRNCH: {
+        /* Outer, mid, and vanishing depth frames + 4 perspective wall rails */
+        thumb_line(ox, oy, 1, 2, 22, 2, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 1, 21, 22, 21, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 1, 2, 1, 21, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 22, 2, 22, 21, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 5, 5, 18, 5, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 5, 18, 18, 18, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 5, 5, 5, 18, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 18, 5, 18, 18, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 9, 9, 14, 9, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 9, 14, 14, 14, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 9, 9, 9, 14, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 14, 9, 14, 14, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 1, 2, 9, 9, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 22, 2, 14, 9, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 1, 21, 9, 14, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 22, 21, 14, 14, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 11, 11, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 12, 11, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 11, 12, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 12, 12, 1, clip_x0, clip_x1);
+        break;
+    }
+    case SOFLE_OLED_PAGE_DONUT: {
+        for (int dy = -9; dy <= 9; dy++) {
+            for (int dx = -9; dx <= 9; dx++) {
+                int d2 = dx * dx + dy * dy;
+                if (d2 >= 13 && d2 <= 85) {
+                    int lit = -(dx + dy);
+                    if (lit >= 3 || (lit >= -4 && (((dx ^ dy) & 1) == 0)) || d2 >= 72 || d2 <= 18) {
+                        thumb_px(ox, oy, 12 + dx, 12 + dy, 1, clip_x0, clip_x1);
+                    }
+                }
+            }
+        }
+        break;
+    }
+    case SOFLE_OLED_PAGE_WARP:
+    default: {
+        static const char *const art[9] = {
+            "......############......",
+            "....################....",
+            ".....##############.....",
+            "..##......####......##..",
+            ".###.....######.....###.",
+            ".####...########...####.",
+            "..###..###.##.###..###..",
+            "...##.....####.....##...",
+            "...#................#...",
+        };
+        thumb_line(ox, oy, 1, 1, 4, 5, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 22, 1, 19, 5, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 0, 19, 4, 16, 1, clip_x0, clip_x1);
+        thumb_line(ox, oy, 23, 19, 19, 16, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 12, 2, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 6, 3, 1, clip_x0, clip_x1);
+        thumb_px(ox, oy, 18, 3, 1, clip_x0, clip_x1);
+        thumb_sprite(ox, oy, 8, art, 9, clip_x0, clip_x1);
+        break;
+    }
+    }
+}
+
+/* Cold Boot / Deep-Sleep Wake Splash (3.6s): SOFLE v2.1 + 10-theme thumbnail reel + progress bar */
+static void draw_boot_splash_content(int64_t elapsed_ms) {
+    if (elapsed_ms < 0) {
+        elapsed_ms = 0;
+    }
+    /* Reach 100% at t = 3120 ms -> hold READY 100% for 260 ms -> 220 ms scanline reveal */
+    const int64_t load_ms = OLED_BOOT_SPLASH_MS - 480;
+    int pct = (elapsed_ms >= load_ms) ? 100 : (int)((elapsed_ms * 100LL) / load_ms);
+    uint32_t anim_f = (uint32_t)(elapsed_ms / OLED_SPLASH_MS);
+
+    /* 1. Top Brand Header (Y=0..25) */
+    fb_rect_fill(0, 2, 32, 11, 1);
+    fb_px(0, 2, 0);
+    fb_px(31, 2, 0);
+    fb_px(0, 12, 0);
+    fb_px(31, 12, 0);
+    fb_text_center(4, "SOFLE", 0);
+
+    /* Crisp compact "V2.1" left + inverted L/R badge right (4px breathing room) */
+    fb_char(0, 16, 'V', 1);
+    fb_char(6, 16, '2', 1);
+    fb_char(11, 16, '.', 1);
+    fb_char(16, 16, '1', 1);
+    fb_rect_fill(25, 15, 7, 9, 1);
+    fb_px(25, 15, 0);
+    fb_px(31, 15, 0);
+    fb_px(25, 23, 0);
+    fb_px(31, 23, 0);
+    fb_char(26, 16, IS_LEFT_HALF ? 'L' : 'R', 0);
+
+    for (int x = 0; x < VIRT_W; x += 2) {
+        fb_px(x, 25, 1);
+    }
+
+    /* 2. Framed Theme Thumbnail Showcase (Y=28..81): Left = P1..P10, Right = P11..P20 */
+    fb_rect_outline(1, 28, 30, 54, 1);
+    fb_px(1, 28, 0);
+    fb_px(30, 28, 0);
+    fb_px(1, 81, 0);
+    fb_px(30, 81, 0);
+    fb_px(2, 29, 1);
+    fb_px(29, 29, 1);
+    fb_px(2, 80, 1);
+    fb_px(29, 80, 1);
+
+    int idx = 0;
+    int slide_x = 0;
+    if (elapsed_ms < 220) {
+        idx = 0;
+        slide_x = (int)(((220 - elapsed_ms) * 16LL) / 220);
+    } else {
+        int64_t reel_ms = elapsed_ms - 220;
+        const int64_t slot_ms = 290;
+        idx = (int)(reel_ms / slot_ms);
+        if (idx > 9) {
+            idx = 9;
+        }
+        int64_t in_slot = reel_ms - (int64_t)idx * slot_ms;
+        if (in_slot < 55 && idx > 0) {
+            slide_x = (int)(((55 - in_slot) * 12LL) / 55);
+        }
+    }
+
+    uint8_t page_id = (uint8_t)(IS_LEFT_HALF ? idx : (10 + idx));
+    draw_theme_thumb_24x24(4 + slide_x, 32, page_id, anim_f, 3, 29);
+
+    /* 10-step filmstrip index dots (Y=58..61) */
+    for (int i = 0; i < 10; i++) {
+        int dx = 2 + i * 3;
+        if (i == idx) {
+            fb_rect_fill(dx, 58, 2, 4, 1);
+        } else if (i < idx) {
+            fb_rect_fill(dx, 60, 2, 2, 1);
+        } else {
+            fb_px(dx, 61, 1);
+        }
+    }
+
+    fb_hline(3, 65, 26, 1);
+    fb_text_center(69, oled_thumb_names[page_id], 1);
+
+    /* 3. Boot Stage Label + Precision Progress Bar + Percentage (Y=86..123) */
+    const char *stage = (pct >= 100) ? "READY" : ((pct >= 45) ? "SYNC" : "BOOT");
+    fb_text_center(86, stage, 1);
+
+    /* Quarter ticks above & below bar */
+    fb_px(8, 96, 1);
+    fb_px(15, 96, 1);
+    fb_px(23, 96, 1);
+    fb_px(8, 108, 1);
+    fb_px(15, 108, 1);
+    fb_px(23, 108, 1);
+
+    /* Rounded progress bar bezel (X=1..30, Y=98..106) */
+    fb_rect_outline(1, 98, 30, 9, 1);
+    fb_px(1, 98, 0);
+    fb_px(30, 98, 0);
+    fb_px(1, 106, 0);
+    fb_px(30, 106, 0);
+
+    int fill_w = (pct * 26 + 50) / 100;
+    for (int fx = 0; fx < fill_w; fx++) {
+        for (int fy = 0; fy < 5; fy++) {
+            uint8_t on = 1;
+            if (fx < fill_w - 2 && (((fx + fy - (int)anim_f) % 5 + 5) % 5 == 0)) {
+                on = 0;
+            }
+            fb_px(3 + fx, 100 + fy, on);
+        }
+    }
+
+    if (pct >= 100) {
+        fb_rect_fill(2, 113, 28, 11, 1);
+        fb_px(2, 113, 0);
+        fb_px(29, 113, 0);
+        fb_px(2, 123, 0);
+        fb_px(29, 123, 0);
+        fb_text_center(115, "100%", 0);
+    } else {
+        char pbuf[8];
+        snprintf(pbuf, sizeof(pbuf), "%d%%", pct);
+        fb_text_center(115, pbuf, 1);
+    }
+}
+
+/* Shallow-Sleep Wake Splash (1.05s): CRT beam snap -> Lightning HUD + target page reticle */
+static void draw_wake_splash_content(int64_t elapsed_ms) {
+    if (elapsed_ms < 0) {
+        elapsed_ms = 0;
+    }
+    uint32_t anim_f = (uint32_t)(elapsed_ms / OLED_SPLASH_MS);
+
+    /* Phase 1 (0..200ms): CRT horizontal beam snapping open vertically */
+    if (elapsed_ms < 200) {
+        int half_h = MAX(1, (int)((elapsed_ms * 60LL) / 200));
+        int y_top = MAX(2, 64 - half_h);
+        int y_bot = MIN(125, 64 + half_h);
+        fb_hline(0, y_top, VIRT_W, 1);
+        fb_hline(0, y_bot, VIRT_W, 1);
+        if (half_h <= 10) {
+            fb_rect_fill(2, y_top, 28, y_bot - y_top + 1, 1);
+        } else {
+            if (anim_f & 1U) {
+                fb_hline(4, y_top + 2, 24, 1);
+                fb_hline(4, y_bot - 2, 24, 1);
+            }
+            fb_text_center(60, "WAKE", 1);
+        }
+        return;
+    }
+
+    /* Phase 2 (200..820ms): Kinetic Lightning HUD + Target Theme Reticle + Fast Comet Bar */
+    static const char *const bolt[10] = {
+        ".....####.",
+        "....####..",
+        "...####...",
+        "..######..",
+        ".########.",
+        ".....###..",
+        "....###...",
+        "...###....",
+        "..##......",
+        ".#........",
+    };
+    for (int r = 0; r < 10; r++) {
+        for (int c = 0; bolt[r][c] != '\0'; c++) {
+            if (bolt[r][c] == '#') {
+                fb_px(11 + c, 5 + r, 1);
+            }
+        }
+    }
+    int wing_o = (int)(anim_f % 3U);
+    fb_hline(2 + wing_o, 9, 5, 1);
+    fb_hline(25 - wing_o, 9, 5, 1);
+    fb_text_center(19, "WAKE", 1);
+
+    /* 4 Corner L-Brackets around Target Page Thumbnail (X=1..30, Y=31..78) */
+    for (int k = 0; k < 6; k++) {
+        fb_px(1 + k, 31, 1);
+        fb_px(1, 31 + k, 1);
+        fb_px(30 - k, 31, 1);
+        fb_px(30, 31 + k, 1);
+        fb_px(1 + k, 78, 1);
+        fb_px(1, 78 - k, 1);
+        fb_px(30 - k, 78, 1);
+        fb_px(30, 78 - k, 1);
+    }
+
+    uint8_t target_p = ost.page % SOFLE_OLED_PAGE_COUNT;
+    draw_theme_thumb_24x24(4, 35, target_p, anim_f, 3, 29);
+    fb_text_center(65, oled_thumb_names[target_p], 1);
+
+    /* Slim fast-racing comet progress bar (Y=86..92) */
+    int pct = (int)(((elapsed_ms - 180) * 100LL) / 640);
+    if (pct < 0) {
+        pct = 0;
+    } else if (pct > 100) {
+        pct = 100;
+    }
+    fb_rect_outline(1, 86, 30, 7, 1);
+    int fill_w = (pct * 26 + 50) / 100;
+    if (fill_w > 0) {
+        fb_rect_fill(3, 88, fill_w, 3, 1);
+        if (fill_w < 26) {
+            fb_px(3 + fill_w, 89, 1);
+        }
+    }
+
+    /* Animated horizontal chevron sweep (Y=98..104) */
+    static const char *const chevrons[4] = {">  ", ">> ", ">>>", " >>"};
+    fb_text_center(98, chevrons[anim_f & 3U], 1);
+
+    /* Live battery readout footer (Y=112..118) */
+    char bbuf[8];
+    snprintf(bbuf, sizeof(bbuf), "%c%u%%", IS_LEFT_HALF ? 'L' : 'R', (unsigned)ost.batt_local);
+    fb_text_center(112, bbuf, 1);
+}
+
+/* Top-to-bottom bright laser scan reveal over live screen (final 220ms of Boot Splash) */
+static void apply_boot_scan_reveal(int64_t wipe_elapsed_ms, int64_t wipe_total_ms) {
+    int y_scan = (int)((wipe_elapsed_ms * (int64_t)VIRT_H) / wipe_total_ms);
+    if (y_scan < 0) {
+        y_scan = 0;
+    }
+    if (y_scan >= VIRT_H) {
+        return;
+    }
+    /* Below scan beam: dark backdrop with subtle receding tech dots */
+    for (int y = y_scan + 2; y < VIRT_H; y++) {
+        for (int x = 0; x < VIRT_W; x++) {
+            vfb[y][x] = ((x % 4 == 0) && (y % 4 == 0)) ? 1 : 0;
+        }
+    }
+    /* Crisp 2px glowing scan beam */
+    fb_hline(0, y_scan, VIRT_W, 1);
+    if (y_scan + 1 < VIRT_H) {
+        fb_hline(0, y_scan + 1, VIRT_W, 1);
+    }
+}
+
+/* Center-out visor iris reveal over live screen (final 230ms of Shallow-Wake Splash) */
+static void apply_wake_visor_reveal(int64_t wipe_elapsed_ms, int64_t wipe_total_ms) {
+    int half = (int)((wipe_elapsed_ms * 64LL) / wipe_total_ms);
+    int y0 = 64 - half;
+    int y1 = 64 + half;
+    if (y0 > 0) {
+        fb_rect_fill(0, 0, VIRT_W, y0, 0);
+        fb_hline(0, y0, VIRT_W, 1);
+    }
+    if (y1 < VIRT_H - 1) {
+        fb_rect_fill(0, y1 + 1, VIRT_W, VIRT_H - 1 - y1, 0);
+        fb_hline(0, y1, VIRT_W, 1);
+    }
+}
+
+/* ============================================================================
  * Adaptive OLED Refresh Rate Control
  * ============================================================================ */
 static struct k_timer oled_timer;
@@ -6055,7 +6786,9 @@ static void oled_apply_adaptive_fps_locked(int64_t now) {
     if (!atomic_get(&screen_ready) || !ost.awake) {
         return;
     }
-    uint32_t target = oled_needs_fast_fps_locked(now) ? OLED_FAST_MS : OLED_SLOW_MS;
+    bool in_splash = (ost.splash_kind != OLED_SPLASH_NONE && now < ost.splash_until_ms);
+    uint32_t target =
+        in_splash ? OLED_SPLASH_MS : (oled_needs_fast_fps_locked(now) ? OLED_FAST_MS : OLED_SLOW_MS);
     if (target != ost.curr_period_ms) {
         ost.curr_period_ms = target;
         uint32_t init_delay =
@@ -6148,81 +6881,105 @@ static void oled_render_work_fn(struct k_work *work) {
     int shift_x = ((now / 30000) % 2) ? 1 : 0;
 
     fb_clear();
-    draw_top_bar(shift_x, now, &rs);
 
-    if (ost.milestone_kind != OLED_MS_NONE && now < ost.milestone_until_ms) {
-        draw_milestone_overlay(now);
-    } else {
-        ost.milestone_kind = OLED_MS_NONE;
-        switch (ost.page) {
-        case SOFLE_OLED_PAGE_PET:
-            draw_page_pet(now);
-            break;
-        case SOFLE_OLED_PAGE_WPM:
-            draw_page_wpm();
-            break;
-        case SOFLE_OLED_PAGE_DASH:
-            draw_page_dashboard(now, &rs);
-            break;
-        case SOFLE_OLED_PAGE_LUNA:
-            draw_page_luna(now);
-            break;
-        case SOFLE_OLED_PAGE_MTRX:
-            draw_page_matrix(now);
-            break;
-        case SOFLE_OLED_PAGE_RADR:
-            draw_page_radar(now);
-            break;
-        case SOFLE_OLED_PAGE_HELIX:
-            draw_page_helix(now);
-            break;
-        case SOFLE_OLED_PAGE_CUBE:
-            draw_page_cube(now);
-            break;
-        case SOFLE_OLED_PAGE_GRID:
-            draw_page_grid(now);
-            break;
-        case SOFLE_OLED_PAGE_GLOBE:
-            draw_page_globe(now);
-            break;
-        case SOFLE_OLED_PAGE_EYES:
-            draw_page_eyes(now);
-            break;
-        case SOFLE_OLED_PAGE_WALK:
-            draw_page_walk(now);
-            break;
-        case SOFLE_OLED_PAGE_FISH:
-            draw_page_fish(now);
-            break;
-        case SOFLE_OLED_PAGE_DUEL:
-            draw_page_duel(now);
-            break;
-        case SOFLE_OLED_PAGE_WAVE:
-            draw_page_wave(now);
-            break;
-        case SOFLE_OLED_PAGE_STRM:
-            draw_page_storm(now);
-            break;
-        case SOFLE_OLED_PAGE_MESH:
-            draw_page_mesh(now);
-            break;
-        case SOFLE_OLED_PAGE_TRNCH:
-            draw_page_trench(now);
-            break;
-        case SOFLE_OLED_PAGE_DONUT:
-            draw_page_donut(now);
-            break;
-        case SOFLE_OLED_PAGE_WARP:
-        default:
-            draw_page_warp(now);
-            break;
-        }
+    bool splash_active = (ost.splash_kind != OLED_SPLASH_NONE && now < ost.splash_until_ms);
+    if (!splash_active && ost.splash_kind != OLED_SPLASH_NONE) {
+        ost.splash_kind = OLED_SPLASH_NONE;
     }
 
-    draw_footer(ost.page, now);
+    int64_t splash_elapsed = splash_active ? (now - ost.splash_start_ms) : 0;
+    bool boot_wipe = splash_active && (ost.splash_kind == OLED_SPLASH_BOOT) &&
+                     (splash_elapsed >= (OLED_BOOT_SPLASH_MS - 220));
+    bool wake_wipe = splash_active && (ost.splash_kind == OLED_SPLASH_WAKE) &&
+                     (splash_elapsed >= (OLED_WAKE_SPLASH_MS - 230));
 
-    if (now < ost.toast_until_ms && ost.toast_l1[0] != '\0') {
-        draw_toast_overlay();
+    if (splash_active && !boot_wipe && !wake_wipe) {
+        if (ost.splash_kind == OLED_SPLASH_BOOT) {
+            draw_boot_splash_content(splash_elapsed);
+        } else {
+            draw_wake_splash_content(splash_elapsed);
+        }
+    } else {
+        draw_top_bar(shift_x, now, &rs);
+
+        if (ost.milestone_kind != OLED_MS_NONE && now < ost.milestone_until_ms) {
+            draw_milestone_overlay(now);
+        } else {
+            ost.milestone_kind = OLED_MS_NONE;
+            switch (ost.page) {
+            case SOFLE_OLED_PAGE_PET:
+                draw_page_pet(now);
+                break;
+            case SOFLE_OLED_PAGE_WPM:
+                draw_page_wpm();
+                break;
+            case SOFLE_OLED_PAGE_DASH:
+                draw_page_dashboard(now, &rs);
+                break;
+            case SOFLE_OLED_PAGE_LUNA:
+                draw_page_luna(now);
+                break;
+            case SOFLE_OLED_PAGE_MTRX:
+                draw_page_matrix(now);
+                break;
+            case SOFLE_OLED_PAGE_RADR:
+                draw_page_radar(now);
+                break;
+            case SOFLE_OLED_PAGE_HELIX:
+                draw_page_helix(now);
+                break;
+            case SOFLE_OLED_PAGE_CUBE:
+                draw_page_cube(now);
+                break;
+            case SOFLE_OLED_PAGE_GRID:
+                draw_page_grid(now);
+                break;
+            case SOFLE_OLED_PAGE_GLOBE:
+                draw_page_globe(now);
+                break;
+            case SOFLE_OLED_PAGE_EYES:
+                draw_page_eyes(now);
+                break;
+            case SOFLE_OLED_PAGE_WALK:
+                draw_page_walk(now);
+                break;
+            case SOFLE_OLED_PAGE_FISH:
+                draw_page_fish(now);
+                break;
+            case SOFLE_OLED_PAGE_DUEL:
+                draw_page_duel(now);
+                break;
+            case SOFLE_OLED_PAGE_WAVE:
+                draw_page_wave(now);
+                break;
+            case SOFLE_OLED_PAGE_STRM:
+                draw_page_storm(now);
+                break;
+            case SOFLE_OLED_PAGE_MESH:
+                draw_page_mesh(now);
+                break;
+            case SOFLE_OLED_PAGE_TRNCH:
+                draw_page_trench(now);
+                break;
+            case SOFLE_OLED_PAGE_DONUT:
+                draw_page_donut(now);
+                break;
+            case SOFLE_OLED_PAGE_WARP:
+            default:
+                draw_page_warp(now);
+                break;
+            }
+        }
+
+        draw_footer(ost.page, now);
+
+        if (boot_wipe) {
+            apply_boot_scan_reveal(splash_elapsed - (OLED_BOOT_SPLASH_MS - 220), 220);
+        } else if (wake_wipe) {
+            apply_wake_visor_reveal(splash_elapsed - (OLED_WAKE_SPLASH_MS - 230), 230);
+        } else if (now < ost.toast_until_ms && ost.toast_l1[0] != '\0') {
+            draw_toast_overlay();
+        }
     }
 
     /* Copy VFB into LVGL buffer inside lock, then unlock BEFORE lv_obj_invalidate()
@@ -6293,6 +7050,8 @@ static bool sofle_oled_set_page_locked(uint8_t page, int64_t now) {
         oled_reset_linked_page_fx_locked();
     }
     ost.milestone_kind = OLED_MS_NONE;
+    ost.splash_kind = OLED_SPLASH_NONE;
+    ost.splash_until_ms = 0;
     ost.page = page;
     snprintf(ost.toast_l1, sizeof(ost.toast_l1), "PAGE");
     snprintf(ost.toast_l2, sizeof(ost.toast_l2), "%s", oled_page_labels[page]);
@@ -6357,6 +7116,7 @@ static int oled_event_listener(const zmk_event_t *eh) {
 
     const struct zmk_activity_state_changed *act = as_zmk_activity_state_changed(eh);
     if (act) {
+        bool was_awake = ost.awake;
         bool is_awake = (act->state == ZMK_ACTIVITY_ACTIVE);
         ost.awake = is_awake;
         if (is_awake && atomic_get(&screen_ready)) {
@@ -6365,9 +7125,18 @@ static int oled_event_listener(const zmk_event_t *eh) {
              * if a full interval elapsed while screen was blanked). */
             ost.last_activity_ms = now;
             ost.prev_step_tick = 0xFFFFU;
-            ost.curr_period_ms = OLED_FAST_MS;
-            uint32_t align_d = oled_next_edge_delay_ms_locked(now);
-            k_timer_start(&oled_timer, K_MSEC(align_d), K_MSEC(OLED_FAST_MS));
+            if (!was_awake) {
+                /* Waking from shallow sleep (IDLE -> ACTIVE): play snappy 1.05s wake splash */
+                ost.splash_kind = OLED_SPLASH_WAKE;
+                ost.splash_start_ms = now;
+                ost.splash_until_ms = now + OLED_WAKE_SPLASH_MS;
+                ost.curr_period_ms = OLED_SPLASH_MS;
+                k_timer_start(&oled_timer, K_MSEC(OLED_SPLASH_MS), K_MSEC(OLED_SPLASH_MS));
+            } else {
+                ost.curr_period_ms = OLED_FAST_MS;
+                uint32_t align_d = oled_next_edge_delay_ms_locked(now);
+                k_timer_start(&oled_timer, K_MSEC(align_d), K_MSEC(OLED_FAST_MS));
+            }
             k_work_submit_to_queue(zmk_display_work_q(), &oled_render_work);
 #if IS_CENTRAL_HALF
             if (oled_is_linked_page(ost.page)) {
@@ -6376,6 +7145,8 @@ static int oled_event_listener(const zmk_event_t *eh) {
             }
 #endif
         } else {
+            ost.splash_kind = OLED_SPLASH_NONE;
+            ost.splash_until_ms = 0;
             k_timer_stop(&oled_timer);
         }
         k_mutex_unlock(&oled_lock);
@@ -6951,11 +7722,14 @@ lv_obj_t *zmk_display_status_screen(void) {
 #else
     ost.split_connected = zmk_split_bt_peripheral_is_connected();
 #endif
-    ost.curr_period_ms = OLED_FAST_MS;
+    /* Cold boot / power-on / reset / System-OFF deep-sleep wake: play 3.6s boot splash */
+    ost.splash_kind = OLED_SPLASH_BOOT;
+    ost.splash_start_ms = now;
+    ost.splash_until_ms = now + OLED_BOOT_SPLASH_MS;
+    ost.curr_period_ms = OLED_SPLASH_MS;
     atomic_set(&screen_ready, 1);
     if (ost.awake) {
-        uint32_t boot_align = oled_next_edge_delay_ms_locked(now);
-        k_timer_start(&oled_timer, K_MSEC(boot_align), K_MSEC(OLED_FAST_MS));
+        k_timer_start(&oled_timer, K_MSEC(OLED_SPLASH_MS), K_MSEC(OLED_SPLASH_MS));
         k_work_submit_to_queue(zmk_display_work_q(), &oled_render_work);
     }
     k_mutex_unlock(&oled_lock);
@@ -7366,13 +8140,16 @@ static int soled_behavior_pressed(struct zmk_behavior_binding *binding,
         /* Edge-align Peripheral's 8 FPS timer to Central's crystal tick boundary without
          * calling K_NO_WAIT (which previously caused +1 tick jump & L/R blink tearing). */
         if (atomic_get(&screen_ready) && ost.awake) {
-            if (need_align || ost.curr_period_ms != OLED_FAST_MS) {
-                uint32_t delay_ms = oled_next_edge_delay_ms_locked(now);
-                ost.curr_period_ms = OLED_FAST_MS;
-                k_timer_start(&oled_timer, K_MSEC(delay_ms), K_MSEC(OLED_FAST_MS));
-            }
-            if (need_draw) {
-                need_render = true;
+            bool in_splash = (ost.splash_kind != OLED_SPLASH_NONE && now < ost.splash_until_ms);
+            if (!in_splash) {
+                if (need_align || ost.curr_period_ms != OLED_FAST_MS) {
+                    uint32_t delay_ms = oled_next_edge_delay_ms_locked(now);
+                    ost.curr_period_ms = OLED_FAST_MS;
+                    k_timer_start(&oled_timer, K_MSEC(delay_ms), K_MSEC(OLED_FAST_MS));
+                }
+                if (need_draw) {
+                    need_render = true;
+                }
             }
         }
         k_mutex_unlock(&oled_lock);
@@ -7421,6 +8198,8 @@ static int soled_behavior_pressed(struct zmk_behavior_binding *binding,
             }
             if (toast_mine) {
                 ost.milestone_kind = OLED_MS_NONE;
+                ost.splash_kind = OLED_SPLASH_NONE;
+                ost.splash_until_ms = 0;
                 snprintf(ost.toast_l1, sizeof(ost.toast_l1), "PAGE");
                 snprintf(ost.toast_l2, sizeof(ost.toast_l2), "%s", oled_page_labels[target_p]);
                 ost.toast_os = -1;
