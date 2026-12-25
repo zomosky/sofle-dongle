@@ -26,7 +26,7 @@ OUT_DIR="${SCRIPT_DIR}/out"
 
 IMAGE="${ZMK_DOCKER_IMAGE:-zmkfirmware/zmk-build-arm:stable}"
 BOARD="${ZMK_BOARD:-nice_nano@2.0.0//zmk}"
-PROXY_URL="${ZMK_DOCKER_PROXY:-http://host.docker.internal:7890}"
+PROXY_URL="${ZMK_DOCKER_PROXY-http://host.docker.internal:7890}"
 
 mkdir -p "${WS_DIR}" "${OUT_DIR}"
 

@@ -38,7 +38,7 @@
 | **1. 端到端搭建手册** | [INSTALL_GUIDE.md](./INSTALL_GUIDE.md) · [交互式离线网页指南](./docs/dongle_install_guide.html) | 按物料清点 → 3D 打印 → 焊接冷检 → 1 拖 2 刷机 → 磁铁组装 → Vibe Bridge 联调全流程勾选推进 |
 | **2. 完整工程白皮书** | [DONGLE_GUIDE.md](./DONGLE_GUIDE.md) | 外观结构、电池仓净空、24 脚引脚映射、完整 BOM、80 项 BVH 干涉验证与续航测算 |
 | **3. PCB 与焊接工作台** | [pcb/DESIGN_SPEC.md](./pcb/DESIGN_SPEC.md) · [交互式焊接向导](./pcb/docs/soldering_guide.html) | Rev 2.2.1 原理图/走线真源、嘉立创采购 BOM/CPL、1:1 实板图层分步高亮焊接 |
-| **4. 1 拖 2 固件与编译** | [firmware/README.md](./firmware/README.md) · [firmware/out/](./firmware/out/) | 预编译 4 份 `.uf2`（接收器 + 左手从机 + 右手从机 + 配对重置）与本地 Docker 一键编译脚本 |
+| **4. 1 拖 2 固件与编译** | [firmware/README.md](./firmware/README.md) · [firmware/out/](./firmware/out/) | 预编译 4 份 `.uf2`（接收器 + 左手从机 + 右手从机 + 配对重置）与本地 Docker 一键编译脚本（**老版 `0.6.0` Bootloader 需先升级至 `0.11.0`**） |
 | **5. macOS Vibe Bridge** | [host/vibe_bridge/README.md](./host/vibe_bridge/README.md) | USB/BLE 双通道 AI Agent 状态聚合守护进程 + W25Q128 GB2312 中文字库串口烧录工具 |
 
 ## 仓库目录结构

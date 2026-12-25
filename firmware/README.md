@@ -55,6 +55,12 @@
 | `sofle_v21_right_periph.uf2` | **Sofle 右手键盘** | `724 KB` | Peripheral 从机（20 套 OLED + 开机/唤醒过场动画 + 方案 B 顶栏 + 50 FPS RGB + BLE 稳定性加固） |
 | `sofle_v21_settings_reset.uf2` | **首次配对前清槽用** | `103 KB` | 三台主控首次 1 拖 2 配对前先刷此固件清空旧蓝牙绑定 |
 
+> [!IMPORTANT]
+> **刷入 Dongle 固件前务必先核对 nRF52840 的 UF2 Bootloader 版本（需 `>= 0.9.0`，推荐 `0.11.0`）！**
+> - 市面常见 SuperMini / ProMicro nRF52840 兼容板出厂常预装老旧的 **`UF2 Bootloader 0.6.0`**（可在 `NICENANO` U 盘里的 `INFO_UF2.TXT` 查看）。
+> - `0.6.0` 将用户程序分区上限写死在 `0xAD000`（**540 KB**），而 Dongle 固件（含 LVGL 9 + 22 套高清主题 + ZMK Studio）程序本体约 **649 KB**（`0x26000..0xC8xxx`）。直接用 `0.6.0` 刷入会出现 **复制完 U 盘不自动弹出、拔插后仅红蓝灯闪且黑屏无反应** 的现象。
+> - **升级方法（10 秒完成，无需烧录器）**：前往 [Adafruit_nRF52_Bootloader Releases](https://github.com/adafruit/Adafruit_nRF52_Bootloader/releases) 下载官方 `update-nice_nano_bootloader-0.11.0_nosd.uf2`（对应 `nice!nano` / `nRF52840-nicenano`），双击复位键进入 `NICENANO` 后先拖入该升级包，等待自动重启并重新检查 `INFO_UF2.TXT` 显示 `0.11.0`（用户分区扩展至 `0xED000` / 796 KB），再按顺序刷入 `sofle_v21_settings_reset.uf2` 与 `sofle_v21_dongle_studio.uf2`。
+
 ## 4. 本地 Docker 一键编译
 
 确认 Docker Desktop 正在运行后，在 `firmware/` 目录执行：

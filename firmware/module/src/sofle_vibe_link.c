@@ -254,7 +254,7 @@ static void vibe_uart_isr(const struct device *dev, void *user_data) {
         } else {
             int written = uart_fifo_fill(dev, ptr, (int)avail);
             ring_buf_get_finish(&vibe_usb_tx_rb, (uint32_t)MAX(written, 0));
-            if (ring_buf_is_empty(&vibe_usb_tx_rb)) {
+            if (written <= 0 || ring_buf_is_empty(&vibe_usb_tx_rb)) {
                 uart_irq_tx_disable(dev);
             }
         }

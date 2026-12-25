@@ -170,6 +170,10 @@
 
 ### 4.2 三端刷机与 1 拖 2 配对步骤
 
+- [ ] **Step 0 · 核对并升级 Dongle 主控的 nRF52840 UF2 Bootloader（关键！首次必查）**
+  - 用 USB-C 连接 Dongle，快速双击复位键 `RSW1` 弹出 `NICENANO` U 盘，打开里面的 **`INFO_UF2.TXT`**；
+  - 若第一行显示 **`UF2 Bootloader 0.6.0`**（或其他 `< 0.9.0` 的老版本，常见于 SuperMini / 兼容版 ProMicro nRF52840），**必须先升级 Bootloader**，否则因 `0.6.0` 上限仅 `540 KB`（`0xAD000`），而 Dongle 固件本体约 `649 KB`，直接拖入会导致 **U 盘不自动退出、重启后红蓝灯闪且屏幕无反应**；
+  - 前往 [Adafruit_nRF52_Bootloader Releases](https://github.com/adafruit/Adafruit_nRF52_Bootloader/releases) 下载对应 `nice!nano` 的 **`update-nice_nano_bootloader-0.11.0_nosd.uf2`**，拖入 `NICENANO` 等待自动重启（约 2–3 秒）；再次双击 `RSW1` 确认 `INFO_UF2.TXT` 已变为 **`0.11.0`**（可用空间扩大至 `796 KB` / `0xED000`）后再继续下一步。
 - [ ] **Step 1 · 三端清空旧配对**
   - 分别用 USB-C 数据线连接 **Dongle**、**Sofle 左手**、**Sofle 右手**；
   - 快速双击各板复位键 `RSW1`（电脑弹出名为 `NICENANO` 的 U 盘）；
@@ -333,6 +337,7 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist
 
 | 故障现象 | 优先排查原因 | 解决方法 |
 | :--- | :--- | :--- |
+| **刷入 Dongle 固件后 U 盘不自动退出、仅红蓝灯闪且黑屏无反应** | SuperMini / ProMicro 主控预装老版 **`UF2 Bootloader 0.6.0`**（用户区上限仅 `540 KB / 0xAD000`，而 Dongle 固件约 `649 KB`） | 按住/双击 `RSW1` 进入 `NICENANO`，先拖入官方 **`update-nice_nano_bootloader-0.11.0_nosd.uf2`** 升级 Bootloader（确认 `INFO_UF2.TXT` 变为 `0.11.0`），再重刷 `sofle_v21_settings_reset.uf2` 与 `sofle_v21_dongle_studio.uf2` |
 | **插 USB 屏幕全白或黑屏无背光** | ① `J_LCD` 排针虚焊或 8 脚线序买反；② 剪脚未绝缘碰触屏幕背板 | 立即断电复查 `GMT020-02-8P` 丝印是否自上而下 `GND..BLK`，检查 `R_BL1/R_BL2` 及 Kapton 绝缘 |
 | **屏幕画面上下倒置 180°** | 不同批次 2.0" ST7789V 面板默认扫描方向相反 | 修改 `sofle_dongle.overlay` 中 `mdac = <0xA0>` 为 `<0x60>`，执行 `./build_local.sh dongle_only` 重刷 |
 | **9 颗灯环完全不亮或只亮前 N 颗** | ① `Q_RGB (AO3401A)` 或 `R_RGB_DIN` 虚焊；② 第 N 或 N+1 颗 `SK6812MINI-E` 反焊/过热烫损；③ 处于拔线电池模式 | 先插 USB 测试；若前 N 颗正常、第 N+1 颗不亮，重点补焊或更换第 N 颗 `DOUT` 及第 N+1 颗 `DIN`（控温 ≤ 300 °C） |

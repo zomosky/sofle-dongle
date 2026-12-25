@@ -425,11 +425,23 @@ static void set_obj_visible(lv_obj_t *obj, bool vis) {
     if (!obj) {
         return;
     }
-    if (vis) {
+    bool hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
+    if (vis && hidden) {
         lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    } else {
+    } else if (!vis && !hidden) {
         lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+static void set_label_text_if_changed(lv_obj_t *lbl, const char *txt) {
+    if (!lbl || !txt) {
+        return;
+    }
+    const char *cur = lv_label_get_text(lbl);
+    if (cur && strcmp(cur, txt) == 0) {
+        return;
+    }
+    lv_label_set_text(lbl, txt);
 }
 
 static lv_obj_t *make_card(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h,
@@ -537,11 +549,12 @@ static void build_page_dash(lv_obj_t *parent) {
 }
 
 static void build_page_pet(lv_obj_t *parent) {
-    /* FW 2.4 10-Theme Pixel-Art Stage: 150x76 RGB565 scaled 2x nearest -> 300x152 px */
+    /* FW 2.4 10-Theme Pixel-Art Stage: 150x76 RGB565 scaled 2x nearest -> 300x152 px.
+     * Keep clip_corner OFF so LVGL 9 never allocates a 7.3 KB ARGB8888 corner-mask
+     * offscreen layer on Page 1 (which stalls LV_USE_OS=0 when the pool fragments). */
     pet_stage_card = make_card(parent, 8, 6, 304, 156, COL_BG, COL_BORDER);
     lv_obj_set_style_border_width(pet_stage_card, 2, 0);
-    lv_obj_set_style_radius(pet_stage_card, 6, 0);
-    lv_obj_set_style_clip_corner(pet_stage_card, true, 0);
+    lv_obj_set_style_radius(pet_stage_card, 2, 0);
 
     pet_stage_img = lv_image_create(pet_stage_card);
     lv_obj_set_pos(pet_stage_img, 0, 0);
@@ -994,7 +1007,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         snprintf(sb, sizeof(sb), "D%u%% L%u%% R%u%%", snap.batt_dongle,
                  snap.batt_peer_valid[0] ? snap.batt_peer[0] : 0U,
                  snap.batt_peer_valid[1] ? snap.batt_peer[1] : 0U);
-        lv_label_set_text(saver_sub, sb);
+        set_label_text_if_changed(saver_sub, sb);
         return;
     }
     set_obj_visible(saver_cont, false);
@@ -1074,11 +1087,11 @@ static void refresh_ui_work_handler(struct k_work *work) {
         } else {
             snprintf(lbuf, sizeof(lbuf), "EGG #%u SHOW", (unsigned)snap.egg_kind);
         }
-        lv_label_set_text(egg_lbl_l, lbuf);
+        set_label_text_if_changed(egg_lbl_l, lbuf);
         lv_obj_set_style_text_color(egg_lbl_l, snap.egg_is_auto ? COL_AMBER : acol, 0);
         lv_obj_set_style_border_color(egg_pill_l, snap.egg_is_auto ? COL_AMBER : acol, 0);
 
-        lv_label_set_text(egg_lbl_r, sofle_art_egg_title(snap.egg_kind));
+        set_label_text_if_changed(egg_lbl_r, sofle_art_egg_title(snap.egg_kind));
         lv_obj_set_style_border_color(egg_pill_r, acol, 0);
 
         int32_t rem_pct = 100 - (int32_t)((egg_elapsed * 100LL) / MAX(1LL, egg_total - DONGLE_EGG_WIPE_MS));
@@ -1111,7 +1124,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
     }
     lv_obj_set_style_bg_color(top_conn_pill, conn_col, 0);
     lv_obj_set_style_border_color(top_conn_pill, conn_col, 0);
-    lv_label_set_text(top_conn_lbl, conn_buf);
+    set_label_text_if_changed(top_conn_lbl, conn_buf);
 
     char bbuf[28];
     char lstr[6], rstr[6];
@@ -1130,9 +1143,9 @@ static void refresh_ui_work_handler(struct k_work *work) {
         snprintf(rstr, sizeof(rstr), "--");
     }
     snprintf(bbuf, sizeof(bbuf), "D%u L%s R%s", snap.batt_dongle, lstr, rstr);
-    lv_label_set_text(top_batt_lbl, bbuf);
+    set_label_text_if_changed(top_batt_lbl, bbuf);
 
-    lv_label_set_text(top_layer_lbl, snap.layer_name);
+    set_label_text_if_changed(top_layer_lbl, snap.layer_name);
     set_obj_visible(top_caps_pill, snap.caps_on);
 
     /* Fetch rich Vibe snapshot once per frame for top badge + VIBE page */
@@ -1159,7 +1172,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         }
         lv_obj_set_style_bg_color(top_vibe_pill, vbc, 0);
         lv_obj_set_style_border_color(top_vibe_pill, vbc, 0);
-        lv_label_set_text(top_vibe_lbl, vb);
+        set_label_text_if_changed(top_vibe_lbl, vb);
         set_obj_visible(top_vibe_pill, true);
     } else {
         set_obj_visible(top_vibe_pill, false);
@@ -1173,20 +1186,20 @@ static void refresh_ui_work_handler(struct k_work *work) {
     if (snap.page == SOFLE_DONGLE_PAGE_DASH) {
         char buf[36];
         snprintf(buf, sizeof(buf), "%03u", snap.wpm_curr);
-        lv_label_set_text(dash_wpm_lbl, buf);
+        set_label_text_if_changed(dash_wpm_lbl, buf);
         snprintf(buf, sizeof(buf), "PEAK %u WPM", snap.wpm_peak);
-        lv_label_set_text(dash_peak_lbl, buf);
+        set_label_text_if_changed(dash_peak_lbl, buf);
         snprintf(buf, sizeof(buf), "KEYS %lu", (unsigned long)snap.key_count);
-        lv_label_set_text(dash_keys_lbl, buf);
+        set_label_text_if_changed(dash_keys_lbl, buf);
 
         uint32_t fps = snap.curr_period_ms ? (1000U / snap.curr_period_ms) : 0U;
         snprintf(buf, sizeof(buf), "%s %uFPS  BL%u%%", snap.usb_powered ? "USB" : "BAT",
                  (unsigned)fps, (unsigned)want_bl);
-        lv_label_set_text(dash_pwr_lbl, buf);
+        set_label_text_if_changed(dash_pwr_lbl, buf);
         lv_obj_set_style_text_color(dash_pwr_lbl, snap.usb_powered ? COL_GREEN : COL_AMBER, 0);
 
         if (snap.usb_powered) {
-            lv_label_set_text(dash_sleep_lbl, "DEEP SLEEP: OFF (USB)");
+            set_label_text_if_changed(dash_sleep_lbl, "DEEP SLEEP: OFF (USB)");
         } else {
             int64_t rem_s = ((int64_t)CONFIG_ZMK_IDLE_SLEEP_TIMEOUT -
                              (now - snap.last_activity_ms)) / 1000;
@@ -1195,22 +1208,28 @@ static void refresh_ui_work_handler(struct k_work *work) {
             }
             snprintf(buf, sizeof(buf), "SLEEP IN %02dm%02ds", (int)(rem_s / 60),
                      (int)(rem_s % 60));
-            lv_label_set_text(dash_sleep_lbl, buf);
+            set_label_text_if_changed(dash_sleep_lbl, buf);
         }
 
-        uint8_t vmax = 30;
-        for (int i = 0; i < WPM_BARS; i++) {
-            if (snap.wpm_hist[i] > vmax) {
-                vmax = snap.wpm_hist[i];
+        static uint8_t last_wpm_hist[WPM_BARS];
+        static bool dash_bars_inited;
+        if (!dash_bars_inited || memcmp(last_wpm_hist, snap.wpm_hist, WPM_BARS) != 0) {
+            memcpy(last_wpm_hist, snap.wpm_hist, WPM_BARS);
+            dash_bars_inited = true;
+            uint8_t vmax = 30;
+            for (int i = 0; i < WPM_BARS; i++) {
+                if (snap.wpm_hist[i] > vmax) {
+                    vmax = snap.wpm_hist[i];
+                }
             }
-        }
-        for (int i = 0; i < WPM_BARS; i++) {
-            int32_t bh = 4 + ((int32_t)snap.wpm_hist[i] * 56) / vmax;
-            lv_obj_set_size(dash_bars[i], 8, bh);
-            lv_obj_set_pos(dash_bars[i], 12 + i * 12, 86 - bh);
-            lv_color_t bc = (snap.wpm_hist[i] >= 75) ? COL_CORAL
-                            : (snap.wpm_hist[i] >= 40) ? COL_GREEN : COL_CYAN;
-            lv_obj_set_style_bg_color(dash_bars[i], bc, 0);
+            for (int i = 0; i < WPM_BARS; i++) {
+                int32_t bh = 4 + ((int32_t)snap.wpm_hist[i] * 56) / vmax;
+                lv_obj_set_size(dash_bars[i], 8, bh);
+                lv_obj_set_pos(dash_bars[i], 12 + i * 12, 86 - bh);
+                lv_color_t bc = (snap.wpm_hist[i] >= 75) ? COL_CORAL
+                                : (snap.wpm_hist[i] >= 40) ? COL_GREEN : COL_CYAN;
+                lv_obj_set_style_bg_color(dash_bars[i], bc, 0);
+            }
         }
 
         /* Pulse mini abstract Sofle wings in top-right of LIVE WPM card */
@@ -1273,9 +1292,9 @@ static void refresh_ui_work_handler(struct k_work *work) {
         lv_obj_set_style_border_color(pet_stage_card, lv_color_hex(bcol_hex), 0);
         lv_obj_invalidate(pet_stage_img);
 
-        lv_label_set_text(pet_mood_lbl, fl);
+        set_label_text_if_changed(pet_mood_lbl, fl);
         lv_obj_set_style_text_color(pet_mood_lbl, lv_color_hex(fcol_hex), 0);
-        lv_label_set_text(pet_wpm_lbl, fr);
+        set_label_text_if_changed(pet_wpm_lbl, fr);
     } else if (snap.page == SOFLE_DONGLE_PAGE_STAT) {
         uint8_t kpage_l = 0, kpage_r = 0, egaze = 0, emood = 0;
         bool kauto = false, krand = false, pleft = false, egg_on = false;
@@ -1327,7 +1346,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
             snprintf(buf, sizeof(buf), "L WAIT");
             lv_bar_set_value(stat_l_bar, 0, LV_ANIM_OFF);
         }
-        lv_label_set_text(stat_l_lbl, buf);
+        set_label_text_if_changed(stat_l_lbl, buf);
         lv_obj_set_style_text_color(stat_l_lbl, batt_color(snap.batt_peer[0], snap.batt_peer_valid[0]), 0);
         lv_obj_set_style_bg_color(stat_l_bar, batt_color(snap.batt_peer[0], snap.batt_peer_valid[0]),
                                   LV_PART_INDICATOR);
@@ -1339,18 +1358,18 @@ static void refresh_ui_work_handler(struct k_work *work) {
             snprintf(buf, sizeof(buf), "R WAIT");
             lv_bar_set_value(stat_r_bar, 0, LV_ANIM_OFF);
         }
-        lv_label_set_text(stat_r_lbl, buf);
+        set_label_text_if_changed(stat_r_lbl, buf);
         lv_obj_set_style_text_color(stat_r_lbl, batt_color(snap.batt_peer[1], snap.batt_peer_valid[1]), 0);
         lv_obj_set_style_bg_color(stat_r_bar, batt_color(snap.batt_peer[1], snap.batt_peer_valid[1]),
                                   LV_PART_INDICATOR);
 
         snprintf(buf, sizeof(buf), "D %u%%", snap.batt_dongle);
-        lv_label_set_text(stat_d_lbl, buf);
+        set_label_text_if_changed(stat_d_lbl, buf);
         lv_bar_set_value(stat_d_bar, snap.batt_dongle, LV_ANIM_OFF);
         lv_obj_set_style_bg_color(stat_d_bar, batt_color(snap.batt_dongle, true), LV_PART_INDICATOR);
 
         snprintf(buf, sizeof(buf), "L%u %s", snap.layer_idx, snap.layer_name);
-        lv_label_set_text(stat_layer_lbl, buf);
+        set_label_text_if_changed(stat_layer_lbl, buf);
 
         bool amb = false, usb_plus = false, boost = false;
         uint8_t eff = 0;
@@ -1366,7 +1385,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
             snprintf(buf, sizeof(buf), "KB:%s %.4s/%.4s%s R:%s", amb ? ename : "OFF",
                      sofle_art_oled_name(kpage_l), sofle_art_oled_name(kpage_r), atag, rtxt);
         }
-        lv_label_set_text(stat_rgb_lbl, buf);
+        set_label_text_if_changed(stat_rgb_lbl, buf);
         lv_obj_set_style_text_color(stat_rgb_lbl,
                                     (snap.usb_powered && ring_on) ? COL_CYAN : COL_PURPLE, 0);
     } else if (snap.page == SOFLE_DONGLE_PAGE_VIBE) {
@@ -1438,7 +1457,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         lv_obj_set_style_border_color(vibe_icon_box, vc, 0);
         lv_obj_set_style_border_color(vibe_agent_pill, vc, 0);
         lv_obj_set_style_text_color(vibe_agent_lbl, vc, 0);
-        lv_label_set_text(vibe_agent_lbl, vsnap.agent);
+        set_label_text_if_changed(vibe_agent_lbl, vsnap.agent);
 
         char qbuf[24];
         if (vsnap.run_count > 0U || vsnap.wait_count > 0U) {
@@ -1447,7 +1466,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         } else {
             snprintf(qbuf, sizeof(qbuf), vsnap.host_managed ? "SYNCED" : "LOCAL");
         }
-        lv_label_set_text(vibe_queue_lbl, qbuf);
+        set_label_text_if_changed(vibe_queue_lbl, qbuf);
 
         uint32_t el = vsnap.elapsed_sec;
         if (vsnap.state == SOFLE_VIBE_THINKING && vsnap.updated_ms > 0) {
@@ -1458,9 +1477,9 @@ static void refresh_ui_work_handler(struct k_work *work) {
         }
         char tbuf[12];
         snprintf(tbuf, sizeof(tbuf), "%02u:%02u", (unsigned)(el / 60U), (unsigned)(el % 60U));
-        lv_label_set_text(vibe_timer_lbl, tbuf);
+        set_label_text_if_changed(vibe_timer_lbl, tbuf);
 
-        lv_label_set_text(vibe_state_lbl, st);
+        set_label_text_if_changed(vibe_state_lbl, st);
         lv_obj_set_style_text_color(vibe_state_lbl, vc, 0);
 
         struct sofle_ext_font_info fi = {0};
@@ -1470,11 +1489,12 @@ static void refresh_ui_work_handler(struct k_work *work) {
         const char *lmode = vsnap.usb_link ? "USB" : (vsnap.ble_link ? "BLE" : "LOCAL");
         char lbuf[28];
         snprintf(lbuf, sizeof(lbuf), "%s // %s", lmode, fi.font_valid ? "CJK16" : "ASCII");
-        lv_label_set_text(vibe_link_lbl, lbuf);
+        set_label_text_if_changed(vibe_link_lbl, lbuf);
 
-        lv_label_set_text(vibe_title_lbl, vsnap.title[0] ? vsnap.title : "Sofle Vibe Console");
-        lv_label_set_text(vibe_detail_lbl,
-                          vsnap.detail[0] ? vsnap.detail : "K1:OK K2:ESC K3:Voice K4:Page");
+        set_label_text_if_changed(vibe_title_lbl,
+                                  vsnap.title[0] ? vsnap.title : "Sofle Vibe Console");
+        set_label_text_if_changed(vibe_detail_lbl,
+                                  vsnap.detail[0] ? vsnap.detail : "K1:OK K2:ESC K3:Voice K4:Page");
 
         int32_t pval = 0;
         if (vsnap.progress >= 0) {
@@ -1490,13 +1510,13 @@ static void refresh_ui_work_handler(struct k_work *work) {
         lv_obj_set_style_bg_color(vibe_prog_bar, vc, LV_PART_INDICATOR);
 
         if (vsnap.state == SOFLE_VIBE_WAITING) {
-            lv_label_set_text(vibe_hint_lbl, "K1:APPROVE  K2:ABORT  K4(HOLD):FOCUS");
+            set_label_text_if_changed(vibe_hint_lbl, "K1:APPROVE  K2:ABORT  K4(HOLD):FOCUS");
             lv_obj_set_style_text_color(vibe_hint_lbl, COL_AMBER, 0);
         } else if (vsnap.state == SOFLE_VIBE_ERROR) {
-            lv_label_set_text(vibe_hint_lbl, "ERR! K2:ABORT  K4(HOLD):FOCUS WINDOW");
+            set_label_text_if_changed(vibe_hint_lbl, "ERR! K2:ABORT  K4(HOLD):FOCUS WINDOW");
             lv_obj_set_style_text_color(vibe_hint_lbl, COL_CORAL, 0);
         } else {
-            lv_label_set_text(vibe_hint_lbl, "K1:OK/ALL  K2:ESC/^C  K3:MIC/MD  K4:PG/WIN");
+            set_label_text_if_changed(vibe_hint_lbl, "K1:OK/ALL  K2:ESC/^C  K3:MIC/MD  K4:PG/WIN");
             lv_obj_set_style_text_color(vibe_hint_lbl, COL_MUTED, 0);
         }
     }
@@ -1539,8 +1559,8 @@ static void refresh_ui_work_handler(struct k_work *work) {
         set_obj_visible(splash_iris_bot, false);
         /* Toast Popup Overlay */
         if (now < snap.toast_until_ms) {
-            lv_label_set_text(toast_lbl1, snap.toast_l1);
-            lv_label_set_text(toast_lbl2, snap.toast_l2);
+            set_label_text_if_changed(toast_lbl1, snap.toast_l1);
+            set_label_text_if_changed(toast_lbl2, snap.toast_l2);
             set_obj_visible(toast_box, true);
         } else {
             set_obj_visible(toast_box, false);
@@ -1555,7 +1575,11 @@ void sofle_oled_notify_toast(const char *line1, const char *line2) {
     dui.toast_until_ms = k_uptime_get() + TOAST_MS;
     dui.last_activity_ms = k_uptime_get();
     reschedule_timer_locked(dui.last_activity_ms);
+    bool ready = screen_ready;
     k_mutex_unlock(&dui_lock);
+    if (ready) {
+        k_work_submit_to_queue(zmk_display_work_q(), &dongle_ui_work);
+    }
 }
 
 uint8_t sofle_oled_get_page(void) {
@@ -1575,7 +1599,11 @@ void sofle_oled_set_page(uint8_t page) {
     dui.egg_until_ms = 0;
     dui.last_activity_ms = k_uptime_get();
     reschedule_timer_locked(dui.last_activity_ms);
+    bool ready = screen_ready;
     k_mutex_unlock(&dui_lock);
+    if (ready) {
+        k_work_submit_to_queue(zmk_display_work_q(), &dongle_ui_work);
+    }
 }
 
 void sofle_dongle_screen_next_page(int8_t delta) {
@@ -1668,7 +1696,11 @@ void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_v
         dui.auto_switched_vibe = false;
     }
     reschedule_timer_locked(now);
+    bool ready = screen_ready;
     k_mutex_unlock(&dui_lock);
+    if (ready) {
+        k_work_submit_to_queue(zmk_display_work_q(), &dongle_ui_work);
+    }
 }
 
 void sofle_dongle_screen_on_milestone(uint8_t kind, int64_t start_ms, int64_t until_ms,
