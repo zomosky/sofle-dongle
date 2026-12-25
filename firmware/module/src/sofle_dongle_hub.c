@@ -2611,6 +2611,8 @@ static const struct behavior_parameter_value_metadata dvibe_param_values[] = {
     {.display_name = "Vibe Focus AI / Theme Next", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_FOCUS_WAIT},
     {.display_name = "Dongle Safe Reboot", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_DONGLE_RESET},
     {.display_name = "Dongle UF2 Bootloader", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_DONGLE_BOOT},
+    {.display_name = "Dongle Prev Theme (22 HD)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_PREV},
+    {.display_name = "Dongle Next Theme (22 HD)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_NEXT},
 };
 
 static const struct behavior_parameter_metadata_set dvibe_meta_sets[] = {
@@ -2697,7 +2699,7 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
     case VIBE_OUT_TOG: {
         zmk_endpoint_toggle_preferred_transport();
         enum zmk_transport pref = zmk_endpoint_get_preferred_transport();
-        sofle_oled_notify_toast("OUTPUT", (pref == ZMK_TRANSPORT_USB) ? "USB" : "BLE");
+        sofle_oled_notify_toast("OUTPUT", (pref == ZMK_TRANSPORT_USB) ? "USB MODE" : "BLE MODE");
         break;
     }
     case VIBE_SOFT_OFF_HALVES:
@@ -2709,12 +2711,12 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
         bool amb = false, rail = false;
         uint8_t mode = 0;
         sofle_dongle_led_get_ring_status(&amb, &mode, &rail);
-        sofle_oled_notify_toast("MAC RING", on ? sofle_dongle_ring_mode_name(mode) : "OFF 0mA");
+        sofle_oled_notify_toast("RING", on ? sofle_dongle_ring_mode_name(mode) : "OFF (0mA)");
         break;
     }
     case VIBE_RING_MODE: {
         uint8_t mode = sofle_dongle_led_next_mode();
-        sofle_oled_notify_toast("RING MODE", sofle_dongle_ring_mode_name(mode));
+        sofle_oled_notify_toast("RING", sofle_dongle_ring_mode_name(mode));
         break;
     }
     case VIBE_ACCEPT:
@@ -2740,19 +2742,21 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
         break;
     case VIBE_FOCUS_WAIT: {
         enum sofle_vibe_state vst = sofle_dongle_vibe_get_state(NULL, 0);
-        if (sofle_oled_get_page() == SOFLE_DONGLE_PAGE_PET &&
-            vst != SOFLE_VIBE_WAITING && vst != SOFLE_VIBE_ERROR) {
-            sofle_dongle_screen_next_theme();
-        } else if (sofle_vibe_link_is_connected(NULL, NULL)) {
+        if ((vst == SOFLE_VIBE_WAITING || vst == SOFLE_VIBE_ERROR) &&
+            sofle_vibe_link_is_connected(NULL, NULL)) {
             sofle_vibe_link_emit_key("FOCUS_WAIT");
             sofle_oled_notify_toast("VIBE", "FOCUS AI");
         } else {
-            zmk_endpoint_toggle_preferred_transport();
-            enum zmk_transport pref = zmk_endpoint_get_preferred_transport();
-            sofle_oled_notify_toast("OUTPUT", (pref == ZMK_TRANSPORT_USB) ? "USB" : "BLE");
+            sofle_dongle_screen_next_theme();
         }
         break;
     }
+    case VIBE_THEME_NEXT:
+        sofle_dongle_screen_next_theme();
+        break;
+    case VIBE_THEME_PREV:
+        sofle_dongle_screen_prev_theme();
+        break;
     case VIBE_DONGLE_RESET:
         sofle_oled_notify_toast("DONGLE", "REBOOT...");
         k_work_reschedule(&dongle_reboot_normal_work, K_MSEC(180));

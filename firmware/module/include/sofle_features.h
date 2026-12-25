@@ -208,6 +208,7 @@ void sofle_dongle_led_get_ring_status(bool *ambient_on, uint8_t *mode, bool *rai
 const char *sofle_dongle_ring_mode_name(uint8_t mode);
 void sofle_dongle_screen_next_page(int8_t delta);
 void sofle_dongle_screen_next_theme(void);
+void sofle_dongle_screen_prev_theme(void);
 void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle);
 void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_vibe_state next,
                                         bool from_host);

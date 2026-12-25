@@ -436,6 +436,11 @@ static void handle_vibe_command(char *line, bool from_ble) {
             vibe_reply(from_ble, "OK|THEME|NEXT\n");
             return;
         }
+        if (strcmp(tok, "PREV") == 0) {
+            sofle_dongle_screen_prev_theme();
+            vibe_reply(from_ble, "OK|THEME|PREV\n");
+            return;
+        }
         if (strcmp(tok, "AUTO") == 0) {
             sofle_dongle_screen_set_theme(-1, true);
             vibe_reply(from_ble, "OK|THEME|AUTO\n");

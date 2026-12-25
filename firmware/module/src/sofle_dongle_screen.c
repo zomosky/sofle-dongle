@@ -69,7 +69,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define SCREEN_H 240
 #define TOPBAR_H 32
 #define WPM_BARS 24
-#define TOAST_MS 1600
+#define TOAST_MS 1400
 #define BAT_SLOWDOWN_MS 5000
 
 #define USB_FRAME_MS (1000U / CONFIG_SOFLE_DONGLE_USB_FPS)
@@ -220,6 +220,7 @@ static lv_obj_t *egg_pill_r;
 static lv_obj_t *egg_lbl_r;
 static lv_obj_t *egg_prog_bar;
 static lv_obj_t *toast_box;
+static lv_obj_t *toast_pill;
 static lv_obj_t *toast_lbl1;
 static lv_obj_t *toast_lbl2;
 
@@ -638,8 +639,8 @@ static void build_page_stat(lv_obj_t *parent) {
 static lv_obj_t *make_icon_group(lv_obj_t *parent) {
     lv_obj_t *g = lv_obj_create(parent);
     lv_obj_remove_style_all(g);
+    lv_obj_set_pos(g, 12, 12);
     lv_obj_set_size(g, 64, 64);
-    lv_obj_center(g);
     lv_obj_clear_flag(g, LV_OBJ_FLAG_SCROLLABLE);
     return g;
 }
@@ -648,27 +649,29 @@ static void build_page_vibe(lv_obj_t *parent) {
     vibe_card = make_card(parent, 8, 6, 304, 152, COL_CARD, COL_CYAN);
     lv_obj_set_style_border_width(vibe_card, 2, 0);
 
-    /* Left 1984 Macintosh Retro Pixel-Art Status Icon Container (68x68) */
+    /* Left 1984 Macintosh Retro Pixel-Art Status Icon Container (68x68).
+     * Keep all icon groups & sub-shapes flat (<= 5 LVGL tree levels total) so
+     * LVGL 9 recursive refr_obj() never overflows the dedicated display stack. */
     vibe_icon_box = make_card(vibe_card, 10, 10, 68, 68, COL_TOPBAR, COL_BORDER);
     lv_obj_set_style_radius(vibe_icon_box, 10, 0);
 
     /* Icon 1: Happy Mac (READY / DONE) */
-    vibe_mac_grp = make_icon_group(vibe_icon_box);
+    vibe_mac_grp = make_icon_group(vibe_card);
     lv_obj_t *mac_shell = make_card(vibe_mac_grp, 10, 6, 44, 52, COL_MAC_CREAM, COL_BORDER);
     lv_obj_set_style_radius(mac_shell, 5, 0);
-    vibe_mac_crt = make_card(mac_shell, 6, 6, 32, 24, COL_BG, COL_CYAN);
+    vibe_mac_crt = make_card(vibe_mac_grp, 16, 12, 32, 24, COL_BG, COL_CYAN);
     lv_obj_set_style_radius(vibe_mac_crt, 3, 0);
-    lv_obj_t *me1 = make_card(vibe_mac_crt, 8, 6, 4, 5, COL_CYAN, COL_CYAN);
+    lv_obj_t *me1 = make_card(vibe_mac_grp, 24, 18, 4, 5, COL_CYAN, COL_CYAN);
     lv_obj_set_style_radius(me1, 1, 0);
-    lv_obj_t *me2 = make_card(vibe_mac_crt, 19, 6, 4, 5, COL_CYAN, COL_CYAN);
+    lv_obj_t *me2 = make_card(vibe_mac_grp, 35, 18, 4, 5, COL_CYAN, COL_CYAN);
     lv_obj_set_style_radius(me2, 1, 0);
-    vibe_mac_smile = make_card(vibe_mac_crt, 10, 15, 11, 3, COL_GREEN, COL_GREEN);
+    vibe_mac_smile = make_card(vibe_mac_grp, 26, 27, 11, 3, COL_GREEN, COL_GREEN);
     lv_obj_set_style_radius(vibe_mac_smile, 1, 0);
-    lv_obj_t *mflop = make_card(mac_shell, 22, 38, 14, 3, COL_BG, COL_BG);
+    lv_obj_t *mflop = make_card(vibe_mac_grp, 32, 44, 14, 3, COL_BG, COL_BG);
     lv_obj_set_style_radius(mflop, 1, 0);
 
     /* Icon 2: Voice Cyan EQ Waveform (VOICE) */
-    vibe_voice_grp = make_icon_group(vibe_icon_box);
+    vibe_voice_grp = make_icon_group(vibe_card);
     for (int i = 0; i < 5; i++) {
         vibe_voice_bars[i] = make_card(vibe_voice_grp, 8 + i * 10, 22, 6, 20, COL_CYAN, COL_CYAN);
         lv_obj_set_style_radius(vibe_voice_bars[i], 3, 0);
@@ -676,35 +679,35 @@ static void build_page_vibe(lv_obj_t *parent) {
     set_obj_visible(vibe_voice_grp, false);
 
     /* Icon 3: Macintosh Thinking Watch / Orbit Spinner (THINKING) */
-    vibe_think_grp = make_icon_group(vibe_icon_box);
+    vibe_think_grp = make_icon_group(vibe_card);
     lv_obj_t *watch_face = make_card(vibe_think_grp, 12, 12, 40, 40, COL_BG, COL_BLUE);
     lv_obj_set_style_radius(watch_face, 20, 0);
     lv_obj_set_style_border_width(watch_face, 2, 0);
-    static const int32_t dot_xy[4][2] = {{17, 5}, {29, 17}, {17, 29}, {5, 17}};
+    static const int32_t dot_xy[4][2] = {{29, 17}, {41, 29}, {29, 41}, {17, 29}};
     for (int i = 0; i < 4; i++) {
-        vibe_think_dots[i] = make_card(watch_face, dot_xy[i][0], dot_xy[i][1], 6, 6,
+        vibe_think_dots[i] = make_card(vibe_think_grp, dot_xy[i][0], dot_xy[i][1], 6, 6,
                                        COL_BLUE, COL_BLUE);
         lv_obj_set_style_radius(vibe_think_dots[i], 3, 0);
     }
     set_obj_visible(vibe_think_grp, false);
 
     /* Icon 4: Attention Approve Badge (WAITING) */
-    vibe_wait_grp = make_icon_group(vibe_icon_box);
+    vibe_wait_grp = make_icon_group(vibe_card);
     lv_obj_t *wring = make_card(vibe_wait_grp, 10, 10, 44, 44, COL_BG, COL_AMBER);
     lv_obj_set_style_radius(wring, 22, 0);
     lv_obj_set_style_border_width(wring, 3, 0);
-    vibe_wait_bang = make_label(wring, &lv_font_montserrat_28, COL_AMBER, "!");
+    vibe_wait_bang = make_label(vibe_wait_grp, &lv_font_montserrat_28, COL_AMBER, "!");
     lv_obj_center(vibe_wait_bang);
     set_obj_visible(vibe_wait_grp, false);
 
     /* Icon 5: Classic 1984 Macintosh System Error Bomb (ERROR) */
-    vibe_bomb_grp = make_icon_group(vibe_icon_box);
+    vibe_bomb_grp = make_icon_group(vibe_card);
     lv_obj_t *bcap = make_card(vibe_bomb_grp, 24, 14, 12, 6, COL_MUTED, COL_MUTED);
     lv_obj_set_style_radius(bcap, 2, 0);
     lv_obj_t *bbody = make_card(vibe_bomb_grp, 13, 18, 34, 34, COL_BG, COL_CORAL);
     lv_obj_set_style_radius(bbody, 17, 0);
     lv_obj_set_style_border_width(bbody, 3, 0);
-    lv_obj_t *bglint = make_card(bbody, 7, 7, 6, 6, COL_TEXT, COL_TEXT);
+    lv_obj_t *bglint = make_card(vibe_bomb_grp, 20, 25, 6, 6, COL_TEXT, COL_TEXT);
     lv_obj_set_style_radius(bglint, 3, 0);
     lv_obj_t *bfuse = make_card(vibe_bomb_grp, 34, 9, 10, 3, COL_AMBER, COL_AMBER);
     lv_obj_set_style_radius(bfuse, 1, 0);
@@ -893,20 +896,61 @@ static void format_commas_u32(uint32_t v, char *out, size_t sz) {
     }
 }
 
+static lv_color_t toast_accent_color(const char *tag) {
+    if (!tag || !tag[0]) {
+        return COL_CYAN;
+    }
+    if (strncmp(tag, "RING", 4) == 0 || strncmp(tag, "KBD RGB", 7) == 0 ||
+        strncmp(tag, "RGB", 3) == 0) {
+        return COL_PURPLE;
+    }
+    if (strncmp(tag, "AUTO", 4) == 0 || strncmp(tag, "OUT", 3) == 0 ||
+        strncmp(tag, "KBD PWR", 7) == 0 || strncmp(tag, "HALVES", 6) == 0) {
+        return COL_AMBER;
+    }
+    if (strncmp(tag, "ERR", 3) == 0 || strncmp(tag, "DONGLE", 6) == 0) {
+        return COL_CORAL;
+    }
+    if (strncmp(tag, "VIBE", 4) == 0) {
+        return COL_GREEN;
+    }
+    if (strncmp(tag, "PAGE", 4) == 0) {
+        return COL_BLUE;
+    }
+    return COL_CYAN;
+}
+
+static bool str_has_non_ascii(const char *s) {
+    if (!s) {
+        return false;
+    }
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p >= 0x80U) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void build_toast(lv_obj_t *scr) {
-    toast_box = make_card(scr, 44, 82, 232, 74, lv_color_hex(0x111827), COL_CYAN);
+    /* Slim 320x32 Macintosh Top Menu Bar notification overlay: 0 px obstruction of stage */
+    toast_box = make_card(scr, 0, 0, SCREEN_W, TOPBAR_H, lv_color_hex(0x0F172A), COL_CYAN);
+    lv_obj_set_style_radius(toast_box, 0, 0);
     lv_obj_set_style_border_width(toast_box, 2, 0);
-    lv_obj_set_style_radius(toast_box, 12, 0);
-    toast_lbl1 = make_label(toast_box, vibe_utf8_font(), COL_TEXT, "");
-    lv_obj_set_width(toast_lbl1, 212);
+    lv_obj_set_style_border_side(toast_box, LV_BORDER_SIDE_BOTTOM, 0);
+
+    toast_pill = make_card(toast_box, 6, 4, 76, 22, COL_CYAN, COL_CYAN);
+    lv_obj_set_style_radius(toast_pill, 5, 0);
+    toast_lbl1 = make_label(toast_pill, &lv_font_montserrat_12, COL_BG, "");
+    lv_obj_set_width(toast_lbl1, 72);
     lv_label_set_long_mode(toast_lbl1, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_align(toast_lbl1, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(toast_lbl1, LV_ALIGN_TOP_MID, 0, 12);
-    toast_lbl2 = make_label(toast_box, vibe_utf8_font(), COL_CYAN, "");
-    lv_obj_set_width(toast_lbl2, 212);
+    lv_obj_center(toast_lbl1);
+
+    toast_lbl2 = make_label(toast_box, &lv_font_montserrat_14, COL_TEXT, "");
+    lv_obj_set_width(toast_lbl2, SCREEN_W - 94);
     lv_label_set_long_mode(toast_lbl2, LV_LABEL_LONG_CLIP);
-    lv_obj_set_style_text_align(toast_lbl2, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(toast_lbl2, LV_ALIGN_BOTTOM_MID, 0, -12);
+    lv_obj_align(toast_lbl2, LV_ALIGN_LEFT_MID, 88, -1);
     set_obj_visible(toast_box, false);
 }
 
@@ -917,7 +961,8 @@ static void refresh_ui_work_handler(struct k_work *work) {
     }
 
     int64_t now = k_uptime_get();
-    struct dongle_ui_state snap;
+    /* Runs exclusively on single-threaded display_work_q: keep snapshot off the thread stack */
+    static struct dongle_ui_state snap;
     bool need_blank = false;
     bool need_unblank = false;
     uint8_t want_bl = 0;
@@ -1557,9 +1602,17 @@ static void refresh_ui_work_handler(struct k_work *work) {
     } else {
         set_obj_visible(splash_iris_top, false);
         set_obj_visible(splash_iris_bot, false);
-        /* Toast Popup Overlay */
+        /* Slim Top Menu Bar Toast Overlay */
         if (now < snap.toast_until_ms) {
-            set_label_text_if_changed(toast_lbl1, snap.toast_l1);
+            lv_color_t tac = toast_accent_color(snap.toast_l1);
+            lv_obj_set_style_border_color(toast_box, tac, 0);
+            lv_obj_set_style_bg_color(toast_pill, tac, 0);
+            lv_obj_set_style_border_color(toast_pill, tac, 0);
+            set_label_text_if_changed(toast_lbl1, snap.toast_l1[0] ? snap.toast_l1 : "INFO");
+            lv_obj_set_style_text_font(toast_lbl2,
+                                       str_has_non_ascii(snap.toast_l2) ? vibe_utf8_font()
+                                                                        : &lv_font_montserrat_14,
+                                       0);
             set_label_text_if_changed(toast_lbl2, snap.toast_l2);
             set_obj_visible(toast_box, true);
         } else {
@@ -1608,7 +1661,7 @@ void sofle_oled_set_page(uint8_t page) {
 
 void sofle_dongle_screen_next_page(int8_t delta) {
     static const char *const page_names[SOFLE_DONGLE_PAGE_COUNT] = {
-        "DASHBOARD", "DESK PET", "SOFLE MAP", "VIBE DECK",
+        "1/4 DASHBOARD", "2/4 DESK PET", "3/4 SOFLE MAP", "4/4 VIBE DECK",
     };
     k_mutex_lock(&dui_lock, K_FOREVER);
     int next = ((int)dui.page + delta) % SOFLE_DONGLE_PAGE_COUNT;
@@ -1625,20 +1678,36 @@ void sofle_dongle_screen_next_page(int8_t delta) {
     reschedule_timer_locked(dui.last_activity_ms);
     uint8_t p = dui.page;
     k_mutex_unlock(&dui_lock);
-    sofle_oled_notify_toast("SCREEN PAGE", page_names[p]);
+    sofle_oled_notify_toast("PAGE", page_names[p]);
 }
 
-void sofle_dongle_screen_next_theme(void) {
+static void sofle_dongle_screen_step_theme(int8_t delta, bool jump_to_pet) {
     int64_t now = k_uptime_get();
     k_mutex_lock(&dui_lock, K_FOREVER);
-    if (dui.pet_theme_auto) {
-        dui.pet_theme_auto = false;
-        dui.pet_theme = (dui.pet_theme + 1U) % SOFLE_ART_THEME_COUNT;
-    } else if (dui.pet_theme + 1U >= SOFLE_ART_THEME_COUNT) {
-        dui.pet_theme_auto = true;
-        dui.pet_theme = 0U;
+    if (delta >= 0) {
+        if (dui.pet_theme_auto) {
+            dui.pet_theme_auto = false;
+            dui.pet_theme = (dui.pet_theme + 1U) % SOFLE_ART_THEME_COUNT;
+        } else if (dui.pet_theme + 1U >= SOFLE_ART_THEME_COUNT) {
+            dui.pet_theme_auto = true;
+            dui.pet_theme = 0U;
+        } else {
+            dui.pet_theme++;
+        }
     } else {
-        dui.pet_theme++;
+        if (dui.pet_theme_auto) {
+            dui.pet_theme_auto = false;
+            dui.pet_theme = SOFLE_ART_THEME_COUNT - 1U;
+        } else if (dui.pet_theme == 0U) {
+            dui.pet_theme_auto = true;
+            dui.pet_theme = 0U;
+        } else {
+            dui.pet_theme--;
+        }
+    }
+    if (jump_to_pet) {
+        dui.page = SOFLE_DONGLE_PAGE_PET;
+        dui.auto_switched_vibe = false;
     }
     dui.splash_kind = DONGLE_SPLASH_NONE;
     dui.splash_until_ms = 0;
@@ -1650,8 +1719,19 @@ void sofle_dongle_screen_next_theme(void) {
     uint8_t t = dui.pet_theme;
     bool is_auto = dui.pet_theme_auto;
     k_mutex_unlock(&dui_lock);
-    sofle_oled_notify_toast(is_auto ? "THEME AUTO 30S" : "THEME LOCKED",
-                            sofle_art_theme_name(t));
+
+    char msg[36];
+    snprintf(msg, sizeof(msg), "%02u/%u %s", (unsigned)(t + 1U),
+             (unsigned)SOFLE_ART_THEME_COUNT, sofle_art_theme_name(t));
+    sofle_oled_notify_toast(is_auto ? "AUTO 30S" : "THEME", msg);
+}
+
+void sofle_dongle_screen_next_theme(void) {
+    sofle_dongle_screen_step_theme(1, true);
+}
+
+void sofle_dongle_screen_prev_theme(void) {
+    sofle_dongle_screen_step_theme(-1, true);
 }
 
 void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle) {
@@ -1670,8 +1750,11 @@ void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle) {
     reschedule_timer_locked(now);
     uint8_t t = dui.pet_theme;
     k_mutex_unlock(&dui_lock);
-    sofle_oled_notify_toast(auto_cycle ? "THEME AUTO 30S" : "THEME",
-                            sofle_art_theme_name(t));
+
+    char msg[36];
+    snprintf(msg, sizeof(msg), "%02u/%u %s", (unsigned)(t + 1U),
+             (unsigned)SOFLE_ART_THEME_COUNT, sofle_art_theme_name(t));
+    sofle_oled_notify_toast(auto_cycle ? "AUTO 30S" : "THEME", msg);
 }
 
 void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_vibe_state next,

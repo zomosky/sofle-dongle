@@ -119,6 +119,25 @@
             layers = <BASE>;
             bindings = <&sofle_oled OLED_EGG_NOVA>;
         };
+        /* Dongle 机身双键组合：SW2+SW3 切 9 灯彩虹环效，SW3+SW4 切 USB/BLE，SW2+SW4 切上一套主题 */
+        combo_dongle_ring {
+            timeout-ms = <75>;
+            key-positions = <61 62>;
+            layers = <BASE>;
+            bindings = <&sofle_vibe VIBE_RING_MODE>;
+        };
+        combo_dongle_out {
+            timeout-ms = <75>;
+            key-positions = <62 63>;
+            layers = <BASE>;
+            bindings = <&sofle_vibe VIBE_OUT_TOG>;
+        };
+        combo_dongle_theme_prev {
+            timeout-ms = <75>;
+            key-positions = <61 63>;
+            layers = <BASE>;
+            bindings = <&sofle_vibe VIBE_THEME_PREV>;
+        };
     };
 
     /* 宏定义：用于安全长按（BT 切槽/清槽、Dongle 重启/刷机、双半手软关机） */
