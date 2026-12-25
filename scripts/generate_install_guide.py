@@ -65,7 +65,7 @@ SVG_PINOUT = """<svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" cl
   <!-- Divider -->
   <line x1="382" y1="22" x2="382" y2="198" stroke="#263345" stroke-dasharray="4 4"/>
   <!-- Right: SK6812MINI-E Pin-1 Chamfer Reference -->
-  <text x="404" y="30" fill="#fbbf24" font-size="13" font-weight="700" font-family="ui-monospace,SFMono-Regular,monospace">2. SK6812MINI-E (C5149201) 反贴脚位 · 焊温 ≤300°C</text>
+  <text x="394" y="30" fill="#fbbf24" font-size="11.6" font-weight="700" font-family="ui-monospace,SFMono-Regular,monospace">2. SK6812MINI-E (C5149201) 反贴脚位 · 焊温 ≤300°C</text>
   <!-- Pads -->
   <rect x="444" y="64" width="38" height="22" rx="3" fill="#b45309" stroke="#fbbf24" stroke-width="1.4"/>
   <polygon points="444,64 456,64 444,76" fill="#0d131c"/>
@@ -95,7 +95,7 @@ SVG_POWER_CHECK = """<svg viewBox="0 0 760 190" xmlns="http://www.w3.org/2000/sv
   <rect x="24" y="54" width="200" height="82" rx="10" fill="#17202e" stroke="#38bdf8" stroke-width="1.6"/>
   <text x="124" y="82" text-anchor="middle" fill="#f0f4f8" font-size="12.5" font-weight="700">万用表蜂鸣 / 电阻档</text>
   <text x="124" y="102" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-family="ui-monospace,SFMono-Regular,monospace">测 ProMicro RAW ↔ B+</text>
-  <text x="124" y="122" text-anchor="middle" fill="#94a3b8" font-size="10.5">（默认100mA，300mA版可选BOOST）</text>
+  <text x="124" y="122" text-anchor="middle" fill="#34d399" font-size="10">704050+原装ALPS：焊前短接▲BOOST</text>
   <!-- Branch Top (0 Ohm) -->
   <path d="M 224 80 L 274 80 L 274 64 L 314 64" fill="none" stroke="#34d399" stroke-width="2"/>
   <rect x="314" y="42" width="422" height="54" rx="8" fill="#0f2922" stroke="#34d399" stroke-width="1.5"/>
@@ -105,7 +105,83 @@ SVG_POWER_CHECK = """<svg viewBox="0 0 760 190" xmlns="http://www.w3.org/2000/sv
   <path d="M 224 112 L 274 112 L 274 134 L 314 134" fill="none" stroke="#fbbf24" stroke-width="2"/>
   <rect x="314" y="108" width="422" height="60" rx="8" fill="#2b1e10" stroke="#fbbf24" stroke-width="1.5"/>
   <text x="330" y="130" fill="#fbbf24" font-size="12" font-weight="700">⚠ 实测不通（部分非标克隆板将 RAW 接至 5V VBUS）</text>
-  <text x="330" y="150" fill="#fef3c7" font-size="11.5">保持 JP_BAT_RAW 断开！改从 PAD_MCU_BPLUS 飞一根细线至主控 B+</text>
+  <text x="330" y="150" fill="#fef3c7" font-size="11.5">保持 JP_BAT_RAW 断开！改从 PAD_MCU_BPLUS 飞一根细线至主控 B+ 孔</text>
+</svg>"""
+
+SVG_PROMICRO_13P = """<svg viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" class="eng-svg" role="img" aria-label="13孔 ProMicro nRF52840 对齐与背面短接 BOOST 开启 300mA 充电示意图">
+  <rect width="760" height="236" rx="12" fill="#0d131c" stroke="#283548" stroke-width="1.5"/>
+  <!-- Left: 13-pin ProMicro alignment -->
+  <text x="22" y="28" fill="#38bdf8" font-size="13" font-weight="700" font-family="ui-monospace,SFMono-Regular,monospace">1. 捷兴泰 13P/侧 ProMicro 对齐（载板背面朝你 · 只焊 2×12P）</text>
+  <!-- Carrier PCB U1 footprint box -->
+  <text x="38" y="48" fill="#94a3b8" font-size="10.2" font-family="ui-monospace,monospace">载板 U1 2×12P 焊盘区域</text>
+  <rect x="38" y="54" width="320" height="122" rx="8" fill="#11151d" stroke="#334155" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <!-- ProMicro 13-pin PCB body -->
+  <rect x="46" y="76" width="340" height="82" rx="6" fill="#132645" stroke="#60a5fa" stroke-width="1.8"/>
+  <!-- Pink antenna on left -->
+  <rect x="52" y="92" width="24" height="50" rx="3" fill="#be185d" opacity="0.72" stroke="#f472b6" stroke-width="1"/>
+  <text x="64" y="121" text-anchor="middle" fill="#fce7f3" font-size="9" font-weight="700" transform="rotate(-90 64 121)">粉色天线</text>
+  <!-- nRF52840 chip -->
+  <rect x="172" y="98" width="44" height="38" rx="3" fill="#0f172a" stroke="#64748b"/>
+  <text x="194" y="116" text-anchor="middle" fill="#93c5fd" font-size="9" font-family="ui-monospace,monospace" font-weight="700">nRF52</text>
+  <text x="194" y="128" text-anchor="middle" fill="#93c5fd" font-size="9" font-family="ui-monospace,monospace" font-weight="700">840</text>
+  <!-- USB-C connector on right -->
+  <rect x="358" y="97" width="36" height="40" rx="4" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.4"/>
+  <text x="376" y="120" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="700">USB-C</text>
+  <!-- 12 soldered pin pairs (holes #2..13) -->
+  <g fill="#d4a84f" stroke="#22c55e" stroke-width="1.2">
+    <circle cx="96" cy="84" r="4.5"/><circle cx="118" cy="84" r="4.5"/><circle cx="140" cy="84" r="4.5"/><circle cx="162" cy="84" r="4.5"/>
+    <circle cx="184" cy="84" r="4.5"/><circle cx="206" cy="84" r="4.5"/><circle cx="228" cy="84" r="4.5"/><circle cx="250" cy="84" r="4.5"/>
+    <circle cx="272" cy="84" r="4.5"/><circle cx="294" cy="84" r="4.5"/><circle cx="316" cy="84" r="4.5"/><circle cx="338" cy="84" r="4.5"/>
+    <circle cx="96" cy="150" r="4.5"/><circle cx="118" cy="150" r="4.5"/><circle cx="140" cy="150" r="4.5"/><circle cx="162" cy="150" r="4.5"/>
+    <circle cx="184" cy="150" r="4.5"/><circle cx="206" cy="150" r="4.5"/><circle cx="228" cy="150" r="4.5"/><circle cx="250" cy="150" r="4.5"/>
+    <circle cx="272" cy="150" r="4.5"/><circle cx="294" cy="150" r="4.5"/><circle cx="316" cy="150" r="4.5"/><circle cx="338" cy="150" r="4.5"/>
+  </g>
+  <!-- 13th extra hole pair (#1 B- / B+) dashed NO-PIN -->
+  <g>
+    <rect x="350" y="74" width="22" height="86" rx="4" fill="rgba(239,68,68,0.14)" stroke="#ef4444" stroke-width="1.3" stroke-dasharray="3 2"/>
+    <circle cx="361" cy="84" r="5" fill="#1e1b2e" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="2 1.5"/>
+    <line x1="358" y1="81" x2="364" y2="87" stroke="#fca5a5" stroke-width="1.4"/><line x1="364" y1="81" x2="358" y2="87" stroke="#fca5a5" stroke-width="1.4"/>
+    <circle cx="361" cy="150" r="5" fill="#1e1b2e" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="2 1.5"/>
+    <line x1="358" y1="147" x2="364" y2="153" stroke="#fca5a5" stroke-width="1.4"/><line x1="364" y1="147" x2="358" y2="153" stroke="#fca5a5" stroke-width="1.4"/>
+  </g>
+  <!-- Pin labels -->
+  <g font-family="ui-monospace,monospace" font-size="9.5" font-weight="700">
+    <text x="96" y="72" text-anchor="middle" fill="#86efac">106</text>
+    <text x="334" y="72" text-anchor="middle" fill="#86efac">006↔P1</text>
+    <text x="368" y="68" text-anchor="start" fill="#fca5a5">B- 悬空</text>
+    <text x="96" y="170" text-anchor="middle" fill="#86efac">009</text>
+    <text x="328" y="170" text-anchor="middle" fill="#86efac">RAW↔P24</text>
+    <text x="368" y="170" text-anchor="start" fill="#fca5a5">B+ 悬空</text>
+  </g>
+  <rect x="24" y="186" width="402" height="36" rx="6" fill="#17202e" stroke="#334155"/>
+  <text x="36" y="201" fill="#e2e8f0" font-size="10.5">口诀：芯片面朝你 · Type-C 朝右 · 粉色天线朝左</text>
+  <text x="36" y="216" fill="#fca5a5" font-size="10.5" font-weight="700">★ 第 1 对孔 B-/B+ 悬空不焊排针，只切 2×12P 焊第 2～13 孔！</text>
+
+  <!-- Divider -->
+  <line x1="444" y1="20" x2="444" y2="218" stroke="#263345" stroke-dasharray="4 4"/>
+
+  <!-- Right: Pre-solder 300mA ▲ BOOST bridge on ProMicro backside -->
+  <text x="462" y="28" fill="#34d399" font-size="13" font-weight="700" font-family="ui-monospace,SFMono-Regular,monospace">2. 焊排针前必做！背面短接 ▲ BOOST</text>
+  <rect x="462" y="46" width="276" height="114" rx="8" fill="#132238" stroke="#34d399" stroke-width="1.6"/>
+  <text x="600" y="66" text-anchor="middle" fill="#93c5fd" font-size="11" font-family="ui-monospace,monospace">ProMicro 背面（贴向载板的一侧）</text>
+  <!-- RST / VCC pin cues -->
+  <g font-family="ui-monospace,monospace" font-size="10" fill="#cbd5e1">
+    <circle cx="512" cy="142" r="5" fill="#d4a84f"/><text x="512" y="128" text-anchor="middle">RAW</text>
+    <circle cx="546" cy="142" r="5" fill="#d4a84f"/><text x="546" y="128" text-anchor="middle">GND</text>
+    <circle cx="580" cy="142" r="5" fill="#d4a84f"/><text x="580" y="128" text-anchor="middle" fill="#fde047">RST</text>
+    <circle cx="614" cy="142" r="5" fill="#d4a84f"/><text x="614" y="128" text-anchor="middle" fill="#fde047">VCC</text>
+  </g>
+  <!-- ▲ BOOST bridged solder pads -->
+  <rect x="568" y="80" width="22" height="16" rx="2" fill="#d4a84f" stroke="#fde047" stroke-width="1.2"/>
+  <rect x="600" y="80" width="22" height="16" rx="2" fill="#d4a84f" stroke="#fde047" stroke-width="1.2"/>
+  <ellipse cx="595" cy="88" rx="19" ry="9" fill="#e2e8f0" opacity="0.92" stroke="#34d399" stroke-width="1.8"/>
+  <text x="632" y="92" fill="#34d399" font-size="11.5" font-weight="700" font-family="ui-monospace,monospace">▲ BOOST 锡桥短接</text>
+  <text x="480" y="92" fill="#fbbf24" font-size="10.5" font-weight="700">300mA</text>
+
+  <rect x="462" y="170" width="276" height="52" rx="6" fill="#0f2922" stroke="#34d399" stroke-width="1.3"/>
+  <text x="474" y="188" fill="#6ee7b7" font-size="10.8" font-weight="700">✓ 704050 (1800mAh) + 原装 ALPS 300mA 开关</text>
+  <text x="474" y="203" fill="#d1fae5" font-size="10.2">充满缩至 6.5–7.5h！焊上载板后背面将被挡住，</text>
+  <text x="474" y="216" fill="#fde047" font-size="10.2" font-weight="700">务必在焊接 2×12P 排针前先短接 ▲ BOOST！</text>
 </svg>"""
 
 SVG_MAGNETS = """<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" class="eng-svg" role="img" aria-label="10颗 Φ6x2mm 磁铁极性装配示意图">
@@ -781,6 +857,13 @@ details.faq p {{
           <button type="button" data-val="fly">不通(飞线B+)</button>
         </div>
       </div>
+      <div class="toggle-group">
+        <label>充电电流 (▲ BOOST)</label>
+        <div class="seg" data-opt="chg">
+          <button type="button" data-val="300ma" class="active">300mA快充(短接)</button>
+          <button type="button" data-val="100ma">100mA慢充(小电芯)</button>
+        </div>
+      </div>
     </div>
 
     <nav class="nav-list" id="navList">
@@ -802,8 +885,10 @@ details.faq p {{
       <h2>Sofle-Dongle v1 完整安装与搭建指南</h2>
       <p>面向回板收件后的实操手册：严格遵循 <strong>「清点物料 → 3D 打印 → PCB 分步焊接 → 裸板亮机与 1 拖 2 刷机配对 → 磁铁与防穿刺合壳 → macOS Vibe Bridge 搭建与中文字库烧录」</strong> 顺序推进，勾选进度会自动保存在本地浏览器。</p>
       <div class="pill-row">
-        <span class="pill hi">Rev 2.2.1 · 9× SK6812MINI-E + AO3401A</span>
-        <span class="pill hi">2.0" ST7789V + W25Q128 16MB</span>
+        <span class="pill hi">Rev 2.2.1 · 哑光黑沉金 PCBA</span>
+        <span class="pill hi">9× SK6812MINI-E + AO3401A</span>
+        <span class="pill hi">300mA 快充 (短接 ▲ BOOST)</span>
+        <span class="pill">捷兴泰 13P 主控 (B-/B+ 留空)</span>
         <span class="pill">704050 (1800 mAh) 防穿刺电池仓</span>
         <span class="pill warn">铁律：先裸板亮机配对，再合壳粘电池</span>
       </div>
@@ -830,7 +915,7 @@ details.faq p {{
 
       <h3>1.2 从 Sofle 备件直接复用</h3>
       <ul class="checklist" data-stage="s1">
-        <li class="check-item"><input type="checkbox" data-id="s1_reuse_mcu"><span class="check-text"><strong>ProMicro nRF52840 主控</strong>（附标准 2.54 mm 排针）×1；<code>BOOST</code> 焊盘默认断开走 <code>100 mA</code>（如实测确为国产 <code>~300 mA</code> 版且配原装 ALPS 开关、常走纯电池使用可按需短接，切勿对 <code>500 mA</code> 版短接）</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s1_reuse_mcu"><span class="check-text"><strong>ProMicro nRF52840 主控</strong>（实购 <code>捷兴泰电子 · Promicro NRF52840</code>，<code>33.00 × 17.78 mm</code>，<strong>每侧 13 孔</strong>，附 2.54 mm 排针）×1：最靠 USB-C 的第 1 对孔 <code>B-/B+</code> 留空不焊排针，仅切 <code>2×12P</code> 焊第 2～13 孔；<strong>焊排针前先短接主控背面 <code>▲ BOOST</code> 开启 <code>300 mA</code> 快充</strong>（适配 <code>704050</code> + 原装 ALPS <code>C109335</code> 300 mA 开关；仅 <code>&lt;500 mAh</code> 小电芯或 50 mA 开关维持 100 mA）</span></li>
         <li class="check-item"><input type="checkbox" data-id="s1_reuse_parts"><span class="check-text"><strong>SK6812MINI-E 反贴灯珠</strong> ×9（建议备 12 颗）、<strong>ALPS SSSS811101</strong> 电源开关 ×1、<code>0603 330Ω</code> ×1、<code>0805 10µF</code> ×1、<code>0603 100nF</code> ×5、<strong>Φ6×2 mm N52 磁铁</strong> ×10（如用插头再备 <code>A1254WR-S-2P</code> ×1）</span></li>
         <li class="check-item"><input type="checkbox" data-id="s1_tools"><span class="check-text">备齐<strong>控温烙铁（280–300 °C）</strong>、斜口水口钳、万用表、<strong>Kapton 高温绝缘胶带</strong>、薄双面胶与 401 胶</span></li>
       </ul>
@@ -889,14 +974,29 @@ details.faq p {{
       </div>
       <div class="variant-box" data-vgroup="raw" data-vval="fly">
         <span class="variant-tag">主控 RAW↔B+ 不通（非标板）</span>
-        <strong>务必保持 <code>JP_BAT_RAW</code> 断开！</strong>在 Step 6 焊完主控后，从背面 <code>PAD_MCU_BPLUS</code> 飞一根细硅胶线直连主控 <code>B+</code> 焊盘，严防 5 V 倒灌锂电。
+        <strong>务必保持 <code>JP_BAT_RAW</code> 断开！</strong>在 Step 6 焊完主控后，从背面 <code>PAD_MCU_BPLUS</code> 飞一根细硅胶线直连主控第 1 对孔的 <code>B+</code> 焊盘，严防 5 V 倒灌锂电。
       </div>
+
+      <div class="variant-box" data-vgroup="chg" data-vval="300ma">
+        <span class="variant-tag" style="background:#0f3a2e;color:#34d399;">当前已启用：300 mA 快充（短接主控背面 ▲ BOOST）</span>
+        本机采用 <code>704050</code>（<code>1800 mAh &gt; 500 mAh</code>）+ <strong>原装 ALPS <code>SSSS811101</code>（<code>C109335</code>，额定 <code>300 mA</code>）</strong> 开关，完全承受 <code>300 mA</code> 充电电流（充满缩至约 <strong>6.5–7.5 小时</strong>）。<strong>务必在把 <code>U1</code> 焊上载板排针之前</strong>，先翻转主控背面用锡桥短接 <code>RST / VCC</code> 旁的 <code>▲ BOOST</code> 双焊盘（焊上载板后背面紧贴载板无法再用烙铁触及！满流充电时避免高频带载拨动开关）。
+      </div>
+      <div class="variant-box" data-vgroup="chg" data-vval="100ma">
+        <span class="variant-tag">仅小电芯/非原装开关：维持 100 mA（BOOST 断开）</span>
+        仅当你更换 <code>&lt; 500 mAh</code> 小电芯、非原装 <code>50 mA</code> 拨动开关（或正版 <code>500 mA</code> nice!nano v2）时，才保持主控背面 <code>▲ BOOST</code> 断开维持 <code>100 mA</code> 慢充。
+      </div>
+
+      <div class="callout ok">
+        <strong>13 孔 ProMicro 多出的 <code>B+ / B-</code> 是干什么的？</strong> 捷兴泰 <code>33.00 × 17.78 mm</code> 开发板把 3.7V 锂电池专用充放电正负极 <code>B- / B+</code> 移到了最靠 USB-C 的第 1 对外排孔（板上 <code>B+</code> 与 <code>RAW</code> 内部相通均为 <code>BATTERY+</code>，<code>B-</code> 为 <code>GND</code>）。采用本载板 <code>SW_PWR</code> 电源总开关方案时，电池正极经 <code>CN1 / PAD_BPLUS → SW_PWR → JP_BAT_RAW → RAW (Pin 24)</code> 供电，因此 <strong>第 1 对孔 <code>B-/B+</code> 不要插排针，留空悬空即可</strong>，只切 <code>2×12P</code> 排针焊在第 2～13 孔（<code>006 ↔ Pin 1</code>、<code>RAW ↔ Pin 24</code>）；仅当遇到非标板 <code>RAW ≠ B+</code> 时才从 <code>PAD_MCU_BPLUS</code> 飞线到这个 <code>B+</code> 孔。
+      </div>
+
+      {SVG_PROMICRO_13P}
 
       {SVG_PINOUT}
 
       <div class="img-grid">
-        <figure><img src="{imgs['pcb_front']}" alt="PCBA 正面装屏与裸板对照" class="zoomable"><figcaption>正面：2.0" 彩屏、SW1 软驱矮轴、SW2..4 微动及上额/侧翼 5 颗反贴灯</figcaption></figure>
-        <figure><img src="{imgs['pcb_rear']}" alt="PCBA 背面全底层元件" class="zoomable"><figcaption>背面：ProMicro 主控、W25Q128、AO3401A、ALPS 开关、侧按复位与下巴 4 颗灯</figcaption></figure>
+        <figure><img src="{imgs['pcb_front']}" alt="哑光黑沉金 PCBA 正面装屏与裸板对照" class="zoomable"><figcaption>哑光黑沉金 PCBA 正面：2.0" 彩屏、SW1 软驱矮轴、SW2..4 微动及上额/侧翼 5 颗反贴灯</figcaption></figure>
+        <figure><img src="{imgs['pcb_rear']}" alt="哑光黑沉金 PCBA 背面全底层元件" class="zoomable"><figcaption>哑光黑沉金 PCBA 背面：ProMicro 主控、W25Q128、AO3401A、ALPS 开关、侧按复位与下巴 4 颗灯</figcaption></figure>
       </div>
 
       <h3>按高度由低到高逐项焊接</h3>
@@ -906,7 +1006,8 @@ details.faq p {{
         <li class="check-item"><input type="checkbox" data-id="s3_edge"><span class="check-text"><strong>Step 3 背面开关、复位与跳线</strong>：焊 <code>SW_PWR</code>（先固 4 接地耳再焊 3 脚）、侧按 <code>RSW1</code>（按钮朝右板边）、按配置处理 <code>CN1</code> 与 <code>JP_BAT_RAW</code></span></li>
         <li class="check-item"><input type="checkbox" data-id="s3_led_bot"><span class="check-text"><strong>Step 4 背面下巴 4 灯与轴座</strong>：烙铁调 <strong>≤ 300 °C</strong>，单脚 &lt; 2 s 焊 <code>LED3..LED6</code>（斜角脚 = Pin 1 GND，发光面朝前）与 <code>SW1</code> Choc V1 热插拔轴座</span></li>
         <li class="check-item"><input type="checkbox" data-id="s3_led_top"><span class="check-text"><strong>Step 5 正面 5 灯与 3 微动</strong>：翻至正面控温焊 <code>LED1 / LED2 / LED7 / LED8 / LED9</code>（向后透光）及摆正焊接 <code>SW2 / SW3 / SW4</code></span></li>
-        <li class="check-item"><input type="checkbox" data-id="s3_u1"><span class="check-text"><strong>Step 6 焊主控 U1 并强制剪脚</strong>：背面左区焊 <code>ProMicro nRF52840</code>（Type-C 朝左齐平板边）；翻到正面用斜口钳将全部 24 根排针脚紧贴焊点<strong>剪短至 ≤ 0.7 mm</strong></span></li>
+        <li class="check-item"><input type="checkbox" data-id="s3_boost"><span class="check-text"><strong>Step 6a（焊排针前必做！）短接主控背面 <code>▲ BOOST</code> 开启 300 mA 快充</strong>：翻转 <code>ProMicro nRF52840</code> 背面朝上，用锡桥短接 <code>RST / VCC</code> 旁的 <code>▲ BOOST</code> 双焊盘（适配 <code>704050</code> + 原装 ALPS <code>C109335</code> 300 mA；一旦焊上载板主控背面将被挡住无法补焊！）</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s3_u1"><span class="check-text"><strong>Step 6b 焊 13P 主控 U1（留空 <code>B-/B+</code>）并强制剪脚</strong>：载板背面朝你（USB-C 边在右）→ 主控芯片面朝你、Type-C 朝右、粉色天线朝左 → 仅切 <code>2×12P</code> 排针焊第 2～13 孔（<code>006 ↔ Pin 1</code>、<code>RAW ↔ Pin 24</code>），第 1 对孔 <code>B-/B+</code> 留空悬空；翻至正面用斜口钳将 24 根排针脚<strong>剪短至 ≤ 0.7 mm</strong></span></li>
         <li class="check-item"><input type="checkbox" data-id="s3_lcd"><span class="check-text"><strong>Step 7 贴绝缘并焊 2.0" 彩屏</strong>：屏幕蓝板背面贴满 <strong>Kapton 高温绝缘胶带</strong>，保留原装黑色塑胶座直焊 <code>1×8P 2.54 mm</code> 排针到右侧 <code>J_LCD</code></span></li>
         <li class="check-item"><input type="checkbox" data-id="s3_cold"><span class="check-text"><strong>Step 8 上电前万用表 5 项冷态必检</strong>：① <code>VCC↔GND &gt; 10kΩ</code> ② <code>VCC_RGB↔GND &gt; 10kΩ</code> ③ <code>U2.1(/CS)↔VCC ≈ 10kΩ</code> ④ <code>SW_PWR</code> 拨上导通/拨下断开 ⑤ 核对电池正负极丝印</span></li>
       </ul>
@@ -1042,7 +1143,7 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist</pr
           <tr><td><code>K2</code> 左上微动</td><td><code>ESC</code> + <code>ABORT</code>（温柔打断）</td><td><code>Ctrl+C</code> + <code>KILL</code>（硬中止）</td></tr>
           <tr><td><code>K3</code> 中上微动</td><td>语音听写开关（青色声纳）</td><td><code>Shift+Tab</code> + <code>MODE_CYCLE</code>（切 Plan/Auto）</td></tr>
           <tr><td><code>K4</code> 左下宽胶囊键</td><td>切换屏幕页面（<code>DASH / PET / SOFLE / VIBE</code>）</td><td><code>PET</code> 页无 AI 告警时切换/锁定 10 套主题或回 30s 轮播；其余情况聚焦 AI 窗口（无宿主切 USB/BLE）</td></tr>
-          <tr><td><strong>USB 插线模式</strong></td><td>~18 FPS 高刷 + 360° 彩虹环（40% 限幅）</td><td>10 min 转 4 FPS 防烧屏屏保；永不深休眠；100 mA 补电</td></tr>
+          <tr><td><strong>USB 插线模式</strong></td><td>~18 FPS 高刷 + 360° 彩虹环（40% 限幅）</td><td>10 min 转 4 FPS 防烧屏屏保；永不深休眠；<strong>300 mA 快充（短接 ▲ BOOST，~6.5–7.5 h 充满 704050）</strong></td></tr>
           <tr><td><strong>纯电池模式（默认 ECO）</strong></td><td>按键瞬闪 280 ms / 通知瞬闪 1.6 s / 单颗 <code>LED6</code> 12% 状态</td><td>空闲 <code>AO3401A</code> 断电 <strong>0.000 mA</strong>；10 min 浅休眠 → 60 min 深休眠（约 24–30 天续航）</td></tr>
         </tbody>
       </table>
@@ -1058,6 +1159,8 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist</pr
         <details class="faq"><summary>6. <code>flash-font</code> 报错或识别不到 W25Q128 16MB Flash？</summary><p>断电测 <code>U2.1 (/CS) ↔ VCC</code> 应为约 <code>10 kΩ</code>；检查 <code>U2 (W25Q128JVSIQ)</code> Pin 1 圆点方向是否装反，加助焊膏拖焊 8 脚消除虚焊或连锡后重试。</p></details>
         <details class="faq"><summary>7. 拔掉 USB 立刻关机，纯电池开不了机？</summary><p>① 确认右侧 <code>SW_PWR</code> 已拨至上方 <code>ON</code>；② 核对是否已短接 <code>JP_BAT_RAW</code>（标准板）或飞线 <code>PAD_MCU_BPLUS → B+</code>（非标板）；③ 新买电池可能处于保护板休眠锁死状态，插 USB 充 10 秒激活后再拔线。</p></details>
         <details class="faq"><summary>8. 打印的 0.6 mm 透明 PETG 护屏片发白偏雾？</summary><p>透明 PETG 必须使用<strong>光滑 PEI 板</strong>、<strong>关闭冷却风扇</strong>、层高 <code>0.10–0.12 mm</code>、100% 同向直线慢打；若追求水晶透亮质感，随时可无损替换为 <code>44 × 34 × 1.5 mm</code>（四角 <code>R2</code>）激光切割亚克力。</p></details>
+        <details class="faq"><summary>9. 13 孔捷兴泰 ProMicro 的 B+ / B- 是干什么的？要不要焊排针？</summary><p><code>B+ / B-</code> 是 3.7V 锂电池专用充放电正负极（板上 <code>B+</code> 与 <code>RAW</code> 相通均为 <code>BATTERY+</code>，<code>B-</code> 为 <code>GND</code>）。采用本载板 <code>SW_PWR</code> 电源总开关方案时，锂电池经 <code>CN1/PAD_BPLUS → SW_PWR → JP_BAT_RAW → RAW (Pin 24)</code> 进入主控，所以 <strong>第 1 对孔 <code>B-/B+</code> 不要插排针，直接留空悬空即可</strong>，只切 <code>2×12P</code> 排针焊在第 2～13 孔（<code>006 ↔ Pin 1</code>、<code>RAW ↔ Pin 24</code>）；仅当遇到非标板 <code>RAW ≠ B+</code> 时才从 <code>PAD_MCU_BPLUS</code> 飞线到这个 <code>B+</code> 孔。</p></details>
+        <details class="faq"><summary>10. 如何开启 300 mA 快充（短接 ▲ BOOST）？忘记提前焊怎么办？</summary><p><strong>务必在把 <code>U1</code> 焊上载板排针之前</strong>翻转主控背面，用锡桥短接 <code>RST / VCC</code> 旁的 <code>▲ BOOST</code> 双焊盘（适配 <code>704050</code> 1800 mAh + 原装 ALPS <code>C109335</code> 300 mA 开关，充满仅约 6.5–7.5 小时）。一旦 <code>U1</code> 焊死在载板上，主控背面面向载板且间距很小，烙铁无法伸入，只能维持默认 <code>100 mA</code> 充电或拆下排针补焊。</p></details>
       </div>
     </section>
   </main>
@@ -1069,7 +1172,7 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist</pr
 (() => {{
   const KEY_CHK = 'sofle_dongle_install_checks_v1';
   const KEY_OPT = 'sofle_dongle_install_opts_v1';
-  const defaultOpts = {{ lens: 'petg', bat: 'wire', raw: 'std' }};
+  const defaultOpts = {{ lens: 'petg', bat: 'wire', raw: 'std', chg: '300ma' }};
 
   const loadJSON = (k, fallback) => {{
     try {{ return Object.assign({{}}, fallback, JSON.parse(localStorage.getItem(k) || '{{}}')); }}

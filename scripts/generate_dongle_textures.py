@@ -71,23 +71,24 @@ def generate_pcb_side(
     def px_len(mm: float) -> float:
         return mm * PX_PER_MM
 
-    # Base colors (classic deep emerald soldermask over 1oz copper ground pour + bare FR-4 moat)
-    # Bare FR-4 under green soldermask: darker forest green (#092C19)
-    # Copper pour under green soldermask: rich translucent emerald (#11532F)
-    # Routed copper trace under soldermask: slightly brighter emerald (#196B3E)
-    # ENIG Immersion Gold pads: warm metallic gold (#E2B956)
-    # Silkscreen: crisp titanium white (#F2F5F7)
-    col_fr4 = (10, 44, 25)
-    col_pour = (17, 83, 47)
-    col_trace = (26, 108, 63)
-    col_gold = (228, 188, 92)
-    col_silk = (242, 245, 248)
-    col_drill = (14, 16, 18)
+    # Authentic JLC Matte-Black soldermask + ENIG immersion gold + crisp titanium-white silkscreen:
+    # - Deep charcoal FR-4 under matte-black soldermask (moats/clearings): #111317
+    # - Matte-black soldermask over 1oz copper ground pour:                #1b1f25
+    # - Slightly lifted matte-black soldermask over routed copper traces:  #242a33
+    # - Bright metallic gold ENIG immersion pads & via rings:              #e8c264
+    # - Crisp titanium-white silkscreen:                                   #f6f8fa
+    # - Deep dark drill / slot holes:                                      #08090c
+    col_fr4 = (15, 17, 21)
+    col_pour = (23, 27, 33)
+    col_trace = (35, 41, 50)
+    col_gold = (232, 194, 100)
+    col_silk = (246, 248, 250)
+    col_drill = (7, 8, 10)
 
     img_col = Image.new("RGB", (W, H), col_fr4)
     img_met = Image.new("L", (W, H), 0)
-    img_rgh = Image.new("L", (W, H), 108)  # Soldermask satin roughness ~0.42
-    img_bmp = Image.new("L", (W, H), 100)  # Base FR-4 height
+    img_rgh = Image.new("L", (W, H), 152)  # Matte-black FR-4 moat roughness (~0.60)
+    img_bmp = Image.new("L", (W, H), 80)   # Base FR-4 substrate trough
 
     d_col = ImageDraw.Draw(img_col)
     d_met = ImageDraw.Draw(img_met)
@@ -98,19 +99,24 @@ def generate_pcb_side(
     inset = int(px_len(0.45))
     rad = int(px_len(1.6))
     d_col.rounded_rectangle([inset, inset, W - inset, H - inset], radius=rad, fill=col_pour)
-    d_rgh.rounded_rectangle([inset, inset, W - inset, H - inset], radius=rad, fill=88)
-    d_bmp.rounded_rectangle([inset, inset, W - inset, H - inset], radius=rad, fill=132)
+    d_rgh.rounded_rectangle([inset, inset, W - inset, H - inset], radius=rad, fill=120)  # Satin-matte over pour (~0.47)
+    d_bmp.rounded_rectangle([inset, inset, W - inset, H - inset], radius=rad, fill=126)
 
-    # Subtle fiberglass weave texture (tiny realistic bump & roughness micro-variation)
+    # Subtle fiberglass weave + fine JLC matte-black micro-grain in bump & roughness
     rng = np.random.default_rng(42 if side == "top" else 99)
     yy = np.arange(H, dtype=np.float32)[:, None]
     xx = np.arange(W, dtype=np.float32)[None, :]
-    weave = (np.sin(xx * 0.42) * np.sin(yy * 0.42) * 3.5 + rng.normal(0, 1.2, (H, W))).astype(np.int16)
+    weave = (np.sin(xx * 0.42) * np.sin(yy * 0.42) * 3.0 + rng.normal(0, 1.8, (H, W))).astype(np.int16)
     bmp_arr = np.clip(np.array(img_bmp, dtype=np.int16) + weave, 0, 255).astype(np.uint8)
     img_bmp = Image.fromarray(bmp_arr, mode="L")
     d_bmp = ImageDraw.Draw(img_bmp)
 
-    # 2. Routed Copper Traces on this layer: first carve isolation moat (bare FR-4), then draw raised copper trace!
+    rgh_grain = rng.normal(0, 4.5, (H, W)).astype(np.int16)
+    rgh_arr = np.clip(np.array(img_rgh, dtype=np.int16) + rgh_grain, 0, 255).astype(np.uint8)
+    img_rgh = Image.fromarray(rgh_arr, mode="L")
+    d_rgh = ImageDraw.Draw(img_rgh)
+
+    # 2. Routed Copper Traces on this layer: first carve isolation moat (bare FR-4), then draw raised satin copper trace!
     layer_tracks = [t for t in layout.get("tracks", []) if int(t["layer"]) == target_layer]
     # First pass: isolation moats
     for t in layer_tracks:
@@ -119,24 +125,26 @@ def generate_pcb_side(
         moat_w = max(4, int(round(px_len(float(t["w"]) + 0.42))))
         r_m = moat_w / 2.0
         d_col.line([p1, p2], fill=col_fr4, width=moat_w)
-        d_bmp.line([p1, p2], fill=102, width=moat_w)
-        d_rgh.line([p1, p2], fill=112, width=moat_w)
+        d_bmp.line([p1, p2], fill=82, width=moat_w)
+        d_rgh.line([p1, p2], fill=152, width=moat_w)
         for p in (p1, p2):
             d_col.ellipse([p[0] - r_m, p[1] - r_m, p[0] + r_m, p[1] + r_m], fill=col_fr4)
-            d_bmp.ellipse([p[0] - r_m, p[1] - r_m, p[0] + r_m, p[1] + r_m], fill=102)
+            d_bmp.ellipse([p[0] - r_m, p[1] - r_m, p[0] + r_m, p[1] + r_m], fill=82)
+            d_rgh.ellipse([p[0] - r_m, p[1] - r_m, p[0] + r_m, p[1] + r_m], fill=152)
 
-    # Second pass: raised copper traces
+    # Second pass: strongly raised copper traces with satin roughness contrast so traces gleam subtly under studio light
     for t in layer_tracks:
         p1 = pt(t["x1"], t["y1"])
         p2 = pt(t["x2"], t["y2"])
         tw = max(3, int(round(px_len(float(t["w"])))))
         r_t = tw / 2.0
         d_col.line([p1, p2], fill=col_trace, width=tw)
-        d_bmp.line([p1, p2], fill=158, width=tw)
-        d_rgh.line([p1, p2], fill=72, width=tw)
+        d_bmp.line([p1, p2], fill=186, width=tw)
+        d_rgh.line([p1, p2], fill=82, width=tw)
         for p in (p1, p2):
             d_col.ellipse([p[0] - r_t, p[1] - r_t, p[0] + r_t, p[1] + r_t], fill=col_trace)
-            d_bmp.ellipse([p[0] - r_t, p[1] - r_t, p[0] + r_t, p[1] + r_t], fill=158)
+            d_bmp.ellipse([p[0] - r_t, p[1] - r_t, p[0] + r_t, p[1] + r_t], fill=186)
+            d_rgh.ellipse([p[0] - r_t, p[1] - r_t, p[0] + r_t, p[1] + r_t], fill=82)
 
     # 3. Pad isolation clearings (around non-GND pads so pour doesn't touch signal pads visually)
     pads_on_side = [p for p in layout.get("pads", []) if int(p["layer"]) in (target_layer, 11, 12)]
@@ -151,31 +159,54 @@ def generate_pcb_side(
         hw, hh = pw / 2.0 + pad_moat, ph / 2.0 + pad_moat
         if p.get("shape", "").upper() == "RECT":
             d_col.rectangle([cx - hw, cy - hh, cx + hw, cy + hh], fill=col_fr4)
-            d_bmp.rectangle([cx - hw, cy - hh, cx + hw, cy + hh], fill=100)
+            d_bmp.rectangle([cx - hw, cy - hh, cx + hw, cy + hh], fill=80)
+            d_rgh.rectangle([cx - hw, cy - hh, cx + hw, cy + hh], fill=152)
         else:
             d_col.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=col_fr4)
-            d_bmp.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=100)
+            d_bmp.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=80)
+            d_rgh.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=152)
 
-    # 4. All 75 Vias (ENIG gold ring + dark drilled center)
+    # 3b. Pre-draw NPTH / slot / 9x LED cutout FR-4 isolation moats BEFORE ENIG gold pads so moats never clip pads!
+    for npth in (spec["keepouts"].get("sw1_npth_holes", []) + spec["keepouts"].get("builtin_footprint_slots", [])):
+        cx, cy = pt(npth["x"], npth["y"])
+        rm = px_len(npth["drill"] / 2.0 + 0.25)
+        d_col.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=col_fr4)
+        d_bmp.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=80)
+        d_rgh.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=152)
+
+    for rc in spec["keepouts"].get("builtin_rect_cutouts", []):
+        x0, y0, x1, y1 = rc["bbox_xy"]
+        p0 = pt(x0, y0)
+        p1 = pt(x1, y1)
+        bx0, bx1 = min(p0[0], p1[0]), max(p0[0], p1[0])
+        by0, by1 = min(p0[1], p1[1]), max(p0[1], p1[1])
+        moat = px_len(0.22)
+        rad_c = px_len(0.35)
+        d_col.rounded_rectangle([bx0 - moat, by0 - moat, bx1 + moat, by1 + moat], radius=rad_c, fill=col_fr4)
+        d_bmp.rounded_rectangle([bx0 - moat, by0 - moat, bx1 + moat, by1 + moat], radius=rad_c, fill=80)
+        d_rgh.rounded_rectangle([bx0 - moat, by0 - moat, bx1 + moat, by1 + moat], radius=rad_c, fill=152)
+
+    # 4. All Vias (ENIG gold ring + dark drilled center; slight inset on painted drill prevents 3D rim bleed)
     for v in layout.get("vias", []):
         cx, cy = pt(v["x"], v["y"])
         ro = px_len(float(v["od"]) / 2.0)
-        rd = px_len(float(v["drill"]) / 2.0)
+        rd = px_len(max(0.08, float(v["drill"]) / 2.0 - 0.03))
         rm = ro + px_len(0.18)
         if v.get("net") != "GND":
             d_col.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=col_fr4)
-            d_bmp.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=100)
+            d_bmp.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=80)
+            d_rgh.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=152)
         d_col.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=col_gold)
-        d_met.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=242)
-        d_rgh.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=46)
-        d_bmp.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=178)
+        d_met.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=246)
+        d_rgh.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=52)
+        d_bmp.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=200)
         # Drill center
         d_col.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=col_drill)
-        d_met.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=20)
-        d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=220)
-        d_bmp.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=20)
+        d_met.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=10)
+        d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=230)
+        d_bmp.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=15)
 
-    # 5. All ENIG Gold Pads (110 pads, exact shapes & drills)
+    # 5. All ENIG Gold Pads (exact shapes & drills)
     for p in pads_on_side:
         cx, cy = pt(p["x"], p["y"])
         pw = px_len(float(p["w"]))
@@ -188,44 +219,42 @@ def generate_pcb_side(
         if is_rect:
             r_c = min(hw, hh) * 0.20
             d_col.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=col_gold)
-            d_met.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=246)
-            d_rgh.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=44)
-            d_bmp.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=190)
+            d_met.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=248)
+            d_rgh.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=50)
+            d_bmp.rounded_rectangle([cx - hw, cy - hh, cx + hw, cy + hh], radius=r_c, fill=204)
         else:
             d_col.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=col_gold)
-            d_met.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=246)
-            d_rgh.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=44)
-            d_bmp.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=190)
+            d_met.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=248)
+            d_rgh.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=50)
+            d_bmp.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=204)
         hd = float(p.get("hole_d", 0.0))
         if hd > 0.05:
-            rd = px_len(hd / 2.0)
+            rd = px_len(max(0.10, hd / 2.0 - 0.04))
             d_col.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=col_drill)
-            d_met.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=15)
-            d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=230)
-            d_bmp.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=15)
+            d_met.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=10)
+            d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=235)
+            d_bmp.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=12)
 
-    # 6. Mounting Holes (MH1, MH2: 2.2mm drill + 3.6mm ENIG ground ring) + SW1 PG1350 NPTH & built-in slot holes
+    # 6. Mounting Holes (MH1, MH2: 2.2mm drill + 3.7mm ENIG ground ring) + SW1 PG1350 NPTH & built-in slot holes
     for mh in spec["keepouts"]["mounting_holes"]:
         cx, cy = pt(mh["x"], mh["y"])
         ro = px_len(1.85)
-        rd = px_len(mh["drill"] / 2.0)
+        rd = px_len(max(0.10, mh["drill"] / 2.0 - 0.04))
         d_col.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=col_gold)
-        d_met.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=244)
-        d_rgh.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=48)
-        d_bmp.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=185)
+        d_met.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=248)
+        d_rgh.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=52)
+        d_bmp.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=202)
         d_col.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=col_drill)
         d_met.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=0)
+        d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=238)
         d_bmp.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=10)
 
     for npth in (spec["keepouts"].get("sw1_npth_holes", []) + spec["keepouts"].get("builtin_footprint_slots", [])):
         cx, cy = pt(npth["x"], npth["y"])
-        rm = px_len(npth["drill"] / 2.0 + 0.25)
-        rd = px_len(npth["drill"] / 2.0)
-        d_col.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=col_fr4)
-        d_bmp.ellipse([cx - rm, cy - rm, cx + rm, cy + rm], fill=100)
+        rd = px_len(max(0.10, npth["drill"] / 2.0 - 0.04))
         d_col.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=col_drill)
         d_met.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=0)
-        d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=235)
+        d_rgh.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=238)
         d_bmp.ellipse([cx - rd, cy - rd, cx + rd, cy + rd], fill=10)
 
     # 6b. Built-in rectangular PCB cutouts for all 9x SK6812MINI-E (C5149201) reverse-mount LEDs (both sides!)
@@ -235,43 +264,36 @@ def generate_pcb_side(
         p1 = pt(x1, y1)
         bx0, bx1 = min(p0[0], p1[0]), max(p0[0], p1[0])
         by0, by1 = min(p0[1], p1[1]), max(p0[1], p1[1])
-        moat = px_len(0.22)
+        inset_c = px_len(0.04)
         rad_c = px_len(0.35)
-        d_col.rounded_rectangle([bx0 - moat, by0 - moat, bx1 + moat, by1 + moat], radius=rad_c, fill=col_fr4)
-        d_bmp.rounded_rectangle([bx0 - moat, by0 - moat, bx1 + moat, by1 + moat], radius=rad_c, fill=98)
-        d_col.rounded_rectangle([bx0, by0, bx1, by1], radius=rad_c, fill=col_drill)
-        d_met.rounded_rectangle([bx0, by0, bx1, by1], radius=rad_c, fill=0)
-        d_rgh.rounded_rectangle([bx0, by0, bx1, by1], radius=rad_c, fill=240)
-        d_bmp.rounded_rectangle([bx0, by0, bx1, by1], radius=rad_c, fill=10)
+        d_col.rounded_rectangle([bx0 + inset_c, by0 + inset_c, bx1 - inset_c, by1 - inset_c], radius=max(2, rad_c - inset_c), fill=col_drill)
+        d_met.rounded_rectangle([bx0 + inset_c, by0 + inset_c, bx1 - inset_c, by1 - inset_c], radius=max(2, rad_c - inset_c), fill=0)
+        d_rgh.rounded_rectangle([bx0 + inset_c, by0 + inset_c, bx1 - inset_c, by1 - inset_c], radius=max(2, rad_c - inset_c), fill=240)
+        d_bmp.rounded_rectangle([bx0 + inset_c, by0 + inset_c, bx1 - inset_c, by1 - inset_c], radius=max(2, rad_c - inset_c), fill=10)
 
-    # 7. Crisp White Silkscreen (outlines, pin-1 indicators, designators, pinouts, title block)
+    # 7. Crisp Titanium-White Silkscreen (rendered to dedicated layer then CAM-clipped off ENIG gold pads & cutouts!)
     f_lg = load_font(56, mono=True)
     f_md = load_font(40, mono=True)
     f_sm = load_font(30, mono=True)
     f_xs = load_font(24, mono=True)
 
+    img_silk = Image.new("L", (W, H), 0)
+    d_silk = ImageDraw.Draw(img_silk)
+
     def silk_rect(x0: float, y0: float, x1: float, y1: float, lw: int = 6) -> None:
         p0 = pt(x0, y0)
         p1 = pt(x1, y1)
         box = [min(p0[0], p1[0]), min(p0[1], p1[1]), max(p0[0], p1[0]), max(p0[1], p1[1])]
-        d_col.rectangle(box, outline=col_silk, width=lw)
-        d_met.rectangle(box, outline=0, width=lw)
-        d_rgh.rectangle(box, outline=140, width=lw)
-        d_bmp.rectangle(box, outline=218, width=lw)
+        d_silk.rectangle(box, outline=255, width=lw)
 
     def silk_text(x_mm: float, y_mm: float, txt: str, font, anchor: str = "mm") -> None:
         px, py = pt(x_mm, y_mm)
-        d_col.text((px, py), txt, fill=col_silk, font=font, anchor=anchor)
-        d_met.text((px, py), txt, fill=0, font=font, anchor=anchor)
-        d_rgh.text((px, py), txt, fill=145, font=font, anchor=anchor)
-        d_bmp.text((px, py), txt, fill=222, font=font, anchor=anchor)
+        d_silk.text((px, py), txt, fill=255, font=font, anchor=anchor)
 
     def silk_dot(x_mm: float, y_mm: float, r_mm: float = 0.45) -> None:
         cx, cy = pt(x_mm, y_mm)
         r = px_len(r_mm)
-        d_col.ellipse([cx - r, cy - r, cx + r, cy + r], fill=col_silk)
-        d_met.ellipse([cx - r, cy - r, cx + r, cy + r], fill=0)
-        d_bmp.ellipse([cx - r, cy - r, cx + r, cy + r], fill=225)
+        d_silk.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
 
     # Border hairline silkscreen frame
     silk_rect(0.9, 0.9, bw - 0.9, bh - 0.9, lw=4)
@@ -287,9 +309,9 @@ def generate_pcb_side(
             silk_text(49.5, py_mm, lbl, f_xs, anchor="rm")
         silk_dot(51.9, 47.8, 0.50)
 
-        # SW1 Choc outline & label
+        # SW1 Choc outline & label (placed cleanly inside top edge of SW1 courtyard, clear of PAD_B+/B-)
         silk_rect(31.6, 2.3, 45.4, 16.1, lw=7)
-        silk_text(38.5, 17.5, "SW1 CHOC V1 (FLOPPY)", f_sm, anchor="mm")
+        silk_text(38.5, 15.0, "SW1 CHOC V1", f_sm, anchor="mm")
 
         # SW2/SW3/SW4 chin switches
         for ref, cx, cy, lbl in (("SW2", 15.5, 12.0, "K2"), ("SW3", 22.5, 12.0, "K3"), ("SW4", 19.0, 5.8, "K4")):
@@ -325,13 +347,8 @@ def generate_pcb_side(
         u1_p24 = rl_pad_map.get(("U1", "24"), (3.08, 27.38))
         u1_usb_inward = u1_p1[0] > 17.0
         silk_rect(0.5, 26.0, 33.6, 44.0, lw=7)
-        silk_text(
-            17.0,
-            46.2,
-            "U1 ProMicro nRF52840 (<- P1/P24)" if u1_usb_inward else "U1 ProMicro nRF52840 (USB-C ->)",
-            f_sm,
-            anchor="mm",
-        )
+        silk_text(17.0, 36.4, "U1 ProMicro nRF52840", f_sm, anchor="mm")
+        silk_text(17.0, 33.6, "(<- P1/P24)" if u1_usb_inward else "(USB-C ->)", f_xs, anchor="mm")
         silk_dot(u1_p1[0] + (1.1 if u1_usb_inward else -1.1), u1_p1[1] + 1.3, 0.55)
         silk_text(u1_p1[0] + 1.5, u1_p1[1] + 2.4, "P1:MISO", f_xs, anchor="mm")
         silk_text(u1_p24[0] + 1.5, u1_p24[1] - 2.4, "P24:RAW", f_xs, anchor="mm")
@@ -342,8 +359,8 @@ def generate_pcb_side(
         u2_p1 = rl_pad_map.get(("U2", "1"), (u2x - 3.53, u2y - 1.90))
         silk_rect(u2x - 3.3, u2y - 2.9, u2x + 3.3, u2y + 2.9, lw=7)
         silk_dot(u2_p1[0] - 0.6, u2_p1[1] - 0.5, 0.50)
-        silk_text(u2x, u2y, "U2", f_sm, anchor="mm")
-        silk_text(u2x, u2y - 3.9, "W25Q128 16M", f_xs, anchor="mm")
+        silk_text(u2x, u2y + 0.9, "U2", f_sm, anchor="mm")
+        silk_text(u2x, u2y - 1.0, "W25Q128", f_xs, anchor="mm")
 
         # All Bottom SMD passives (R1..R12, R_FL_CS, R_BL1, R_BL2, R_LED_EXP, C1..C4) directly from spec!
         for c_p in spec["components"]:
@@ -409,7 +426,7 @@ def generate_pcb_side(
         sw1_c = spec_by_ref["SW1"]
         s1x, s1y = float(sw1_c["x"]), float(sw1_c["y"])
         silk_rect(s1x - 7.0, s1y - 2.5, s1x + 7.0, s1y + 2.6, lw=6)
-        silk_text(s1x + 2.5, s1y - 3.3, "SW1 CHOC C5333465", f_xs, anchor="mm")
+        silk_text(s1x + 2.5, 1.38, "SW1 CHOC C5333465", f_xs, anchor="mm")
 
         # JP_BAT_RAW & PAD_B+/B-/MCU B+
         jp_c = spec_by_ref["JP_BAT_RAW"]
@@ -426,8 +443,57 @@ def generate_pcb_side(
         # Bottom title block in open upper-center strip
         silk_text(27.0, 54.6, "SOFLE-DONGLE v1 · REV 2.2.1 · BOT (-Z)", f_sm, anchor="mm")
 
-    # Slight smoothing on bump map so beveled copper edges catch realistic specular light
-    img_bmp = img_bmp.filter(ImageFilter.GaussianBlur(radius=0.8))
+    # Authentic JLCPCB CAM silkscreen clipping: never print silkscreen ink over ENIG gold pads or drill cutouts!
+    keepout_mask = Image.new("L", (W, H), 0)
+    d_ko = ImageDraw.Draw(keepout_mask)
+    ko_pad = px_len(0.10)  # Standard 0.10 mm silkscreen-to-pad clearance
+    for p in pads_on_side:
+        cx, cy = pt(p["x"], p["y"])
+        pw = px_len(float(p["w"]))
+        ph = px_len(float(p["h"]))
+        rot = float(p.get("rot", 0)) % 180
+        if abs(rot - 90) < 15:
+            pw, ph = ph, pw
+        hw, hh = pw / 2.0 + ko_pad, ph / 2.0 + ko_pad
+        if p.get("shape", "").upper() == "RECT":
+            d_ko.rectangle([cx - hw, cy - hh, cx + hw, cy + hh], fill=255)
+        else:
+            d_ko.ellipse([cx - hw, cy - hh, cx + hw, cy + hh], fill=255)
+    for mh in spec["keepouts"]["mounting_holes"]:
+        cx, cy = pt(mh["x"], mh["y"])
+        ro = px_len(1.85) + ko_pad
+        d_ko.ellipse([cx - ro, cy - ro, cx + ro, cy + ro], fill=255)
+    for rc in spec["keepouts"].get("builtin_rect_cutouts", []):
+        x0, y0, x1, y1 = rc["bbox_xy"]
+        p0, p1 = pt(x0, y0), pt(x1, y1)
+        bx0, bx1 = min(p0[0], p1[0]), max(p0[0], p1[0])
+        by0, by1 = min(p0[1], p1[1]), max(p0[1], p1[1])
+        d_ko.rounded_rectangle([bx0 - ko_pad, by0 - ko_pad, bx1 + ko_pad, by1 + ko_pad], radius=px_len(0.35), fill=255)
+
+    silk_arr = np.array(img_silk, dtype=np.uint8)
+    ko_arr = np.array(keepout_mask, dtype=np.uint8)
+    silk_arr[ko_arr > 0] = 0
+    silk_alpha = silk_arr.astype(np.float32) / 255.0
+
+    # Composite CAM-clipped silkscreen cleanly onto color, metallic, roughness & bump maps
+    col_arr = np.array(img_col, dtype=np.float32)
+    col_arr = col_arr * (1.0 - silk_alpha[..., None]) + np.array(col_silk, dtype=np.float32) * silk_alpha[..., None]
+    img_col = Image.fromarray(np.clip(col_arr, 0, 255).astype(np.uint8), mode="RGB")
+
+    met_arr = np.array(img_met, dtype=np.float32)
+    met_arr = met_arr * (1.0 - silk_alpha)
+    img_met = Image.fromarray(np.clip(met_arr, 0, 255).astype(np.uint8), mode="L")
+
+    rgh_arr2 = np.array(img_rgh, dtype=np.float32)
+    rgh_arr2 = rgh_arr2 * (1.0 - silk_alpha) + 158.0 * silk_alpha
+    img_rgh = Image.fromarray(np.clip(rgh_arr2, 0, 255).astype(np.uint8), mode="L")
+
+    bmp_arr2 = np.array(img_bmp, dtype=np.float32)
+    bmp_arr2 = bmp_arr2 * (1.0 - silk_alpha) + 236.0 * silk_alpha
+    img_bmp = Image.fromarray(np.clip(bmp_arr2, 0, 255).astype(np.uint8), mode="L")
+
+    # Slight smoothing on bump map so beveled copper trace edges catch realistic grazing studio highlights
+    img_bmp = img_bmp.filter(ImageFilter.GaussianBlur(radius=1.05))
 
     img_col.save(TEX_DIR / f"pcb_{side}_color.png")
     img_met.save(TEX_DIR / f"pcb_{side}_metallic.png")
@@ -562,17 +628,17 @@ def generate_mac_screen_ui() -> None:
 
 
 def generate_promicro_and_ic_textures() -> None:
-    """Generate matte navy ProMicro nRF52840 board texture & laser-etched IC markings."""
+    """Generate dark matte-black ENIG ProMicro nRF52840 board texture & laser-etched IC markings."""
     # 1. ProMicro nRF52840 (33.3 x 18.0 mm -> 1665 x 900 px; drawn in REAR-VIEWER orientation:
     #    left = BLE antenna end (+X), right = USB-C end (-X), so silkscreen reads L->R naturally!)
     W, H = 1665, 900
-    img = Image.new("RGB", (W, H), (14, 32, 76))
+    img = Image.new("RGB", (W, H), (22, 25, 31))
     d = ImageDraw.Draw(img)
     f_md = load_font(38, mono=True)
     f_sm = load_font(26, mono=True)
 
-    # Subtle matte navy copper border
-    d.rectangle([18, 18, W - 18, H - 18], outline=(30, 58, 118), width=4)
+    # Subtle matte-black copper border over dark charcoal FR-4
+    d.rectangle([18, 18, W - 18, H - 18], outline=(38, 44, 54), width=4)
     # 2x12 ENIG gold castellated edge pads along top (y=72) & bottom (y=H-72)
     # Rear view: x_pcb=3.08 (Pin1/24 near USB-C) is on RIGHT; Pin 1..12 (006..106) sit on TOP row (y=42.62),
     # Pin 24..13 (RAW..009) sit on BOTTOM row (y=27.38) matching fixed U1 Bottom rot=270!
@@ -581,20 +647,20 @@ def generate_promicro_and_ic_textures() -> None:
     for i in range(12):
         cx = int(W - (2.68 + i * 2.54) * 50)
         for row_y, lbl, ly_off in ((72, top_names[i], 148), (H - 72, bot_names[i], H - 148)):
-            d.ellipse([cx - 44, row_y - 44, cx + 44, row_y + 44], fill=(228, 188, 92))
-            d.ellipse([cx - 24, row_y - 24, cx + 24, row_y + 24], fill=(18, 22, 28))
-            d.text((cx, ly_off), lbl, fill=(238, 242, 248), font=f_sm, anchor="mm")
+            d.ellipse([cx - 44, row_y - 44, cx + 44, row_y + 44], fill=(232, 194, 100))
+            d.ellipse([cx - 24, row_y - 24, cx + 24, row_y + 24], fill=(10, 12, 16))
+            d.text((cx, ly_off), lbl, fill=(246, 248, 250), font=f_sm, anchor="mm")
 
     # 2.4 GHz Meander PCB BLE Antenna on LEFT edge of rear view (+X end of ProMicro)
     ax0 = 42
-    d.rectangle([24, 175, ax0 + 188, H - 175], fill=(10, 22, 50))
+    d.rectangle([24, 175, ax0 + 188, H - 175], fill=(13, 15, 19))
     pts = [
         (ax0 + 165, 620), (ax0 + 110, 620), (ax0 + 110, 260), (ax0 + 60, 260),
         (ax0 + 60, 560), (ax0 + 10, 560), (ax0 + 10, 240),
     ]
-    d.line(pts, fill=(224, 184, 88), width=22, joint="curve")
-    d.text((W // 2 + 20, H // 2 - 140), "ProMicro nRF52840", fill=(235, 240, 248), font=f_md, anchor="mm")
-    d.text((W // 2 + 20, H // 2 + 160), "SuperMini · 2.4G BLE", fill=(185, 200, 222), font=f_sm, anchor="mm")
+    d.line(pts, fill=(232, 194, 100), width=22, joint="curve")
+    d.text((W // 2 + 20, H // 2 - 140), "ProMicro nRF52840", fill=(246, 248, 250), font=f_md, anchor="mm")
+    d.text((W // 2 + 20, H // 2 + 160), "SuperMini · 2.4G BLE", fill=(195, 204, 218), font=f_sm, anchor="mm")
     img.save(TEX_DIR / "promicro_top.png")
 
     # 2. Winbond W25Q128JVSIQ SOIC-8 top laser marking

@@ -43,6 +43,7 @@ from mathutils import Euler, Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC_PATH = ROOT / "pcb" / "spec" / "sofle_dongle_v1_spec.json"
+LAYOUT_PATH = ROOT / "pcb" / "spec" / "routed_layout.json"
 TEX_DIR = ROOT / "out" / "textures"
 
 PCB_W = 54.0
@@ -77,12 +78,14 @@ def make_pbr_mat(
     coat: float = 0.0,
     emission: tuple[float, float, float] | None = None,
     emission_strength: float = 0.0,
+    bevel_radius: float = 0.0,
 ) -> bpy.types.Material:
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
     if bsdf:
         bsdf.inputs["Base Color"].default_value = color
         bsdf.inputs["Roughness"].default_value = roughness
@@ -96,11 +99,16 @@ def make_pbr_mat(
         if emission is not None and "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
             bsdf.inputs["Emission Strength"].default_value = emission_strength
+        if bevel_radius > 0.0:
+            n_bev = nt.nodes.new("ShaderNodeBevel")
+            n_bev.samples = 4
+            n_bev.inputs["Radius"].default_value = bevel_radius
+            nt.links.new(n_bev.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 
 def make_pcb_face_material(name: str, side: str) -> bpy.types.Material:
-    """Create 4K PBR material for PCB Top or Bottom (Color + Metallic + Roughness + Bump)."""
+    """Create 4K JLC Matte-Black ENIG PBR material for PCB Top or Bottom (Color + Metallic + Roughness + Bump + Bevel)."""
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     mat = bpy.data.materials.new(name=name)
@@ -130,19 +138,26 @@ def make_pcb_face_material(name: str, side: str) -> bpy.types.Material:
     nt.links.new(tex_coord.outputs["UV"], n_rgh.inputs["Vector"])
     nt.links.new(n_rgh.outputs["Color"], bsdf.inputs["Roughness"])
 
-    # Bump (raised copper traces, ENIG pads, silkscreen)
+    # Micro-bevel on drilled holes, LED cutouts & board edges chained into copper/silkscreen bump
+    n_bev = nt.nodes.new("ShaderNodeBevel")
+    n_bev.samples = 4
+    n_bev.inputs["Radius"].default_value = 0.075
+
+    # Bump (strongly raised copper traces, ENIG pads, crisp titanium-white silkscreen)
     n_bmp_img = nt.nodes.new("ShaderNodeTexImage")
     n_bmp_img.image = _load_image(TEX_DIR / f"pcb_{side}_bump.png", "Non-Color")
     n_bmp = nt.nodes.new("ShaderNodeBump")
-    n_bmp.inputs["Strength"].default_value = 0.22
-    n_bmp.inputs["Distance"].default_value = 0.08
+    n_bmp.inputs["Strength"].default_value = 0.65
+    n_bmp.inputs["Distance"].default_value = 0.06
     nt.links.new(tex_coord.outputs["UV"], n_bmp_img.inputs["Vector"])
     nt.links.new(n_bmp_img.outputs["Color"], n_bmp.inputs["Height"])
+    nt.links.new(n_bev.outputs["Normal"], n_bmp.inputs["Normal"])
     nt.links.new(n_bmp.outputs["Normal"], bsdf.inputs["Normal"])
 
+    # Subtle satin finish over matte-black soldermask (keeps matte look while letting traces catch grazing light)
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.18
-        bsdf.inputs["Coat Roughness"].default_value = 0.22
+        bsdf.inputs["Coat Weight"].default_value = 0.10
+        bsdf.inputs["Coat Roughness"].default_value = 0.28
     return mat
 
 
@@ -179,11 +194,13 @@ class MatBank:
     """Shared physically based materials for all 30 PCB components."""
 
     def __init__(self) -> None:
-        self.fr4_edge = make_pbr_mat("PCB_FR4_Edge", (0.36, 0.42, 0.24, 1.0), roughness=0.52)
+        # Dark matte-black charcoal FR-4 milled edge / cutout substrate (zero green tint)
+        self.fr4_edge = make_pbr_mat("PCB_FR4_Edge", (0.055, 0.060, 0.070, 1.0), roughness=0.58, bevel_radius=0.07)
+        self.pth_barrel = make_pbr_mat("PCB_PTH_Barrel", (0.86, 0.68, 0.28, 1.0), roughness=0.22, metallic=0.97, bevel_radius=0.065)
         self.pcb_top = make_pcb_face_material("PCB_Top_4K", "top")
         self.pcb_bot = make_pcb_face_material("PCB_Bot_4K", "bot")
-        self.promicro_top = make_textured_material("ProMicro_Top_Tex", TEX_DIR / "promicro_top.png", roughness=0.34, coat=0.15)
-        self.promicro_edge = make_pbr_mat("ProMicro_Edge", (0.04, 0.09, 0.24, 1.0), roughness=0.45)
+        self.promicro_top = make_textured_material("ProMicro_Top_Tex", TEX_DIR / "promicro_top.png", roughness=0.42, coat=0.06)
+        self.promicro_edge = make_pbr_mat("ProMicro_Edge", (0.050, 0.055, 0.064, 1.0), roughness=0.54)
         self.ic_w25 = make_textured_material("IC_W25Q128_Tex", TEX_DIR / "ic_w25q128.png", roughness=0.44)
         self.ic_nrf = make_textured_material("IC_nRF52840_Tex", TEX_DIR / "ic_nrf52840.png", roughness=0.42)
         self.mac_screen = make_textured_material("Mac_IPS_Screen_UI", TEX_DIR / "mac_screen_ui.png", roughness=0.12, emission_strength=1.15, coat=0.45)
@@ -309,50 +326,181 @@ def _add_solder_fillet(bm: bmesh.types.BMesh, x_pcb: float, y_pcb: float, y_surf
     _add_cyl(bm, (cx, cy, cz), r1, r2, h, axis="Y", segs=14, mat_idx=mat_idx)
 
 
-def build_carrier_pcb_mesh(mats: MatBank, parent: bpy.types.Object) -> bpy.types.Object:
-    """Build exact 54x56x1.6mm R2.0 carrier PCB with UV-mapped 4K Top & Bottom PBR faces."""
+def _rounded_rect_loop(x0: float, y0: float, x1: float, y1: float, r: float, arc_steps: int = 8) -> list[tuple[float, float]]:
+    r = min(r, 0.48 * (x1 - x0), 0.48 * (y1 - y0))
+    pts: list[tuple[float, float]] = []
+    corners = [
+        (x0 + r, y0 + r, math.pi, 1.5 * math.pi),
+        (x1 - r, y0 + r, 1.5 * math.pi, 2.0 * math.pi),
+        (x1 - r, y1 - r, 0.0, 0.5 * math.pi),
+        (x0 + r, y1 - r, 0.5 * math.pi, math.pi),
+    ]
+    for cx, cy, a0, a1 in corners:
+        for i in range(arc_steps):
+            a = a0 + (a1 - a0) * (i / arc_steps)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def _circle_loop(cx: float, cy: float, r: float, segs: int = 20) -> list[tuple[float, float]]:
+    return [(cx + r * math.cos(2.0 * math.pi * i / segs), cy + r * math.sin(2.0 * math.pi * i / segs)) for i in range(segs)]
+
+
+def build_carrier_pcb_mesh(
+    mats: MatBank,
+    parent: bpy.types.Object | None,
+    include_vias: bool = True,
+) -> bpy.types.Object:
+    """Build exact 54x56x1.6mm R2.0 carrier PCB with true 3D drilled mounting/PTH/NPTH holes,
+    9 LED rectangular cutouts, plated gold barrels, and 1:1 UV-mapped 4K Top & Bottom PBR faces."""
+    spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+    layout = json.loads(LAYOUT_PATH.read_text(encoding="utf-8"))
+
+    # Build exact 2D board contour + all disjoint hole splines using Blender's native 2D Curve fill
+    curve_data = bpy.data.curves.new("PCB_2D_Tmp", type="CURVE")
+    curve_data.dimensions = "2D"
+    curve_data.fill_mode = "BOTH"
+    curve_data.resolution_u = 1
+
+    def _add_poly_loop(pts_xy: list[tuple[float, float]]) -> None:
+        sp = curve_data.splines.new("POLY")
+        sp.points.add(len(pts_xy) - 1)
+        for idx, (px, py) in enumerate(pts_xy):
+            sp.points[idx].co = (px, py, 0.0, 1.0)
+        sp.use_cyclic_u = True
+
+    # Outer board contour (54.0 x 56.0 mm, R2.0)
+    _add_poly_loop(_rounded_rect_loop(0.0, 0.0, PCB_W, PCB_H, PCB_R, arc_steps=12))
+
+    # Track plated hole circles (cx, cy, r) so their 1.6mm inner barrels receive ENIG gold material
+    plated_circles: list[tuple[float, float, float]] = []
+
+    # 1. Mounting holes (MH1, MH2: 2.2mm plated)
+    for mh in spec["keepouts"]["mounting_holes"]:
+        cx, cy, r = float(mh["x"]), float(mh["y"]), float(mh["drill"]) / 2.0
+        _add_poly_loop(_circle_loop(cx, cy, r, segs=28))
+        plated_circles.append((cx, cy, r))
+
+    # 2. All PTH pad drills (U1 24x, J_LCD 8x, PAD_BPLUS/BMINUS/MCU_BPLUS 3x)
+    for p in layout.get("pads", []):
+        hd = float(p.get("hole_d", 0.0) or 0.0)
+        if hd > 0.05:
+            cx, cy, r = float(p["x"]), float(p["y"]), hd / 2.0
+            _add_poly_loop(_circle_loop(cx, cy, r, segs=20))
+            plated_circles.append((cx, cy, r))
+
+    # 3. SW1 NPTH holes & built-in mechanical locator slots (unplated dark FR-4 walls)
+    for npth in spec["keepouts"].get("sw1_npth_holes", []) + spec["keepouts"].get("builtin_footprint_slots", []):
+        cx, cy, r = float(npth["x"]), float(npth["y"]), float(npth["drill"]) / 2.0
+        segs = 28 if r >= 1.2 else (20 if r >= 0.7 else 16)
+        _add_poly_loop(_circle_loop(cx, cy, r, segs=segs))
+
+    # 4. 9x SK6812MINI-E rectangular cutouts (unplated dark FR-4 milled walls)
+    for rc in spec["keepouts"].get("builtin_rect_cutouts", []):
+        x0, y0, x1, y1 = [float(v) for v in rc["bbox_xy"]]
+        _add_poly_loop(_rounded_rect_loop(x0, y0, x1, y1, 0.35, arc_steps=5))
+
+    # 5. Optional 124 plated via drills (0.30 mm)
+    if include_vias:
+        for v in layout.get("vias", []):
+            cx, cy, r = float(v["x"]), float(v["y"]), float(v["drill"]) / 2.0
+            _add_poly_loop(_circle_loop(cx, cy, r, segs=10))
+            plated_circles.append((cx, cy, r))
+
+    # Tessellate 2D curve cleanly into flat mesh via depsgraph
+    curve_obj = bpy.data.objects.new("PCB_2D_TmpObj", curve_data)
+    bpy.context.collection.objects.link(curve_obj)
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    flat_mesh = bpy.data.meshes.new_from_object(curve_obj.evaluated_get(depsgraph))
+    bpy.data.objects.remove(curve_obj, do_unlink=True)
+    bpy.data.curves.remove(curve_data, do_unlink=True)
+
+    bm_flat = bmesh.new()
+    bm_flat.from_mesh(flat_mesh)
+    bpy.data.meshes.remove(flat_mesh, do_unlink=True)
+    bmesh.ops.remove_doubles(bm_flat, verts=bm_flat.verts, dist=1e-4)
+
+    # Build final 3D extruded 1.60mm PCB with exact UV registration on Top (-Y) & Bottom (+Y)
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
 
-    # Generate rounded rectangle perimeter in PCB local (x, y)
-    pts_2d: list[tuple[float, float]] = []
-    arc_steps = 8
-    corners = [
-        (PCB_R, PCB_R, math.pi, 1.5 * math.pi),
-        (PCB_W - PCB_R, PCB_R, 1.5 * math.pi, 2.0 * math.pi),
-        (PCB_W - PCB_R, PCB_H - PCB_R, 0.0, 0.5 * math.pi),
-        (PCB_R, PCB_H - PCB_R, 0.5 * math.pi, math.pi),
-    ]
-    for cx, cy, a0, a1 in corners:
-        for i in range(arc_steps + 1):
-            a = a0 + (a1 - a0) * (i / arc_steps)
-            pts_2d.append((cx + PCB_R * math.cos(a), cy + PCB_R * math.sin(a)))
+    top_map: dict[int, bmesh.types.BMVert] = {}
+    bot_map: dict[int, bmesh.types.BMVert] = {}
+    xy_map: dict[int, tuple[float, float]] = {}
 
-    # Top (-Y face, Y = Y_TOP) and Bottom (+Y face, Y = Y_BOT) rings
-    top_verts = [bm.verts.new(p2w(px, py, Y_TOP)) for px, py in pts_2d]
-    bot_verts = [bm.verts.new(p2w(px, py, Y_BOT)) for px, py in pts_2d]
-    n = len(pts_2d)
+    bm_flat.verts.index_update()
+    for v in bm_flat.verts:
+        px, py = float(v.co.x), float(v.co.y)
+        xy_map[v.index] = (px, py)
+        top_map[v.index] = bm.verts.new(p2w(px, py, Y_TOP))
+        bot_map[v.index] = bm.verts.new(p2w(px, py, Y_BOT))
 
-    # Top face (normal -Y -> CCW when viewed from -Y = X right, Z up -> order pts_2d directly)
-    f_top = bm.faces.new(top_verts)
-    f_top.material_index = 1
-    for loop, (px, py) in zip(f_top.loops, pts_2d):
-        loop[uv_layer].uv = (px / PCB_W, py / PCB_H)
+    # Top and Bottom planar faces (zero UV distortion)
+    for f in bm_flat.faces:
+        vs = list(f.verts)
+        if len(vs) < 3:
+            continue
+        # Ensure consistent CCW orientation in PCB (x, y)
+        area2 = 0.0
+        for i in range(len(vs)):
+            x1, y1 = xy_map[vs[i].index]
+            x2, y2 = xy_map[vs[(i + 1) % len(vs)].index]
+            area2 += x1 * y2 - x2 * y1
+        if abs(area2) < 1e-8:
+            continue
+        if area2 < 0.0:
+            vs.reverse()
 
-    # Bottom face (normal +Y -> reversed winding; U flipped so rear silkscreen reads L->R!)
-    f_bot = bm.faces.new(list(reversed(bot_verts)))
-    f_bot.material_index = 2
-    for loop, (px, py) in zip(f_bot.loops, reversed(pts_2d)):
-        loop[uv_layer].uv = (1.0 - px / PCB_W, py / PCB_H)
+        t_verts = [top_map[v.index] for v in vs]
+        b_verts = [bot_map[v.index] for v in reversed(vs)]
+        try:
+            f_top = bm.faces.new(t_verts)
+            f_top.material_index = 1
+            f_top.smooth = False
+            for lp, v_src in zip(f_top.loops, vs):
+                px, py = xy_map[v_src.index]
+                lp[uv_layer].uv = (px / PCB_W, py / PCB_H)
+        except ValueError:
+            pass
+        try:
+            f_bot = bm.faces.new(b_verts)
+            f_bot.material_index = 2
+            f_bot.smooth = False
+            for lp, v_src in zip(f_bot.loops, reversed(vs)):
+                px, py = xy_map[v_src.index]
+                lp[uv_layer].uv = (1.0 - px / PCB_W, py / PCB_H)
+        except ValueError:
+            pass
 
-    # Perimeter FR-4 fiberglass edges
-    for i in range(n):
-        j = (i + 1) % n
-        fe = bm.faces.new([top_verts[j], top_verts[i], bot_verts[i], bot_verts[j]])
-        fe.material_index = 0
+    def _is_plated_wall(mx: float, my: float) -> bool:
+        for cx, cy, r in plated_circles:
+            dx = mx - cx
+            dy = my - cy
+            if abs(dx) <= r + 0.07 and abs(dy) <= r + 0.07:
+                if abs(math.hypot(dx, dy) - r) <= 0.07:
+                    return True
+        return False
 
+    # Boundary side walls (outer rim + all drilled holes + 9 LED cutouts)
+    for e in bm_flat.edges:
+        if len(e.link_faces) != 1:
+            continue
+        i0, i1 = e.verts[0].index, e.verts[1].index
+        x0, y0 = xy_map[i0]
+        x1, y1 = xy_map[i1]
+        mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        plated = _is_plated_wall(mx, my)
+        try:
+            fw = bm.faces.new([top_map[i1], top_map[i0], bot_map[i0], bot_map[i1]])
+            fw.material_index = 3 if plated else 0
+            fw.smooth = plated
+        except ValueError:
+            pass
+
+    bm_flat.free()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return _new_obj("PCBA_Carrier_Board", bm, [mats.fr4_edge, mats.pcb_top, mats.pcb_bot], parent)
+    return _new_obj("PCBA_Carrier_Board", bm, [mats.fr4_edge, mats.pcb_top, mats.pcb_bot, mats.pth_barrel], parent)
 
 
 def build_promicro_u1(mats: MatBank, parent: bpy.types.Object, spec_comp: dict) -> bpy.types.Object:

@@ -2,7 +2,7 @@
 
 > **作者**：`zomosky`  
 > **嘉立创EDA工程名**：`Sofle-Dongle-v1-Mac`（UUID `63b7eb5b9571580e8bbc766af831f53e9d17f0387ebaf0a4a83d217bb1513e3d`）  
-> **板层与工艺**：2 层 FR-4，板厚 `1.60 mm`，铜厚 `1 oz`，尺寸 **`54.0 × 56.0 mm`**（四角 `R2.0 mm`），推荐**经典绿油或哑光黑 + 沉金（ENIG）**  
+> **板层与工艺**：2 层 FR-4，板厚 `1.60 mm`，铜厚 `1 oz`，尺寸 **`54.0 × 56.0 mm`**（四角 `R2.0 mm`），推荐**哑光黑 + 沉金（ENIG）**（亦可选经典绿油）  
 > **机器可读真源**：[sofle_dongle_v1_spec.json](./spec/sofle_dongle_v1_spec.json) · [routed_layout.json](./spec/routed_layout.json)（实板走线导出）  
 > **采购与贴片清单**：[Sofle-Dongle-v1_Procurement_BOM.csv](./manufacture/Sofle-Dongle-v1_Procurement_BOM.csv) · [Sofle-Dongle-v1_CPL.csv](./manufacture/Sofle-Dongle-v1_CPL.csv)  
 > **交互式焊接向导**：[soldering_guide.html](./docs/soldering_guide.html) · **整机搭建手册**：[DONGLE_GUIDE.md](../DONGLE_GUIDE.md)
@@ -30,7 +30,9 @@
 ![PCBA 正面双对照渲染：左为装屏成品，右为卸屏裸板走线、9 颗 SK6812MINI-E 彩虹环与丝印](../renders/11_pcb_front_detail.png)
 
 3. **背面（`-Z`：主控、16 MB 外置 Flash、AO3401A 灯控开关与下巴 4 颗反贴灯焊面）**
-   - **水平横置主控 `U1`（`ProMicro nRF52840`）**：位于中左区 `(17.05, 35.00)`，`Bottom rot=270`——`Pin 1 / Pin 24` 严格位于左侧 `x = 3.08 mm`，**Type-C 接口朝左齐平外壳 USB-C 槽**、主控芯片面朝向后壳、BLE 蛇形天线朝向内侧远离金属磁铁；配套 1:1 `ProMicro_nRF52840.step` 3D 模型。
+   - **水平横置主控 `U1`（`ProMicro nRF52840` · 13 孔版对齐与 `300 mA` 快充）**：位于中左区 `(17.05, 35.00)`，`Bottom rot=270`——`Pin 1 (006) / Pin 24 (RAW)` 严格位于左侧 `x = 3.08 mm`，**Type-C 接口朝左齐平外壳 USB-C 槽**（背面视图位于右侧）、主控芯片面朝向后壳、粉色 BLE 天线朝向内侧远离金属磁铁；配套 1:1 `ProMicro_nRF52840.step` 3D 模型。
+     - **13 孔版 `B- / B+` 说明**：市售捷兴泰 `Promicro NRF52840`（`33.00 × 17.78 mm`）每侧 13 孔，最靠 USB-C 的第 1 对孔 `B- / B+` 为 3.7V 锂电池专用充放电正负极（板上 `B+` 与 `RAW` 均为 `BATTERY+`，`B-` 为 `GND`）。采用载板 `SW_PWR` 总开关方案时，锂电池经 `CN1/PAD_BPLUS → SW_PWR → JP_BAT_RAW → RAW (Pin 24)` 供电，故 **第 1 对孔 `B- / B+` 不插排针、直接留空悬空**，仅切 `2×12P` 排针焊在第 2～13 孔（`006 ↔ Pin 1`、`RAW ↔ Pin 24`）；仅当遇到非标克隆板 `RAW ≠ B+` 时，才从 `PAD_MCU_BPLUS` 飞线到该 `B+` 孔。
+     - **开启 `300 mA` 快充（焊排针前短接 `▲ BOOST`）**：使用 `704050`（1800 mAh `> 500 mAh`）+ 原装 **ALPS `SSSS811101`（`C109335`，额定 `300 mA`）** 开关时，**务必在将 `U1` 焊上载板排针之前**，翻转主控背面用锡桥短接 `RST / VCC` 旁的 **`▲ BOOST`** 双焊盘开启 `300 mA` 充电（焊上载板后背面紧贴载板无法再用烙铁接触）；仅当换用 `< 500 mAh` 小电芯或非原装 `50 mA` 开关时才保持 `BOOST` 断开维持 `100 mA`。
    - **外置 16 MB SPI NOR Flash `U2`（Winbond `W25Q128JVSIQ`）**：官方 `C97521`（SOIC-8 208mil）位于主控右侧走廊 `(39.50, 35.50) rot=90`，配套 `R_FL_CS`（`10 kΩ` 上拉）与就近 `C4`（`100 nF` 去耦），与 `ST7789V` 共享 `24 MHz SPI3` 高速总线（独立片选 `CS1 = P0.31`）。
    - **右侧边原装电源开关 & 常见侧按复位键**：
      - `SW_PWR`：官方 `C109335`（ALPS `SSSS811101`，`300 mA`）位于 `(51.65, 20.50) rot=270`，含非对称三脚与 4 个 GND 接地固定耳，向上拨 = ON（导通 Pin 1–2），向下拨 = OFF；
@@ -67,7 +69,7 @@
 | `20` | `P0.31` | `FLASH_CS` | `U2.1 (/CS)`、`R_FL_CS (10 kΩ)`、`J_EXP.8` | `SPI3` `CS1`：16 MB `W25Q128JVSIQ` 片选（`10 kΩ` 上拉至 `VCC`） |
 | `21` | `EXT_POWER / VCC` | `VCC` | `J_LCD.2`、`U2.3/7/8`、`Q_RGB.2 (Source)`、`C1..C4`、`J_EXP.1` | 受 `P0.13` 控制的 `3.3 V` 外设电源轨；经 `Q_RGB` 切出独立 `VCC_RGB` 给 `LED1..LED9` + `C5/C6` |
 | `22` | `RST` | `RESET` | `RSW1.1, RSW1.2` | 侧按复位键 `C136662`（双击进 UF2 Bootloader） |
-| `24` | `RAW / B+` | `U1_RAW` | `JP_BAT_RAW (默认断开) ← BAT_POS (PAD_MCU_BPLUS) ← SW_PWR.2` | 经 `SW_PWR` 统一控制 `CN1` 与 `PAD_BPLUS`；先测 `RAW↔B+` 0 Ω 再短接 `JP_BAT_RAW`，否则用 `PAD_MCU_BPLUS` 飞线至主控 `B+`（**勿短接 BOOST**） |
+| `24` | `RAW / B+` | `U1_RAW` | `JP_BAT_RAW (默认断开) ← BAT_POS (PAD_MCU_BPLUS) ← SW_PWR.2` | 经 `SW_PWR` 统一控制 `CN1` 与 `PAD_BPLUS`；先测 `RAW↔B+` 0 Ω 再短接 `JP_BAT_RAW`，否则用 `PAD_MCU_BPLUS` 飞线至主控 `B+`；**焊排针前短接主控背面 `▲ BOOST` 开启 `300 mA` 快充**（`704050` + 原装 ALPS 300 mA；仅 `< 500 mAh` 小电芯或 50 mA 开关维持 `100 mA`）；13 孔主控第 1 对孔 `B-/B+` 悬空不焊排针 |
 
 ---
 
