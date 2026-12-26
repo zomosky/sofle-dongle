@@ -34,12 +34,16 @@ def load_font(size: int, mono: bool = True) -> ImageFont.FreeTypeFont | ImageFon
             "/System/Library/Fonts/Monaco.ttf",
             "/System/Library/Fonts/SFNSMono.ttf",
             "/Library/Fonts/Courier New.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
         ]
         if mono
         else [
             "/System/Library/Fonts/HelveticaNeue.ttc",
             "/System/Library/Fonts/SFNS.ttf",
             "/System/Library/Fonts/Arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         ]
     )
     for fp in candidates:

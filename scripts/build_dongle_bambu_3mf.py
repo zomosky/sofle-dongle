@@ -146,9 +146,13 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
     eject_box = Box(2.6, 2.6, inlay_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((4.4, 0.0, 0.0))
     slot_box = Box(12.2, 1.25, inlay_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-0.4, 0.0, 0.0))
     slot_inlay = slot_box - eject_box
-    stem_l = Box(1.15, 2.95, 4.5, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-2.85, 0.0, 2.1))
-    stem_r = Box(1.15, 2.95, 4.5, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((2.85, 0.0, 2.1))
+    stem_len = (cfg.pcb_front_y - 5.40) - 0.90
+    bridge_h = max(0.0, stem_len - 3.80)
+    stem_l = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-2.85, 0.0, 2.1))
+    stem_r = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((2.85, 0.0, 2.1))
     cap_body = (cap_solid - slot_box - eject_box) + stem_l + stem_r
+    if bridge_h > 0.40:
+        cap_body = cap_body + Box(8.20, 3.80, bridge_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 2.1))
     assemblies["mac_floppy_ams"] = [
         {"name": "floppy_body_ivory", "mesh": _shape_to_mesh(cap_body), "extruder": 2},
         {"name": "floppy_slot_slate", "mesh": _shape_to_mesh(slot_inlay), "extruder": 3},
@@ -591,11 +595,24 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
     W, H = 1920, 1180
     canvas = Image.new("RGB", (W, H), (244, 246, 249))
     draw = ImageDraw.Draw(canvas)
-    font_path = "/System/Library/Fonts/Hiragino Sans GB.ttc"
-    f_title = ImageFont.truetype(font_path, 28, index=2)
-    f_sub = ImageFont.truetype(font_path, 16, index=0)
-    f_p = ImageFont.truetype(font_path, 18, index=2)
-    f_lbl = ImageFont.truetype(font_path, 14, index=0)
+    font_candidates = [
+        ("/System/Library/Fonts/Hiragino Sans GB.ttc", 2, 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0, 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0, 0),
+        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 0, 0),
+        ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0, 0),
+    ]
+    font_path, bold_idx, reg_idx = next(
+        ((p, bi, ri) for p, bi, ri in font_candidates if Path(p).exists()),
+        (None, 0, 0),
+    )
+    if font_path:
+        f_title = ImageFont.truetype(font_path, 28, index=bold_idx)
+        f_sub = ImageFont.truetype(font_path, 16, index=reg_idx)
+        f_p = ImageFont.truetype(font_path, 18, index=bold_idx)
+        f_lbl = ImageFont.truetype(font_path, 14, index=reg_idx)
+    else:
+        f_title = f_sub = f_p = f_lbl = ImageFont.load_default()
 
     draw.rectangle([(0, 0), (W, 92)], fill=(23, 32, 42))
     draw.text((30, 14), "Bambu Lab X2D + AMS — Sofle-Dongle v1 麦金塔双方案 3MF 排版总览（水密强化版）", font=f_title, fill=(248, 250, 252))
@@ -682,7 +699,7 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
         "   · 第1盘 11 件全齐，关闭擦料塔，采用同料 0.2mm 易拆树状支撑。",
         "   · 第2盘独立 0.6mm 透明护屏片，改用亚克力可直接跳过。",
         "",
-        "3. 全部零件已通过 11/11 水密单实体 + 80/80 BVH 零干涉复核，",
+        "3. 全部零件已通过 11/11 水密单实体 + 90/90 BVH 零干涉复核，",
         "   默认 Arachne 墙生成器 + 0.16mm 层高，可在 Bambu Studio 自由调参。",
     ]
     ty = ny + 62
@@ -814,23 +831,23 @@ def main() -> int:
                 },
                 {
                     "name": "mac_power_slider",
-                    "short": "ALPS 电源拨杆",
+                    "short": "防滑拇指电源拨杆",
                     "stl": STL_DIR / "mac_power_slider.stl",
                     "rot": (0.0, 0.0, 0.0),
                     "pos": (110.0, 64.0),
                     "extruder": 4,
                     "support": False,
-                    "note": "活力橙｜0.9mm加厚叉齿",
+                    "note": "活力橙｜限位T翼+防滑纹｜0支撑",
                 },
                 {
                     "name": "mac_reset_pin",
-                    "short": "内缩复位顶杆",
+                    "short": "指压式复位按键",
                     "stl": STL_DIR / "mac_reset_pin.stl",
                     "rot": (0.0, 0.0, 0.0),
                     "pos": (146.0, 64.0),
                     "extruder": 3,
                     "support": False,
-                    "note": "深岩灰｜防误触内缩杆",
+                    "note": "深岩灰｜Φ5.6指压直按｜45°防脱",
                 },
             ],
         },
@@ -990,23 +1007,23 @@ def main() -> int:
                 },
                 {
                     "name": "mac_power_slider",
-                    "short": "ALPS 电源拨杆",
+                    "short": "防滑拇指电源拨杆",
                     "stl": STL_DIR / "mac_power_slider.stl",
                     "rot": (0.0, 0.0, 0.0),
                     "pos": (196.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "0.9mm加厚叉齿｜0支撑",
+                    "note": "限位T翼+防滑纹｜0支撑",
                 },
                 {
                     "name": "mac_reset_pin",
-                    "short": "内缩复位顶杆",
+                    "short": "指压式复位按键",
                     "stl": STL_DIR / "mac_reset_pin.stl",
                     "rot": (0.0, 0.0, 0.0),
                     "pos": (218.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "端面贴床｜0支撑",
+                    "note": "Φ5.6指压帽贴床｜0支撑",
                 },
             ],
         },

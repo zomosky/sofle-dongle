@@ -41,17 +41,24 @@ import bpy
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
+import sys
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+from dongle_config import MacDongleConfig  # noqa: E402
+
 SPEC_PATH = ROOT / "pcb" / "spec" / "sofle_dongle_v1_spec.json"
 LAYOUT_PATH = ROOT / "pcb" / "spec" / "routed_layout.json"
 TEX_DIR = ROOT / "out" / "textures"
 
-PCB_W = 54.0
-PCB_H = 56.0
-PCB_T = 1.60
+_CFG = MacDongleConfig()
+PCB_W = _CFG.pcb_w
+PCB_H = _CFG.pcb_h
+PCB_T = _CFG.pcb_thick
 PCB_R = 2.00
-Y_TOP = 10.80
-Y_BOT = 12.40
+Y_TOP = _CFG.pcb_front_y
+Y_BOT = _CFG.pcb_front_y + _CFG.pcb_thick
+U1_HDR_H = _CFG.u1_header_h
 
 
 def p2w(x_pcb: float, y_pcb: float, y_world: float) -> Vector:
@@ -523,16 +530,16 @@ def build_promicro_u1(mats: MatBank, parent: bpy.types.Object, spec_comp: dict) 
     ]
 
     # 1. 2x12 Pin Headers + 24 Square Gold Pins + 48 Conical Solder Fillets
-    u1_y0 = Y_BOT + 2.54
+    u1_y0 = Y_BOT + U1_HDR_H
     u1_y1 = u1_y0 + 1.60
     for pad in spec_comp["pads"]:
         px, py = float(pad["x"]), float(pad["y"])
         cx, cz = px - 27.0, py + 6.0
-        # Black 2.54mm molded plastic header spacer (Y = Y_BOT .. u1_y0)
-        _add_box(bm, (cx, Y_BOT + 1.27, cz), (2.40, 2.54, 2.40), mat_idx=2, bevel=0.12)
-        # Square 0.64mm gold/tin pin running from front trimmed tip to rear sharp tip
-        pin_y0 = Y_TOP - 0.65
-        pin_y1 = u1_y1 + 1.31
+        # Black molded plastic header spacer (Y = Y_BOT .. u1_y0)
+        _add_box(bm, (cx, Y_BOT + 0.5 * U1_HDR_H, cz), (2.40, U1_HDR_H, 2.40), mat_idx=2, bevel=0.12)
+        # Square 0.64mm gold/tin pin running from front pin tail to rear untrimmed tip
+        pin_y0 = Y_TOP - 1.60
+        pin_y1 = u1_y1 + 2.60
         _add_box(bm, (cx, 0.5 * (pin_y0 + pin_y1), cz), (0.64, pin_y1 - pin_y0, 0.64), mat_idx=3)
         # Front-side solder fillet on Carrier PCB front (Y=Y_TOP, facing -Y)
         _add_solder_fillet(bm, px, py, Y_TOP, -1.0, r_base=0.66, h=0.52, mat_idx=4)
@@ -870,7 +877,7 @@ def build_switches_and_connectors(mats: MatBank, parent: bpy.types.Object, spec:
     for i in range(8):
         py_l = 46.09 - i * 2.54
         _add_solder_fillet(bm, 51.9, py_l, Y_BOT, +1.0, r_base=0.68, h=0.62, mat_idx=7)
-        _add_box(bm, (51.9 - 27.0, Y_BOT + 0.38, py_l + 6.0), (0.64, 0.76, 0.64), mat_idx=5)
+        _add_box(bm, (51.9 - 27.0, Y_BOT + 1.05, py_l + 6.0), (0.64, 2.10, 0.64), mat_idx=5)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return _new_obj("PCBA_Switches_Connectors", bm, mat_list, parent)
@@ -878,13 +885,16 @@ def build_switches_and_connectors(mats: MatBank, parent: bpy.types.Object, spec:
 
 def build_lcd_module_2p0(mats: MatBank, parent: bpy.types.Object) -> tuple[bpy.types.Object, bpy.types.Object]:
     """Build REAL Goldenmorning GMT020-02-8P VER:1.21 2.0" ST7789V 4:3 IPS Module (62.0 x 37.1 mm PCB)."""
-    # Part A: Standard 2.54mm J_LCD 1x8P black header on carrier front (Y = Y_TOP - 2.54 .. Y_TOP)
+    # Part A: Extended J_LCD 1x8P black header spanning carrier front (Y_TOP) to LCD PCB back (8.25)
+    #         + gold square pins extending from front solder tips (Y=5.55) to carrier PCB front
     bm_h = bmesh.new()
+    hdr_h = max(2.54, Y_TOP - 8.25)
     for i in range(8):
         py_l = 46.09 - i * 2.54
         cx, cz = 51.9 - 27.0, py_l + 6.0
-        _add_box(bm_h, (cx, Y_TOP - 1.27, cz), (2.48, 2.54, 2.48), mat_idx=0, bevel=0.10)
-        _add_box(bm_h, (cx, Y_TOP - 2.00, cz), (0.64, 4.00, 0.64), mat_idx=1)
+        _add_box(bm_h, (cx, Y_TOP - 0.5 * hdr_h, cz), (2.48, hdr_h, 2.48), mat_idx=0, bevel=0.10)
+        pin_y0, pin_y1 = 5.55, Y_TOP + 0.10
+        _add_box(bm_h, (cx, 0.5 * (pin_y0 + pin_y1), cz), (0.64, pin_y1 - pin_y0, 0.64), mat_idx=1)
     bmesh.ops.recalc_face_normals(bm_h, faces=bm_h.faces)
     obj_hdr = _new_obj("PCBA_J_LCD_Header", bm_h, [mats.plastic_black, mats.gold], parent)
 

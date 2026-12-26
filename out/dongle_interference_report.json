@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "total": 80,
+  "total": 90,
   "failed": 0,
   "checks": [
     {
@@ -12,9 +12,16 @@
     },
     {
       "pair": "mac_front <-> ref_oled_pcb",
-      "label": "Front shell clears 62.0x37.1mm GMT020-02-8P PCB + 2.54mm 8P header",
+      "label": "Front shell clears 62.0x37.1mm GMT020-02-8P PCB + J_LCD front/rear pins",
       "overlap_tris": 0,
-      "min_gap_mm": 0.4,
+      "min_gap_mm": 0.75,
+      "status": "PASS"
+    },
+    {
+      "pair": "mac_back <-> ref_oled_pcb",
+      "label": "Rear shell clears J_LCD 2.5mm rear solder tails behind Carrier PCB",
+      "overlap_tris": 0,
+      "min_gap_mm": 3.1,
       "status": "PASS"
     },
     {
@@ -40,14 +47,14 @@
     },
     {
       "pair": "ref_oled_pcb <-> ref_u1_headers",
-      "label": "2.0in LCD rear SMD <-> ProMicro front 24P solder domes",
+      "label": "2.0in LCD rear SMD <-> ProMicro front 24P solder pin tails (2.2mm)",
       "overlap_tris": 0,
-      "min_gap_mm": 0.05,
+      "min_gap_mm": 0.802,
       "status": "PASS"
     },
     {
       "pair": "ref_oled_pcb <-> ref_pcb",
-      "label": "2.0in LCD PCB + 8P header + rear SMD <-> Carrier PCB front",
+      "label": "2.0in LCD PCB + 8P header + rear SMD/tails <-> Carrier PCB",
       "overlap_tris": 0,
       "min_gap_mm": 0.05,
       "status": "PASS"
@@ -56,42 +63,42 @@
       "pair": "ref_oled_pcb <-> ref_sw1_choc",
       "label": "35.7mm 2.0in LCD PCB <-> SW1 Choc V1 switch",
       "overlap_tris": 0,
-      "min_gap_mm": 2.522,
+      "min_gap_mm": 2.191,
       "status": "PASS"
     },
     {
       "pair": "ref_oled_pcb <-> ref_sw2",
       "label": "35.7mm 2.0in LCD PCB <-> SW2 C26638 switch",
       "overlap_tris": 0,
-      "min_gap_mm": 4.866,
+      "min_gap_mm": 5.694,
       "status": "PASS"
     },
     {
       "pair": "ref_oled_pcb <-> ref_sw3",
       "label": "35.7mm 2.0in LCD PCB <-> SW3 C26638 switch",
       "overlap_tris": 0,
-      "min_gap_mm": 4.866,
+      "min_gap_mm": 5.694,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> ref_u1_promicro_pcb",
       "label": "Rear shell clears ProMicro PCB + nRF52840 IC",
       "overlap_tris": 0,
-      "min_gap_mm": 5.934,
+      "min_gap_mm": 8.649,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> ref_u1_headers",
-      "label": "Rear shell clears standard 2.54mm pin headers",
+      "label": "Rear shell clears extended headers + 3.8mm rear pin tails",
       "overlap_tris": 0,
-      "min_gap_mm": 7.334,
+      "min_gap_mm": 9.262,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> ref_u1_usbc",
       "label": "Rear shell USB-C bay clears metal USB-C receptacle",
       "overlap_tris": 0,
-      "min_gap_mm": 6.53,
+      "min_gap_mm": 8.062,
       "status": "PASS"
     },
     {
@@ -105,19 +112,19 @@
       "pair": "mac_front <-> ref_usbc_plug_inserted",
       "label": "Front shell clears inserted USB-C plug boot",
       "overlap_tris": 0,
-      "min_gap_mm": 6.793,
+      "min_gap_mm": 7.928,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_promicro_pcb <-> ref_sw1_choc",
       "label": "ProMicro <-> SW1 Choc rear hot-swap socket",
       "overlap_tris": 0,
-      "min_gap_mm": 10.75,
+      "min_gap_mm": 11.159,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_headers <-> ref_pcb",
-      "label": "ProMicro headers & solder domes clear carrier PCB body",
+      "label": "ProMicro headers & solder tails clear carrier PCB body",
       "overlap_tris": 0,
       "min_gap_mm": 0.03,
       "status": "PASS"
@@ -131,49 +138,49 @@
     },
     {
       "pair": "ref_u1_headers <-> mac_battery_shield",
-      "label": "24 sharp rear ProMicro pin tips (1.4mm) <-> anti-puncture shield",
+      "label": "24 sharp untrimmed rear ProMicro pin tails (3.8mm) <-> anti-puncture shield",
       "overlap_tris": 0,
-      "min_gap_mm": 2.56,
+      "min_gap_mm": 2.2,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_usbc <-> mac_battery_shield",
       "label": "ProMicro USB-C metal shell <-> anti-puncture shield",
       "overlap_tris": 0,
-      "min_gap_mm": 0.76,
+      "min_gap_mm": 2.8,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_promicro_pcb <-> mac_battery_shield",
       "label": "ProMicro nRF52840 <-> anti-puncture shield",
       "overlap_tris": 0,
-      "min_gap_mm": 3.06,
+      "min_gap_mm": 5.1,
       "status": "PASS"
     },
     {
       "pair": "ref_u2_w25q128 <-> mac_battery_shield",
       "label": "W25Q128JVSIQ 16MB SOIC-8 Flash <-> anti-puncture shield",
       "overlap_tris": 0,
-      "min_gap_mm": 6.13,
+      "min_gap_mm": 9.13,
       "status": "PASS"
     },
     {
       "pair": "ref_u2_w25q128 <-> ref_u1_promicro_pcb",
       "label": "W25Q128JVSIQ 16MB Flash <-> ProMicro nRF52840 PCB",
       "overlap_tris": 0,
-      "min_gap_mm": 1.888,
+      "min_gap_mm": 2.362,
       "status": "PASS"
     },
     {
       "pair": "ref_usbc_plug_inserted <-> mac_battery_shield",
       "label": "Inserted USB-C plug <-> anti-puncture shield",
       "overlap_tris": 0,
-      "min_gap_mm": 1.95,
+      "min_gap_mm": 2.332,
       "status": "PASS"
     },
     {
       "pair": "mac_battery_shield <-> ref_battery_603450_cell",
-      "label": "Anti-puncture shield smooth face <-> vertical 603450 cell",
+      "label": "Anti-puncture shield smooth face <-> vertical battery cell",
       "overlap_tris": 0,
       "min_gap_mm": 0.3,
       "status": "PASS"
@@ -187,23 +194,23 @@
     },
     {
       "pair": "ref_u1_usbc <-> ref_battery_603450_cell",
-      "label": "ProMicro USB-C <-> vertical 603450 cell (incl. shield barrier)",
+      "label": "ProMicro USB-C <-> vertical battery cell (incl. shield barrier)",
       "overlap_tris": 0,
-      "min_gap_mm": 2.26,
+      "min_gap_mm": 4.3,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_promicro_pcb <-> ref_battery_603450_cell",
-      "label": "ProMicro nRF52840 <-> vertical 603450 cell",
+      "label": "ProMicro nRF52840 <-> vertical battery cell",
       "overlap_tris": 0,
-      "min_gap_mm": 4.56,
+      "min_gap_mm": 6.6,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_promicro_pcb <-> ref_battery_pcm_cable",
       "label": "ProMicro <-> top PCM & routed JST cable",
       "overlap_tris": 0,
-      "min_gap_mm": 5.935,
+      "min_gap_mm": 6.113,
       "status": "PASS"
     },
     {
@@ -222,9 +229,9 @@
     },
     {
       "pair": "ref_sw1_choc <-> ref_battery_603450_cell",
-      "label": "SW1 Choc hot-swap <-> vertical 603450 LiPo",
+      "label": "SW1 Choc hot-swap <-> vertical LiPo",
       "overlap_tris": 0,
-      "min_gap_mm": 7.75,
+      "min_gap_mm": 10.75,
       "status": "PASS"
     },
     {
@@ -320,7 +327,7 @@
     },
     {
       "pair": "ref_battery_603450_cell <-> ref_rear_magnets",
-      "label": "Vertical 603450 battery clears 4x rear magnets & bosses",
+      "label": "Vertical battery clears 4x rear magnets & bosses",
       "overlap_tris": 0,
       "min_gap_mm": 1.966,
       "status": "PASS"
@@ -350,82 +357,117 @@
       "pair": "mac_front <-> mac_mag_wedge",
       "label": "Dual-angle magnetic wedge clears front shell",
       "overlap_tris": 0,
-      "min_gap_mm": 18.961,
+      "min_gap_mm": 22.695,
       "status": "PASS"
     },
     {
       "pair": "mac_front <-> ref_sw_pwr",
       "label": "Front shell clears ALPS SSSS811101 power switch body",
       "overlap_tris": 0,
-      "min_gap_mm": 0.955,
+      "min_gap_mm": 1.72,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> ref_sw_pwr",
       "label": "Rear shell right-flank relief clears ALPS power switch",
       "overlap_tris": 0,
-      "min_gap_mm": 1.61,
+      "min_gap_mm": 2.68,
       "status": "PASS"
     },
     {
       "pair": "mac_front <-> ref_rsw1",
       "label": "Front shell clears C136662 side-actuated reset switch",
       "overlap_tris": 0,
-      "min_gap_mm": 1.699,
+      "min_gap_mm": 2.49,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> ref_rsw1",
       "label": "Rear shell right-flank relief clears C136662 side-actuated reset switch",
       "overlap_tris": 0,
-      "min_gap_mm": 1.89,
+      "min_gap_mm": 3.163,
       "status": "PASS"
     },
     {
       "pair": "ref_rsw1 <-> mac_reset_pin",
-      "label": "C136662 side reset plunger <-> recessed reset pin (must NOT pre-load)",
+      "label": "C136662 side reset plunger <-> finger reset button at rest (must NOT pre-load)",
       "overlap_tris": 0,
-      "min_gap_mm": 0.35,
+      "min_gap_mm": 0.25,
+      "status": "PASS"
+    },
+    {
+      "pair": "ref_sw_pwr <-> mac_power_slider",
+      "label": "ALPS power switch nub <-> captive thumb slider fork at rest",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.1,
+      "status": "PASS"
+    },
+    {
+      "pair": "ref_sw_pwr <-> mac_power_slider_pushed",
+      "label": "ALPS power switch <-> thumb slider pushed -0.19mm inward (must bottom on shell first!)",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.1,
+      "status": "PASS"
+    },
+    {
+      "pair": "ref_pcb <-> mac_power_slider",
+      "label": "Carrier PCB right edge <-> captive power slider fork (must stay clear!)",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.15,
+      "status": "PASS"
+    },
+    {
+      "pair": "ref_pcb <-> mac_reset_pin_pressed",
+      "label": "Carrier PCB right edge <-> finger reset plunger at FULL -0.55mm press",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.15,
+      "status": "PASS"
+    },
+    {
+      "pair": "ref_pcb <-> mac_reset_pin_pressed_rot90",
+      "label": "Carrier PCB right edge <-> 90-deg rotated finger reset plunger at FULL -0.55mm press",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.15,
       "status": "PASS"
     },
     {
       "pair": "mac_front <-> ref_front_leds",
       "label": "Front shell clears all 9x SK6812MINI-E perimeter LEDs (incl. TOP brow/flank bases)",
       "overlap_tris": 0,
-      "min_gap_mm": 2.39,
+      "min_gap_mm": 2.454,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> ref_front_leds",
       "label": "Rear shell clears all 9x SK6812MINI-E LEDs + Q_RGB AO3401A",
       "overlap_tris": 0,
-      "min_gap_mm": 2.869,
+      "min_gap_mm": 2.828,
       "status": "PASS"
     },
     {
       "pair": "mac_battery_shield <-> ref_front_leds",
       "label": "Anti-puncture battery shield clears all 9x SK6812MINI-E + Q_RGB",
       "overlap_tris": 0,
-      "min_gap_mm": 6.93,
+      "min_gap_mm": 9.93,
       "status": "PASS"
     },
     {
       "pair": "ref_oled_pcb <-> ref_front_leds",
       "label": "2.0in LCD PCB & rear SMD clear all 9x SK6812MINI-E LEDs (LED1/2/7/8/9)",
       "overlap_tris": 0,
-      "min_gap_mm": 1.83,
+      "min_gap_mm": 4.33,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_promicro_pcb <-> ref_front_leds",
       "label": "ProMicro nRF52840 clears all 9x SK6812MINI-E + Q_RGB",
       "overlap_tris": 0,
-      "min_gap_mm": 2.183,
+      "min_gap_mm": 2.884,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_headers <-> ref_front_leds",
-      "label": "ProMicro 24P headers & front domes clear all 9x SK6812MINI-E + Q_RGB",
+      "label": "ProMicro 24P headers & front pin tails clear all 9x SK6812MINI-E + Q_RGB",
       "overlap_tris": 0,
       "min_gap_mm": 1.81,
       "status": "PASS"
@@ -455,70 +497,98 @@
       "pair": "mac_k2_pressed <-> ref_front_leds",
       "label": "K2 pill button at pressed travel clears chin LEDs",
       "overlap_tris": 0,
-      "min_gap_mm": 6.284,
+      "min_gap_mm": 6.164,
       "status": "PASS"
     },
     {
       "pair": "mac_k3_pressed <-> ref_front_leds",
       "label": "K3 pill button at pressed travel clears chin LEDs",
       "overlap_tris": 0,
-      "min_gap_mm": 4.973,
+      "min_gap_mm": 4.875,
       "status": "PASS"
     },
     {
       "pair": "mac_k4_pressed <-> ref_front_leds",
       "label": "K4 pill button at pressed travel clears chin LEDs",
       "overlap_tris": 0,
-      "min_gap_mm": 5.074,
+      "min_gap_mm": 4.973,
       "status": "PASS"
     },
     {
       "pair": "ref_u1_promicro_pcb <-> ref_j_exp",
       "label": "ProMicro nRF52840 clears relocated internal J_EXP header",
       "overlap_tris": 0,
-      "min_gap_mm": 1.0,
+      "min_gap_mm": 1.4,
       "status": "PASS"
     },
     {
       "pair": "mac_front <-> mac_power_slider",
-      "label": "Front shell slot clears ALPS power slider at rest",
+      "label": "Front shell thumb scallop & slot clear captive power slider at rest",
       "overlap_tris": 0,
-      "min_gap_mm": 0.5,
+      "min_gap_mm": 0.2,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> mac_power_slider",
-      "label": "Rear shell slot clears ALPS power slider at rest",
+      "label": "Rear shell thumb scallop & slot clear captive power slider at rest",
       "overlap_tris": 0,
-      "min_gap_mm": 0.5,
+      "min_gap_mm": 0.224,
       "status": "PASS"
     },
     {
       "pair": "mac_front <-> mac_power_slider_up",
       "label": "Power slider full +0.75mm UP travel clears front shell",
       "overlap_tris": 0,
-      "min_gap_mm": 0.5,
+      "min_gap_mm": 0.2,
+      "status": "PASS"
+    },
+    {
+      "pair": "mac_back <-> mac_power_slider_up",
+      "label": "Power slider full +0.75mm UP travel clears rear shell",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.2,
+      "status": "PASS"
+    },
+    {
+      "pair": "mac_front <-> mac_power_slider_dn",
+      "label": "Power slider full -0.75mm DOWN travel clears front shell",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.2,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> mac_power_slider_dn",
       "label": "Power slider full -0.75mm DOWN travel clears rear shell",
       "overlap_tris": 0,
-      "min_gap_mm": 0.5,
+      "min_gap_mm": 0.2,
       "status": "PASS"
     },
     {
       "pair": "mac_front <-> mac_reset_pin",
-      "label": "Front shell bore clears recessed reset pin",
+      "label": "Front shell crater & 45-deg seat clear finger reset button at rest",
       "overlap_tris": 0,
-      "min_gap_mm": 0.233,
+      "min_gap_mm": 0.28,
       "status": "PASS"
     },
     {
       "pair": "mac_back <-> mac_reset_pin",
-      "label": "Rear shell bore clears recessed reset pin",
+      "label": "Rear shell crater & 45-deg seat clear finger reset button at rest",
       "overlap_tris": 0,
-      "min_gap_mm": 0.25,
+      "min_gap_mm": 0.28,
+      "status": "PASS"
+    },
+    {
+      "pair": "mac_front <-> mac_reset_pin_pressed",
+      "label": "Front shell crater & bore clear finger reset button at FULL -0.55mm press",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.299,
+      "status": "PASS"
+    },
+    {
+      "pair": "mac_back <-> mac_reset_pin_pressed",
+      "label": "Rear shell crater & bore clear finger reset button at FULL -0.55mm press",
+      "overlap_tris": 0,
+      "min_gap_mm": 0.299,
       "status": "PASS"
     },
     {
@@ -532,7 +602,7 @@
       "pair": "mac_battery_shield <-> ref_j_exp",
       "label": "Anti-puncture shield clears internal 8P J_EXP header",
       "overlap_tris": 0,
-      "min_gap_mm": 5.58,
+      "min_gap_mm": 8.58,
       "status": "PASS"
     },
     {
