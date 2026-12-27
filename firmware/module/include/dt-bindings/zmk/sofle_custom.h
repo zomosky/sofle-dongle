@@ -48,6 +48,7 @@
 #define VIBE_DONGLE_BOOT     14 /* Safe Central-locality UF2 bootloader entry on the Dongle itself */
 #define VIBE_THEME_PREV      15 /* Previous HD theme & jump to Page 1 stage from any page */
 #define VIBE_THEME_NEXT      16 /* Next HD theme & jump to Page 1 stage from any page */
+#define VIBE_THEME_AUTO      17 /* Cycle Dongle theme auto-mode: RAND -> SEQ -> LOCK */
 
 /* OLED page switching commands (&sofle_oled <cmd>) */
 #define OLED_NEXT      0  /* Cycle both halves to next page (keeps L/R complementary) */

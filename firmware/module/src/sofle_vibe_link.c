@@ -446,6 +446,26 @@ static void handle_vibe_command(char *line, bool from_ble) {
             vibe_reply(from_ble, "OK|THEME|AUTO\n");
             return;
         }
+        if (strcmp(tok, "RAND") == 0) {
+            sofle_dongle_screen_set_theme_mode(true, true);
+            vibe_reply(from_ble, "OK|THEME|RAND\n");
+            return;
+        }
+        if (strcmp(tok, "SEQ") == 0) {
+            sofle_dongle_screen_set_theme_mode(true, false);
+            vibe_reply(from_ble, "OK|THEME|SEQ\n");
+            return;
+        }
+        if (strcmp(tok, "LOCK") == 0) {
+            sofle_dongle_screen_set_theme_mode(false, false);
+            vibe_reply(from_ble, "OK|THEME|LOCK\n");
+            return;
+        }
+        if (strcmp(tok, "CYCLE") == 0) {
+            sofle_dongle_screen_cycle_theme_mode();
+            vibe_reply(from_ble, "OK|THEME|CYCLE\n");
+            return;
+        }
         int tid = -1;
         if (isdigit((unsigned char)tok[0])) {
             tid = CLAMP(atoi(tok), 0, SOFLE_ART_THEME_COUNT - 1);

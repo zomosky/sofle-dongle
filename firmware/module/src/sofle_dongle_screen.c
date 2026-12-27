@@ -71,6 +71,8 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define WPM_BARS 24
 #define TOAST_MS 1400
 #define BAT_SLOWDOWN_MS 5000
+#define DONGLE_THEME_CYCLE_MS 30000LL
+#define DONGLE_THEME_BAG_ALL ((1UL << SOFLE_ART_THEME_COUNT) - 1UL)
 
 #define USB_FRAME_MS (1000U / CONFIG_SOFLE_DONGLE_USB_FPS)
 #define USB_SAVER_MS 250U /* 4 FPS calm screensaver on USB idle */
@@ -155,9 +157,12 @@ struct dongle_ui_state {
     int64_t sofle_half_until[2];
     uint8_t last_half;
 
-    /* FW 2.4 Page 1 10-theme Macintosh / Pixel Pet / Effect state */
+    /* Page 1 22-theme HD stage auto-cycle (OLED-parity RAND / SEQ / LOCK) */
     uint8_t pet_theme;
     bool pet_theme_auto;
+    bool pet_theme_random;
+    uint32_t pet_rand_bag;
+    uint32_t pet_rng_state;
     int64_t pet_theme_last_ms;
 
     char toast_l1[40];
@@ -191,6 +196,8 @@ static struct dongle_ui_state dui = {
     .bl_pct = 255,
     .pet_theme = SOFLE_ART_MAC84,
     .pet_theme_auto = true,
+    .pet_theme_random = IS_ENABLED(CONFIG_SOFLE_OLED_AUTO_RANDOM_DEFAULT),
+    .pet_rand_bag = DONGLE_THEME_BAG_ALL & ~(1UL << SOFLE_ART_MAC84),
 };
 
 static K_MUTEX_DEFINE(dui_lock);
@@ -204,6 +211,7 @@ static lv_obj_t *top_vibe_lbl;
 static lv_obj_t *top_layer_pill;
 static lv_obj_t *top_layer_lbl;
 static lv_obj_t *top_caps_pill;
+static lv_obj_t *top_sleep_bar;
 
 static lv_obj_t *page_cont[SOFLE_DONGLE_PAGE_COUNT];
 static lv_obj_t *saver_cont;
@@ -227,20 +235,33 @@ static lv_obj_t *toast_lbl2;
 /* Page 0: DASH */
 static lv_obj_t *dash_wpm_lbl;
 static lv_obj_t *dash_peak_lbl;
+static lv_obj_t *dash_up_lbl;
 static lv_obj_t *dash_keys_lbl;
 static lv_obj_t *dash_pwr_lbl;
+static lv_obj_t *dash_rgb_lbl;
 static lv_obj_t *dash_sleep_lbl;
+static lv_obj_t *dash_sleep_bar;
+static lv_obj_t *dash_prog_lbl;
+static lv_obj_t *dash_thm_bar;
+static lv_obj_t *dash_oled_bar;
 static lv_obj_t *dash_bars[WPM_BARS];
 static lv_obj_t *dash_sofle_l[3];
 static lv_obj_t *dash_sofle_r[3];
 
-/* Page 1: PET (FW 2.4 10-Theme 150x76 @ 2x = 300x152 Pixel-Art Stage!) */
+/* Page 1: PET (22-Theme 300x152 Pixel-Art Stage + OLED-Parity Telemetry & Progress HUD) */
 static lv_obj_t *pet_stage_card;
 static lv_obj_t *pet_stage_img;
-static lv_obj_t *pet_mood_lbl;
-static lv_obj_t *pet_wpm_lbl;
+static lv_obj_t *pet_stat_l_lbl;
+static lv_obj_t *pet_stat_m_lbl;
+static lv_obj_t *pet_stat_r_lbl;
+static lv_obj_t *pet_thm_lbl;
+static lv_obj_t *pet_thm_bar;
+static lv_obj_t *pet_oled_lbl;
+static lv_obj_t *pet_oled_bar;
+static lv_obj_t *pet_slp_lbl;
+static lv_obj_t *pet_slp_bar;
 
-/* Page 2: SOFLE (FW 2.4 4-Row Keycaps + Twin Live Mini OLED Windows + Telemetry) */
+/* Page 2: SOFLE (4-Row Keycaps + Twin Live Mini OLED Windows + OLED/Sleep Progress) */
 static lv_obj_t *sofle_map_img;
 static lv_obj_t *stat_l_lbl;
 static lv_obj_t *stat_l_bar;
@@ -250,6 +271,10 @@ static lv_obj_t *stat_d_lbl;
 static lv_obj_t *stat_d_bar;
 static lv_obj_t *stat_rgb_lbl;
 static lv_obj_t *stat_layer_lbl;
+static lv_obj_t *stat_oled_lbl;
+static lv_obj_t *stat_oled_bar;
+static lv_obj_t *stat_slp_lbl;
+static lv_obj_t *stat_slp_bar;
 
 /* Page 3: VIBE (1984 Macintosh Cockpit + UTF-8 CJK + Multi-Agent Queue) */
 static lv_obj_t *vibe_card;
@@ -284,10 +309,65 @@ static inline const lv_font_t *vibe_utf8_font(void) {
 #endif
 }
 
-static const char *const rgb_eff_names[SOFLE_RGB_EFF_COUNT] = {
-    "RIPPLE", "CROSS", "SPLASH", "RAINBW", "PINWHL", "BEACON", "AURORA",
-    "SWIRL",  "RAIN",  "STAR",   "BREATH", "SOLID",  "UGLOW",
+static const char *const rgb_eff_short[SOFLE_RGB_EFF_COUNT] = {
+    "RIP", "CRS", "SPL", "RBM", "PIN", "BCN", "AUR",
+    "SWL", "DRN", "STR", "BRH", "SLD", "UDG",
 };
+
+static uint8_t dongle_pick_next_random_theme_locked(int64_t now) {
+    uint32_t bag = dui.pet_rand_bag & DONGLE_THEME_BAG_ALL;
+    bag &= ~(1UL << dui.pet_theme);
+    if (bag == 0U) {
+        bag = DONGLE_THEME_BAG_ALL & ~(1UL << dui.pet_theme);
+    }
+    uint8_t cands[SOFLE_ART_THEME_COUNT];
+    uint8_t n = 0U;
+    for (uint8_t i = 0; i < SOFLE_ART_THEME_COUNT; i++) {
+        if ((bag & (1UL << i)) != 0U) {
+            cands[n++] = i;
+        }
+    }
+    if (n == 0U) {
+        return (uint8_t)((dui.pet_theme + 1U) % SOFLE_ART_THEME_COUNT);
+    }
+    uint32_t x = dui.pet_rng_state;
+    if (x == 0U) {
+        x = 0x9E3779B9U;
+    }
+    x ^= (uint32_t)k_cycle_get_32() ^ ((uint32_t)dui.key_count * 2654435761U) ^ (uint32_t)now;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    dui.pet_rng_state = x;
+    uint8_t pick = cands[x % n];
+    dui.pet_rand_bag = bag & ~(1UL << pick);
+    return pick;
+}
+
+static lv_color_t sleep_progress_color(uint8_t pct) {
+    if (pct >= 90U) {
+        return COL_CORAL;
+    }
+    if (pct >= 70U) {
+        return COL_AMBER;
+    }
+    return COL_GREEN;
+}
+
+static void format_compact_keys(uint32_t v, char *out, size_t sz) {
+    if (v >= 10000000U) {
+        snprintf(out, sz, "%uM", (unsigned)MIN(v / 1000000U, 999U));
+    } else if (v >= 1000000U) {
+        snprintf(out, sz, "%u.%uM", (unsigned)(v / 1000000U),
+                 (unsigned)((v % 1000000U) / 100000U));
+    } else if (v >= 10000U) {
+        snprintf(out, sz, "%uK", (unsigned)(v / 1000U));
+    } else if (v >= 1000U) {
+        snprintf(out, sz, "%u.%uK", (unsigned)(v / 1000U), (unsigned)((v % 1000U) / 100U));
+    } else {
+        snprintf(out, sz, "%u", (unsigned)v);
+    }
+}
 
 static inline uint8_t dongle_hid_mods_to_art(uint8_t raw) {
     uint8_t out = 0U;
@@ -445,6 +525,16 @@ static void set_label_text_if_changed(lv_obj_t *lbl, const char *txt) {
     lv_label_set_text(lbl, txt);
 }
 
+static void set_bar_val_if_changed(lv_obj_t *bar, int32_t val) {
+    if (!bar) {
+        return;
+    }
+    if (lv_bar_get_value(bar) == val) {
+        return;
+    }
+    lv_bar_set_value(bar, val, LV_ANIM_OFF);
+}
+
 static lv_obj_t *make_card(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h,
                            lv_color_t bg, lv_color_t border) {
     lv_obj_t *c = lv_obj_create(parent);
@@ -469,73 +559,100 @@ static lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t 
     return l;
 }
 
+static lv_obj_t *make_mini_bar(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h,
+                               lv_color_t ind_col) {
+    lv_obj_t *b = lv_bar_create(parent);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_size(b, w, h);
+    lv_bar_set_range(b, 0, 100);
+    lv_bar_set_value(b, 0, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(b, COL_BG, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_radius(b, (h >= 4) ? 2 : 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(b, ind_col, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(b, (h >= 4) ? 2 : 0, LV_PART_INDICATOR);
+    return b;
+}
+
 static void build_top_bar(lv_obj_t *scr) {
     lv_obj_t *bar = make_card(scr, 0, 0, SCREEN_W, TOPBAR_H, COL_TOPBAR, COL_BORDER);
     lv_obj_set_style_radius(bar, 0, 0);
-    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_width(bar, 0, 0);
 
-    top_conn_pill = make_card(bar, 6, 5, 52, 22, COL_CYAN, COL_CYAN);
+    top_conn_pill = make_card(bar, 6, 4, 52, 22, COL_CYAN, COL_CYAN);
     lv_obj_set_style_radius(top_conn_pill, 6, 0);
     top_conn_lbl = make_label(top_conn_pill, &lv_font_montserrat_12, COL_BG, "USB");
     lv_obj_center(top_conn_lbl);
 
     top_batt_lbl = make_label(bar, &lv_font_montserrat_12, COL_TEXT, "D-- L-- R--");
-    lv_obj_set_pos(top_batt_lbl, 63, 9);
+    lv_obj_set_pos(top_batt_lbl, 62, 8);
 
-    /* Multi-Agent live status badge (hidden cleanly when idle) */
-    top_vibe_pill = make_card(bar, 166, 5, 48, 22, COL_BLUE, COL_BLUE);
+    /* Multi-Agent live status badge (or held modifier pill S/C/A/G when Vibe is idle) */
+    top_vibe_pill = make_card(bar, 166, 4, 48, 22, COL_BLUE, COL_BLUE);
     lv_obj_set_style_radius(top_vibe_pill, 6, 0);
     top_vibe_lbl = make_label(top_vibe_pill, &lv_font_montserrat_12, COL_BG, "R:1");
     lv_obj_center(top_vibe_lbl);
     set_obj_visible(top_vibe_pill, false);
 
-    top_caps_pill = make_card(bar, 218, 5, 40, 22, COL_CORAL, COL_CORAL);
+    top_caps_pill = make_card(bar, 218, 4, 40, 22, COL_CORAL, COL_CORAL);
     lv_obj_set_style_radius(top_caps_pill, 6, 0);
     lv_obj_t *cl = make_label(top_caps_pill, &lv_font_montserrat_12, COL_BG, "CAP");
     lv_obj_center(cl);
     set_obj_visible(top_caps_pill, false);
 
-    top_layer_pill = make_card(bar, 262, 5, 52, 22, COL_CARD_ALT, COL_BLUE);
+    top_layer_pill = make_card(bar, 262, 4, 52, 22, COL_CARD_ALT, COL_BLUE);
     lv_obj_set_style_radius(top_layer_pill, 6, 0);
     top_layer_lbl = make_label(top_layer_pill, &lv_font_montserrat_12, COL_BLUE, "BASE");
     lv_obj_center(top_layer_lbl);
+
+    /* Global 2px idle/sleep progress hairline along bottom edge of Top Menu Bar */
+    top_sleep_bar = make_mini_bar(bar, 0, TOPBAR_H - 2, SCREEN_W, 2, COL_CYAN);
+    lv_obj_set_style_bg_color(top_sleep_bar, COL_BORDER, LV_PART_MAIN);
 }
 
 static void build_page_dash(lv_obj_t *parent) {
     /* Left hero WPM card + Mini Abstract Sofle Split-Wing Emblem */
-    lv_obj_t *wcard = make_card(parent, 8, 8, 130, 88, COL_CARD, COL_BORDER);
+    lv_obj_t *wcard = make_card(parent, 8, 6, 126, 92, COL_CARD, COL_BORDER);
     lv_obj_t *wt = make_label(wcard, &lv_font_montserrat_12, COL_MUTED, "LIVE WPM");
-    lv_obj_set_pos(wt, 10, 8);
+    lv_obj_set_pos(wt, 10, 6);
 
     /* Tiny abstract Sofle split emblem (3 staggered bars per wing, lights up with typing!) */
-    static const int32_t mini_y[3] = {12, 8, 10};
+    static const int32_t mini_y[3] = {10, 6, 8};
     for (int i = 0; i < 3; i++) {
-        dash_sofle_l[i] = make_card(wcard, 82 + i * 5, mini_y[i], 4, 11, COL_BORDER, COL_BORDER);
+        dash_sofle_l[i] = make_card(wcard, 78 + i * 5, mini_y[i], 4, 11, COL_BORDER, COL_BORDER);
         lv_obj_set_style_radius(dash_sofle_l[i], 1, 0);
-        dash_sofle_r[i] = make_card(wcard, 103 + i * 5, mini_y[2 - i], 4, 11, COL_BORDER, COL_BORDER);
+        dash_sofle_r[i] = make_card(wcard, 99 + i * 5, mini_y[2 - i], 4, 11, COL_BORDER, COL_BORDER);
         lv_obj_set_style_radius(dash_sofle_r[i], 1, 0);
     }
 
     dash_wpm_lbl = make_label(wcard, &lv_font_montserrat_28, COL_CYAN, "000");
-    lv_obj_set_pos(dash_wpm_lbl, 10, 26);
-    dash_peak_lbl = make_label(wcard, &lv_font_montserrat_12, COL_AMBER, "PEAK 0");
-    lv_obj_set_pos(dash_peak_lbl, 10, 64);
+    lv_obj_set_pos(dash_wpm_lbl, 10, 22);
+    dash_peak_lbl = make_label(wcard, &lv_font_montserrat_12, COL_AMBER, "PEAK 0 WPM");
+    lv_obj_set_pos(dash_peak_lbl, 10, 56);
+    dash_up_lbl = make_label(wcard, &lv_font_montserrat_12, COL_MUTED, "UP 00:00 BL85%");
+    lv_obj_set_pos(dash_up_lbl, 10, 72);
 
-    /* Right telemetry card */
-    lv_obj_t *tcard = make_card(parent, 146, 8, 166, 88, COL_CARD, COL_BORDER);
-    lv_obj_t *kt = make_label(tcard, &lv_font_montserrat_12, COL_MUTED, "TELEMETRY");
-    lv_obj_set_pos(kt, 10, 8);
-    dash_keys_lbl = make_label(tcard, &lv_font_montserrat_16, COL_TEXT, "KEYS 0");
-    lv_obj_set_pos(dash_keys_lbl, 10, 26);
-    dash_pwr_lbl = make_label(tcard, &lv_font_montserrat_12, COL_GREEN, "USB 18F BL85%");
-    lv_obj_set_pos(dash_pwr_lbl, 10, 49);
-    dash_sleep_lbl = make_label(tcard, &lv_font_montserrat_12, COL_MUTED, "SLEEP: NEVER");
-    lv_obj_set_pos(dash_sleep_lbl, 10, 67);
+    /* Right OLED-parity telemetry card: Lifetime Keys, RGB Detail, Sleep Progress % + Bar */
+    lv_obj_t *tcard = make_card(parent, 140, 6, 172, 92, COL_CARD, COL_BORDER);
+    lv_obj_t *kt = make_label(tcard, &lv_font_montserrat_12, COL_MUTED, "KEYS");
+    lv_obj_set_pos(kt, 10, 6);
+    dash_pwr_lbl = make_label(tcard, &lv_font_montserrat_12, COL_GREEN, "USB+ 18F");
+    lv_obj_align(dash_pwr_lbl, LV_ALIGN_TOP_RIGHT, -10, 6);
+    dash_keys_lbl = make_label(tcard, &lv_font_montserrat_16, COL_TEXT, "0");
+    lv_obj_set_pos(dash_keys_lbl, 10, 21);
+    dash_rgb_lbl = make_label(tcard, &lv_font_montserrat_12, COL_PURPLE, "R:RBM 50% H190");
+    lv_obj_set_pos(dash_rgb_lbl, 10, 41);
+    dash_sleep_lbl = make_label(tcard, &lv_font_montserrat_12, COL_GREEN, "SAV 0%  10:00");
+    lv_obj_set_pos(dash_sleep_lbl, 10, 58);
+    dash_sleep_bar = make_mini_bar(tcard, 10, 76, 152, 6, COL_GREEN);
 
-    /* Bottom 24-bar live WPM chart */
-    lv_obj_t *ccard = make_card(parent, 8, 104, 304, 96, COL_CARD, COL_BORDER);
-    lv_obj_t *ct = make_label(ccard, &lv_font_montserrat_12, COL_MUTED, "WPM ACTIVITY WAVEFORM");
-    lv_obj_set_pos(ct, 10, 6);
+    /* Bottom 24-bar live WPM chart + Theme/OLED Auto-Cycle Progress Hairlines */
+    lv_obj_t *ccard = make_card(parent, 8, 104, 304, 100, COL_CARD, COL_BORDER);
+    lv_obj_t *ct = make_label(ccard, &lv_font_montserrat_12, COL_MUTED, "WPM WAVE");
+    lv_obj_set_pos(ct, 10, 5);
+    dash_prog_lbl = make_label(ccard, &lv_font_montserrat_12, COL_CYAN, "RND 0%  OLED --");
+    lv_obj_align(dash_prog_lbl, LV_ALIGN_TOP_RIGHT, -10, 5);
 
     for (int i = 0; i < WPM_BARS; i++) {
         lv_obj_t *b = lv_obj_create(ccard);
@@ -544,16 +661,19 @@ static void build_page_dash(lv_obj_t *parent) {
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(b, 2, 0);
         lv_obj_set_size(b, 8, 4);
-        lv_obj_set_pos(b, 12 + i * 12, 82);
+        lv_obj_set_pos(b, 12 + i * 12, 80);
         dash_bars[i] = b;
     }
+
+    dash_thm_bar = make_mini_bar(ccard, 12, 90, 136, 4, COL_CYAN);
+    dash_oled_bar = make_mini_bar(ccard, 156, 90, 136, 4, COL_PURPLE);
 }
 
 static void build_page_pet(lv_obj_t *parent) {
-    /* FW 2.4 10-Theme Pixel-Art Stage: 150x76 RGB565 scaled 2x nearest -> 300x152 px.
+    /* 22-Theme Pixel-Art Stage: 150x76 RGB565 scaled 2x nearest -> 300x152 px.
      * Keep clip_corner OFF so LVGL 9 never allocates a 7.3 KB ARGB8888 corner-mask
      * offscreen layer on Page 1 (which stalls LV_USE_OS=0 when the pool fragments). */
-    pet_stage_card = make_card(parent, 8, 6, 304, 156, COL_BG, COL_BORDER);
+    pet_stage_card = make_card(parent, 8, 4, 304, 156, COL_BG, COL_BORDER);
     lv_obj_set_style_border_width(pet_stage_card, 2, 0);
     lv_obj_set_style_radius(pet_stage_card, 2, 0);
 
@@ -564,12 +684,30 @@ static void build_page_pet(lv_obj_t *parent) {
     lv_image_set_inner_align(pet_stage_img, LV_IMAGE_ALIGN_STRETCH);
     lv_image_set_antialias(pet_stage_img, false);
 
-    /* Unified Footer Bar */
-    lv_obj_t *foot = make_card(parent, 8, 168, 304, 32, COL_CARD, COL_BORDER);
-    pet_mood_lbl = make_label(foot, &lv_font_montserrat_14, COL_MAC_CREAM, "MAC 1984 // FINDER");
-    lv_obj_set_pos(pet_mood_lbl, 10, 7);
-    pet_wpm_lbl = make_label(foot, &lv_font_montserrat_14, COL_CYAN, "0 WPM");
-    lv_obj_align(pet_wpm_lbl, LV_ALIGN_RIGHT_MID, -10, 0);
+    /* OLED-Parity Compact Telemetry + Triple Progress Bar HUD (no redundant theme names) */
+    lv_obj_t *foot = make_card(parent, 8, 163, 304, 42, COL_CARD, COL_BORDER);
+    lv_obj_set_style_radius(foot, 6, 0);
+
+    /* Row 1: WPM/Peak/Keys | Kbd RGB + Brightness + Power Tier | Uptime HH:MM */
+    pet_stat_l_lbl = make_label(foot, &lv_font_montserrat_12, COL_CYAN, "W:0 P:0 K:0");
+    lv_obj_set_pos(pet_stat_l_lbl, 8, 3);
+    pet_stat_m_lbl = make_label(foot, &lv_font_montserrat_12, COL_PURPLE, "R:RBM 50% ECO");
+    lv_obj_set_pos(pet_stat_m_lbl, 130, 3);
+    pet_stat_r_lbl = make_label(foot, &lv_font_montserrat_12, COL_MAC_CREAM, "00:00");
+    lv_obj_align(pet_stat_r_lbl, LV_ALIGN_TOP_RIGHT, -8, 3);
+
+    /* Row 2: Dongle Theme Progress | Kbd OLED Theme Progress | Sleep/Idle Progress */
+    pet_thm_lbl = make_label(foot, &lv_font_montserrat_12, COL_CYAN, "RND 0%");
+    lv_obj_set_pos(pet_thm_lbl, 8, 18);
+    pet_thm_bar = make_mini_bar(foot, 8, 33, 90, 5, COL_CYAN);
+
+    pet_oled_lbl = make_label(foot, &lv_font_montserrat_12, COL_PURPLE, "OLED --");
+    lv_obj_set_pos(pet_oled_lbl, 107, 18);
+    pet_oled_bar = make_mini_bar(foot, 107, 33, 90, 5, COL_PURPLE);
+
+    pet_slp_lbl = make_label(foot, &lv_font_montserrat_12, COL_GREEN, "SAV 0%");
+    lv_obj_set_pos(pet_slp_lbl, 206, 18);
+    pet_slp_bar = make_mini_bar(foot, 206, 33, 90, 5, COL_GREEN);
 }
 
 static lv_obj_t *make_batt_bar(lv_obj_t *parent, int32_t x, int32_t y, int32_t w) {
@@ -588,11 +726,10 @@ static lv_obj_t *make_batt_bar(lv_obj_t *parent, int32_t x, int32_t y, int32_t w
 
 static void build_page_stat(lv_obj_t *parent) {
     /* =========================================================================
-     * FW 2.4 Hero Centerpiece: Interactive 4-Row Sofle Split + Twin Live OLEDs
+     * Interactive 4-Row Sofle Split + Twin Live OLEDs
      *   - Shares stage_fb (0 extra RAM!) at 150x44 @ 2x = 300x88 px
      *   - 6x4 individual crisp keycaps per half, curved thumb arcs, EC11 knobs
      *   - Twin vertical 22x52 px mini OLED windows mirroring Sofle's live OLED!
-     *   - Center Mini-Macintosh hub + LED6/USB status + OLED:<THEME> sync pill
      * ========================================================================= */
     lv_obj_t *bp = make_card(parent, 8, 4, 304, 118, COL_CARD, COL_BORDER);
 
@@ -617,10 +754,10 @@ static void build_page_stat(lv_obj_t *parent) {
     stat_r_lbl = make_label(bp, &lv_font_montserrat_12, COL_MUTED, "R WAIT");
     lv_obj_align(stat_r_lbl, LV_ALIGN_BOTTOM_RIGHT, -10, -4);
 
-    /* Middle Compact RGB + OLED Theme + Ring Status & Triple Battery Bars */
+    /* Middle Compact RGB + Brightness + Power Tier + Ring & Triple Battery Bars */
     lv_obj_t *mc = make_card(parent, 8, 126, 304, 38, COL_CARD, COL_BORDER);
     stat_rgb_lbl = make_label(mc, &lv_font_montserrat_12, COL_PURPLE,
-                              "KB:OFF  OLED:PET[A]  RING:BAT-1LED");
+                              "KB:OFF ECO  RING:BAT-1LED");
     lv_obj_set_pos(stat_rgb_lbl, 10, 4);
     stat_l_bar = make_batt_bar(mc, 10, 22, 88);
     lv_obj_set_height(stat_l_bar, 7);
@@ -629,11 +766,15 @@ static void build_page_stat(lv_obj_t *parent) {
     stat_r_bar = make_batt_bar(mc, 206, 22, 88);
     lv_obj_set_height(stat_r_bar, 7);
 
-    /* Key Legend */
-    lv_obj_t *kc = make_card(parent, 8, 168, 304, 32, COL_CARD_ALT, COL_BORDER);
-    lv_obj_t *kl = make_label(kc, &lv_font_montserrat_12, COL_TEXT,
-                              "K1:OK/ALL  K2:ESC/^C  K3:MIC/MD  K4:PG/THEME");
-    lv_obj_center(kl);
+    /* Bottom Dual Progress Bar Card: Keyboard OLED Cycle % + Sleep/Idle % */
+    lv_obj_t *kc = make_card(parent, 8, 168, 304, 36, COL_CARD_ALT, COL_BORDER);
+    stat_oled_lbl = make_label(kc, &lv_font_montserrat_12, COL_PURPLE, "OLED --");
+    lv_obj_set_pos(stat_oled_lbl, 10, 4);
+    stat_oled_bar = make_mini_bar(kc, 10, 22, 138, 6, COL_PURPLE);
+
+    stat_slp_lbl = make_label(kc, &lv_font_montserrat_12, COL_GREEN, "SAV 0%  10:00");
+    lv_obj_set_pos(stat_slp_lbl, 156, 4);
+    stat_slp_bar = make_mini_bar(kc, 156, 22, 138, 6, COL_GREEN);
 }
 
 static lv_obj_t *make_icon_group(lv_obj_t *parent) {
@@ -1156,6 +1297,64 @@ static void refresh_ui_work_handler(struct k_work *work) {
     set_obj_visible(splash_cont, false);
     set_obj_visible(egg_hud_cont, false);
 
+    /* Fetch unified hub telemetry & Vibe snapshot once per frame */
+    struct sofle_dongle_hub_telemetry htel;
+    sofle_dongle_get_hub_telemetry(&htel);
+
+    struct sofle_vibe_snapshot vsnap;
+    sofle_dongle_vibe_get_snapshot(&vsnap);
+
+    /* Real persistent lifetime keystrokes (synced w/ NVS hub counter) */
+    uint32_t total_keys = (htel.lifetime_keys > snap.key_count) ? htel.lifetime_keys : snap.key_count;
+    uint32_t up_mins = (uint32_t)(now / 60000LL);
+    uint32_t up_hrs = (up_mins / 60U) % 100U;
+    up_mins %= 60U;
+
+    const char *pwr_tier = htel.rgb_usb_plus ? "USB+" : (htel.rgb_boost ? "BST" : "ECO");
+    const char *eff_s = (htel.rgb_effect < SOFLE_RGB_EFF_COUNT) ? rgb_eff_short[htel.rgb_effect] : "RGB";
+
+    /* Global 22-theme auto-cycle timer (OLED-parity RAND shuffle / SEQ / LOCK) */
+    uint8_t theme_now = snap.pet_theme;
+    int64_t theme_last_ms = snap.pet_theme_last_ms;
+    if (snap.awake && snap.pet_theme_auto && (now - theme_last_ms) >= DONGLE_THEME_CYCLE_MS) {
+        k_mutex_lock(&dui_lock, K_FOREVER);
+        if (dui.pet_theme_random) {
+            dui.pet_theme = dongle_pick_next_random_theme_locked(now);
+        } else {
+            dui.pet_theme = (dui.pet_theme + 1U) % SOFLE_ART_THEME_COUNT;
+        }
+        dui.pet_theme_last_ms = now;
+        theme_now = dui.pet_theme;
+        theme_last_ms = now;
+        k_mutex_unlock(&dui_lock);
+    }
+    uint8_t thm_pct = 0U;
+    if (snap.pet_theme_auto) {
+        int64_t tel = (theme_last_ms > 0 && now > theme_last_ms) ? (now - theme_last_ms) : 0LL;
+        thm_pct = (uint8_t)CLAMP((tel * 100LL) / DONGLE_THEME_CYCLE_MS, 0LL, 100LL);
+    }
+    const char *thm_mode_tag = snap.pet_theme_auto ? (snap.pet_theme_random ? "RND" : "SEQ") : "LCK";
+
+    /* Global idle / sleep progress percentage & remaining mm:ss */
+    uint8_t slp_pct = 0U;
+    int64_t slp_rem_s = 0LL;
+#if CONFIG_ZMK_IDLE_TIMEOUT > 0
+    {
+        int64_t idle_ms = (snap.last_activity_ms > 0 && now > snap.last_activity_ms)
+                              ? (now - snap.last_activity_ms)
+                              : 0LL;
+        slp_pct = (uint8_t)CLAMP((idle_ms * 100LL) / (int64_t)CONFIG_ZMK_IDLE_TIMEOUT, 0LL, 100LL);
+        slp_rem_s = ((int64_t)CONFIG_ZMK_IDLE_TIMEOUT - idle_ms + 999LL) / 1000LL;
+        if (slp_rem_s < 0LL) {
+            slp_rem_s = 0LL;
+        }
+    }
+#endif
+    const char *slp_tag = snap.usb_powered ? "SAV" : "SLP";
+    lv_color_t slp_col = sleep_progress_color(slp_pct);
+    bool oled_online = (htel.connected_peers > 0U);
+    uint8_t oled_pct = (oled_online && htel.oled_auto_cycle) ? htel.oled_cycle_pct : 0U;
+
     /* Update Top Menu Bar */
     char conn_buf[10];
     lv_color_t conn_col = COL_CYAN;
@@ -1187,15 +1386,14 @@ static void refresh_ui_work_handler(struct k_work *work) {
     } else {
         snprintf(rstr, sizeof(rstr), "--");
     }
-    snprintf(bbuf, sizeof(bbuf), "D%u L%s R%s", snap.batt_dongle, lstr, rstr);
+    snprintf(bbuf, sizeof(bbuf), "D%s%u L%s R%s", snap.usb_powered ? "+" : "", snap.batt_dongle,
+             lstr, rstr);
     set_label_text_if_changed(top_batt_lbl, bbuf);
 
     set_label_text_if_changed(top_layer_lbl, snap.layer_name);
     set_obj_visible(top_caps_pill, snap.caps_on);
 
-    /* Fetch rich Vibe snapshot once per frame for top badge + VIBE page */
-    struct sofle_vibe_snapshot vsnap;
-    sofle_dongle_vibe_get_snapshot(&vsnap);
+    /* Top badge: Vibe AI active status OR held keyboard modifiers (S/C/A/G) when Vibe is idle */
     if (vsnap.state != SOFLE_VIBE_IDLE || vsnap.run_count > 0U || vsnap.wait_count > 0U) {
         char vb[12];
         lv_color_t vbc = COL_BLUE;
@@ -1220,7 +1418,40 @@ static void refresh_ui_work_handler(struct k_work *work) {
         set_label_text_if_changed(top_vibe_lbl, vb);
         set_obj_visible(top_vibe_pill, true);
     } else {
-        set_obj_visible(top_vibe_pill, false);
+        uint8_t raw_mods = snap.mod_raw_mask |
+                           ((now < snap.implicit_mods_until_ms) ? snap.implicit_mods_mask : 0U);
+        uint8_t mods = dongle_hid_mods_to_art(raw_mods);
+        if (mods != 0U) {
+            char mb[6];
+            int mi = 0;
+            if (mods & SOFLE_MOD_CTRL)  mb[mi++] = 'C';
+            if (mods & SOFLE_MOD_SHIFT) mb[mi++] = 'S';
+            if (mods & SOFLE_MOD_ALT)   mb[mi++] = 'A';
+            if (mods & SOFLE_MOD_GUI)   mb[mi++] = 'G';
+            mb[mi] = '\0';
+            lv_obj_set_style_bg_color(top_vibe_pill, COL_PURPLE, 0);
+            lv_obj_set_style_border_color(top_vibe_pill, COL_PURPLE, 0);
+            set_label_text_if_changed(top_vibe_lbl, mb);
+            set_obj_visible(top_vibe_pill, true);
+        } else {
+            set_obj_visible(top_vibe_pill, false);
+        }
+    }
+
+    /* Update global 2px sleep progress hairline across ALL pages */
+    set_bar_val_if_changed(top_sleep_bar, slp_pct);
+    static uint8_t last_slp_tier = 255U;
+    uint8_t slp_tier = (slp_pct >= 90U) ? 2U : ((slp_pct >= 70U) ? 1U : 0U);
+    if (slp_tier != last_slp_tier) {
+        last_slp_tier = slp_tier;
+        lv_color_t top_sc = (slp_tier == 0U) ? COL_CYAN : slp_col;
+        lv_obj_set_style_bg_color(top_sleep_bar, top_sc, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(dash_sleep_bar, slp_col, LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(dash_sleep_lbl, slp_col, 0);
+        lv_obj_set_style_bg_color(pet_slp_bar, slp_col, LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(pet_slp_lbl, slp_col, 0);
+        lv_obj_set_style_bg_color(stat_slp_bar, slp_col, LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(stat_slp_lbl, slp_col, 0);
     }
 
     /* Show Active Page */
@@ -1229,32 +1460,57 @@ static void refresh_ui_work_handler(struct k_work *work) {
     }
 
     if (snap.page == SOFLE_DONGLE_PAGE_DASH) {
-        char buf[36];
+        char buf[40];
         snprintf(buf, sizeof(buf), "%03u", snap.wpm_curr);
         set_label_text_if_changed(dash_wpm_lbl, buf);
         snprintf(buf, sizeof(buf), "PEAK %u WPM", snap.wpm_peak);
         set_label_text_if_changed(dash_peak_lbl, buf);
-        snprintf(buf, sizeof(buf), "KEYS %lu", (unsigned long)snap.key_count);
-        set_label_text_if_changed(dash_keys_lbl, buf);
+        snprintf(buf, sizeof(buf), "UP %02u:%02u BL%u%%", (unsigned)up_hrs, (unsigned)up_mins,
+                 (unsigned)want_bl);
+        set_label_text_if_changed(dash_up_lbl, buf);
+
+        char kbuf[16];
+        format_commas_u32(total_keys, kbuf, sizeof(kbuf));
+        set_label_text_if_changed(dash_keys_lbl, kbuf);
 
         uint32_t fps = snap.curr_period_ms ? (1000U / snap.curr_period_ms) : 0U;
-        snprintf(buf, sizeof(buf), "%s %uFPS  BL%u%%", snap.usb_powered ? "USB" : "BAT",
-                 (unsigned)fps, (unsigned)want_bl);
+        snprintf(buf, sizeof(buf), "%s %uF", pwr_tier, (unsigned)fps);
         set_label_text_if_changed(dash_pwr_lbl, buf);
-        lv_obj_set_style_text_color(dash_pwr_lbl, snap.usb_powered ? COL_GREEN : COL_AMBER, 0);
+        lv_obj_set_style_text_color(dash_pwr_lbl,
+                                    htel.rgb_usb_plus ? COL_GREEN
+                                                      : (htel.rgb_boost ? COL_AMBER : COL_CYAN),
+                                    0);
 
-        if (snap.usb_powered) {
-            set_label_text_if_changed(dash_sleep_lbl, "DEEP SLEEP: OFF (USB)");
+        if (htel.rgb_ambient_on) {
+            snprintf(buf, sizeof(buf), "R:%s %u%% H%u", eff_s, (unsigned)htel.rgb_brightness,
+                     (unsigned)htel.rgb_hue);
         } else {
-            int64_t rem_s = ((int64_t)CONFIG_ZMK_IDLE_SLEEP_TIMEOUT -
-                             (now - snap.last_activity_ms)) / 1000;
-            if (rem_s < 0) {
-                rem_s = 0;
-            }
-            snprintf(buf, sizeof(buf), "SLEEP IN %02dm%02ds", (int)(rem_s / 60),
-                     (int)(rem_s % 60));
-            set_label_text_if_changed(dash_sleep_lbl, buf);
+            snprintf(buf, sizeof(buf), "R:OFF  %s", snap.usb_powered ? "USB" : "BAT");
         }
+        set_label_text_if_changed(dash_rgb_lbl, buf);
+        lv_obj_set_style_text_color(dash_rgb_lbl, htel.rgb_ambient_on ? COL_PURPLE : COL_MUTED, 0);
+
+        snprintf(buf, sizeof(buf), "%s %u%%  %02d:%02d", slp_tag, (unsigned)slp_pct,
+                 (int)(slp_rem_s / 60LL), (int)(slp_rem_s % 60LL));
+        set_label_text_if_changed(dash_sleep_lbl, buf);
+        set_bar_val_if_changed(dash_sleep_bar, slp_pct);
+
+        char obuf[16];
+        if (!oled_online) {
+            snprintf(obuf, sizeof(obuf), "OLED --");
+        } else if (htel.oled_auto_cycle) {
+            snprintf(obuf, sizeof(obuf), "OLED %u%%", (unsigned)oled_pct);
+        } else {
+            snprintf(obuf, sizeof(obuf), "OLED LCK");
+        }
+        if (snap.pet_theme_auto) {
+            snprintf(buf, sizeof(buf), "%s %u%%  %s", thm_mode_tag, (unsigned)thm_pct, obuf);
+        } else {
+            snprintf(buf, sizeof(buf), "THM LCK  %s", obuf);
+        }
+        set_label_text_if_changed(dash_prog_lbl, buf);
+        set_bar_val_if_changed(dash_thm_bar, thm_pct);
+        set_bar_val_if_changed(dash_oled_bar, oled_pct);
 
         static uint8_t last_wpm_hist[WPM_BARS];
         static bool dash_bars_inited;
@@ -1270,7 +1526,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
             for (int i = 0; i < WPM_BARS; i++) {
                 int32_t bh = 4 + ((int32_t)snap.wpm_hist[i] * 56) / vmax;
                 lv_obj_set_size(dash_bars[i], 8, bh);
-                lv_obj_set_pos(dash_bars[i], 12 + i * 12, 86 - bh);
+                lv_obj_set_pos(dash_bars[i], 12 + i * 12, 84 - bh);
                 lv_color_t bc = (snap.wpm_hist[i] >= 75) ? COL_CORAL
                                 : (snap.wpm_hist[i] >= 40) ? COL_GREEN : COL_CYAN;
                 lv_obj_set_style_bg_color(dash_bars[i], bc, 0);
@@ -1289,16 +1545,6 @@ static void refresh_ui_work_handler(struct k_work *work) {
             lv_obj_set_style_border_color(dash_sofle_r[i], rc, 0);
         }
     } else if (snap.page == SOFLE_DONGLE_PAGE_PET) {
-        /* Auto-cycle across all 10 Macintosh / Pixel Pet / Effect themes every 30 s */
-        uint8_t theme_now = snap.pet_theme;
-        if (snap.pet_theme_auto && (now - snap.pet_theme_last_ms) >= 30000LL) {
-            k_mutex_lock(&dui_lock, K_FOREVER);
-            dui.pet_theme = (dui.pet_theme + 1U) % SOFLE_ART_THEME_COUNT;
-            dui.pet_theme_last_ms = now;
-            theme_now = dui.pet_theme;
-            k_mutex_unlock(&dui_lock);
-        }
-
         uint8_t kpage_l = 0, kpage_r = 0, egaze = 0, emood = 0;
         bool kauto = false, krand = false, pleft = false, egg_on = false;
         int16_t pxw = 0;
@@ -1310,7 +1556,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         actx.now_ms = now;
         actx.wpm = snap.wpm_curr;
         actx.wpm_peak = snap.wpm_peak;
-        actx.key_count = snap.key_count;
+        actx.key_count = total_keys;
         actx.caps_on = snap.caps_on;
         actx.left_hit = (now < snap.sofle_half_until[0]);
         actx.right_hit = (now < snap.sofle_half_until[1]);
@@ -1330,16 +1576,54 @@ static void refresh_ui_work_handler(struct k_work *work) {
         actx.usb_powered = snap.usb_powered;
         populate_art_key_fx(&actx, &snap, now);
 
-        char fl[28] = {0}, fr[20] = {0};
+        char fl[4] = {0}, fr[4] = {0};
         uint32_t fcol_hex = 0x38BDF8U, bcol_hex = 0x303A4AU;
         sofle_art_render_theme(theme_now, &actx, fl, sizeof(fl), fr, sizeof(fr),
                                &fcol_hex, &bcol_hex);
         lv_obj_set_style_border_color(pet_stage_card, lv_color_hex(bcol_hex), 0);
         lv_obj_invalidate(pet_stage_img);
 
-        set_label_text_if_changed(pet_mood_lbl, fl);
-        lv_obj_set_style_text_color(pet_mood_lbl, lv_color_hex(fcol_hex), 0);
-        set_label_text_if_changed(pet_wpm_lbl, fr);
+        /* OLED-Parity Row 1: WPM/Peak/Keys | Kbd RGB + Brightness + Tier | Uptime */
+        char kstr[10], buf[32];
+        format_compact_keys(total_keys, kstr, sizeof(kstr));
+        snprintf(buf, sizeof(buf), "W:%u P:%u K:%s", (unsigned)snap.wpm_curr,
+                 (unsigned)snap.wpm_peak, kstr);
+        set_label_text_if_changed(pet_stat_l_lbl, buf);
+
+        if (htel.rgb_ambient_on) {
+            snprintf(buf, sizeof(buf), "R:%s %u%% %s", eff_s, (unsigned)htel.rgb_brightness,
+                     pwr_tier);
+        } else {
+            snprintf(buf, sizeof(buf), "R:OFF %s", pwr_tier);
+        }
+        set_label_text_if_changed(pet_stat_m_lbl, buf);
+        lv_obj_set_style_text_color(pet_stat_m_lbl, htel.rgb_ambient_on ? COL_PURPLE : COL_MUTED, 0);
+
+        snprintf(buf, sizeof(buf), "%02u:%02u", (unsigned)up_hrs, (unsigned)up_mins);
+        set_label_text_if_changed(pet_stat_r_lbl, buf);
+
+        /* OLED-Parity Row 2: Triple Live Progress Bars + Percentages (no theme names) */
+        if (snap.pet_theme_auto) {
+            snprintf(buf, sizeof(buf), "%s %u%%", thm_mode_tag, (unsigned)thm_pct);
+        } else {
+            snprintf(buf, sizeof(buf), "THM LCK");
+        }
+        set_label_text_if_changed(pet_thm_lbl, buf);
+        set_bar_val_if_changed(pet_thm_bar, thm_pct);
+
+        if (!oled_online) {
+            snprintf(buf, sizeof(buf), "OLED --");
+        } else if (htel.oled_auto_cycle) {
+            snprintf(buf, sizeof(buf), "OLED %u%%", (unsigned)oled_pct);
+        } else {
+            snprintf(buf, sizeof(buf), "OLED LCK");
+        }
+        set_label_text_if_changed(pet_oled_lbl, buf);
+        set_bar_val_if_changed(pet_oled_bar, oled_pct);
+
+        snprintf(buf, sizeof(buf), "%s %u%%", slp_tag, (unsigned)slp_pct);
+        set_label_text_if_changed(pet_slp_lbl, buf);
+        set_bar_val_if_changed(pet_slp_bar, slp_pct);
     } else if (snap.page == SOFLE_DONGLE_PAGE_STAT) {
         uint8_t kpage_l = 0, kpage_r = 0, egaze = 0, emood = 0;
         bool kauto = false, krand = false, pleft = false, egg_on = false;
@@ -1386,10 +1670,10 @@ static void refresh_ui_work_handler(struct k_work *work) {
         char buf[52];
         if (snap.batt_peer_valid[0]) {
             snprintf(buf, sizeof(buf), "L %u%%", snap.batt_peer[0]);
-            lv_bar_set_value(stat_l_bar, snap.batt_peer[0], LV_ANIM_OFF);
+            set_bar_val_if_changed(stat_l_bar, snap.batt_peer[0]);
         } else {
             snprintf(buf, sizeof(buf), "L WAIT");
-            lv_bar_set_value(stat_l_bar, 0, LV_ANIM_OFF);
+            set_bar_val_if_changed(stat_l_bar, 0);
         }
         set_label_text_if_changed(stat_l_lbl, buf);
         lv_obj_set_style_text_color(stat_l_lbl, batt_color(snap.batt_peer[0], snap.batt_peer_valid[0]), 0);
@@ -1398,10 +1682,10 @@ static void refresh_ui_work_handler(struct k_work *work) {
 
         if (snap.batt_peer_valid[1]) {
             snprintf(buf, sizeof(buf), "R %u%%", snap.batt_peer[1]);
-            lv_bar_set_value(stat_r_bar, snap.batt_peer[1], LV_ANIM_OFF);
+            set_bar_val_if_changed(stat_r_bar, snap.batt_peer[1]);
         } else {
             snprintf(buf, sizeof(buf), "R WAIT");
-            lv_bar_set_value(stat_r_bar, 0, LV_ANIM_OFF);
+            set_bar_val_if_changed(stat_r_bar, 0);
         }
         set_label_text_if_changed(stat_r_lbl, buf);
         lv_obj_set_style_text_color(stat_r_lbl, batt_color(snap.batt_peer[1], snap.batt_peer_valid[1]), 0);
@@ -1410,29 +1694,39 @@ static void refresh_ui_work_handler(struct k_work *work) {
 
         snprintf(buf, sizeof(buf), "D %u%%", snap.batt_dongle);
         set_label_text_if_changed(stat_d_lbl, buf);
-        lv_bar_set_value(stat_d_bar, snap.batt_dongle, LV_ANIM_OFF);
+        set_bar_val_if_changed(stat_d_bar, snap.batt_dongle);
         lv_obj_set_style_bg_color(stat_d_bar, batt_color(snap.batt_dongle, true), LV_PART_INDICATOR);
 
         snprintf(buf, sizeof(buf), "L%u %s", snap.layer_idx, snap.layer_name);
         set_label_text_if_changed(stat_layer_lbl, buf);
 
-        bool amb = false, usb_plus = false, boost = false;
-        uint8_t eff = 0;
-        sofle_dongle_get_rgb_summary(&amb, &eff, &usb_plus, &boost);
-        const char *ename = (eff < SOFLE_RGB_EFF_COUNT) ? rgb_eff_names[eff] : "RGB";
         const char *rtxt = ring_on ? sofle_dongle_ring_mode_name(rmode)
                                    : (snap.usb_powered ? "0mA" : "BAT-1LED");
-        const char *atag = kauto ? (krand ? "[R]" : "[S]") : "";
-        if (kpage_l == kpage_r) {
-            snprintf(buf, sizeof(buf), "KB:%s %s%s RING:%s", amb ? ename : "OFF",
-                     sofle_art_oled_name(kpage_l), atag, rtxt);
+        if (htel.rgb_ambient_on) {
+            snprintf(buf, sizeof(buf), "KB:%s %u%% %s  R:%s", eff_s,
+                     (unsigned)htel.rgb_brightness, pwr_tier, rtxt);
         } else {
-            snprintf(buf, sizeof(buf), "KB:%s %.4s/%.4s%s R:%s", amb ? ename : "OFF",
-                     sofle_art_oled_name(kpage_l), sofle_art_oled_name(kpage_r), atag, rtxt);
+            snprintf(buf, sizeof(buf), "KB:OFF %s  RING:%s", pwr_tier, rtxt);
         }
         set_label_text_if_changed(stat_rgb_lbl, buf);
         lv_obj_set_style_text_color(stat_rgb_lbl,
                                     (snap.usb_powered && ring_on) ? COL_CYAN : COL_PURPLE, 0);
+
+        if (!oled_online) {
+            snprintf(buf, sizeof(buf), "OLED --");
+        } else if (htel.oled_auto_cycle) {
+            snprintf(buf, sizeof(buf), "OLED %u%% [%s]", (unsigned)oled_pct,
+                     htel.oled_auto_random ? "RND" : "SEQ");
+        } else {
+            snprintf(buf, sizeof(buf), "OLED LOCK");
+        }
+        set_label_text_if_changed(stat_oled_lbl, buf);
+        set_bar_val_if_changed(stat_oled_bar, oled_pct);
+
+        snprintf(buf, sizeof(buf), "%s %u%%  %02d:%02d", slp_tag, (unsigned)slp_pct,
+                 (int)(slp_rem_s / 60LL), (int)(slp_rem_s % 60LL));
+        set_label_text_if_changed(stat_slp_lbl, buf);
+        set_bar_val_if_changed(stat_slp_bar, slp_pct);
     } else if (snap.page == SOFLE_DONGLE_PAGE_VIBE) {
         const char *st = "READY";
         lv_color_t vc = COL_CYAN;
@@ -1684,27 +1978,12 @@ void sofle_dongle_screen_next_page(int8_t delta) {
 static void sofle_dongle_screen_step_theme(int8_t delta, bool jump_to_pet) {
     int64_t now = k_uptime_get();
     k_mutex_lock(&dui_lock, K_FOREVER);
-    if (delta >= 0) {
-        if (dui.pet_theme_auto) {
-            dui.pet_theme_auto = false;
-            dui.pet_theme = (dui.pet_theme + 1U) % SOFLE_ART_THEME_COUNT;
-        } else if (dui.pet_theme + 1U >= SOFLE_ART_THEME_COUNT) {
-            dui.pet_theme_auto = true;
-            dui.pet_theme = 0U;
-        } else {
-            dui.pet_theme++;
-        }
-    } else {
-        if (dui.pet_theme_auto) {
-            dui.pet_theme_auto = false;
-            dui.pet_theme = SOFLE_ART_THEME_COUNT - 1U;
-        } else if (dui.pet_theme == 0U) {
-            dui.pet_theme_auto = true;
-            dui.pet_theme = 0U;
-        } else {
-            dui.pet_theme--;
-        }
+    int next = ((int)dui.pet_theme + (int)delta) % (int)SOFLE_ART_THEME_COUNT;
+    if (next < 0) {
+        next += (int)SOFLE_ART_THEME_COUNT;
     }
+    dui.pet_theme = (uint8_t)next;
+    dui.pet_rand_bag &= ~(1UL << dui.pet_theme);
     if (jump_to_pet) {
         dui.page = SOFLE_DONGLE_PAGE_PET;
         dui.auto_switched_vibe = false;
@@ -1718,12 +1997,12 @@ static void sofle_dongle_screen_step_theme(int8_t delta, bool jump_to_pet) {
     reschedule_timer_locked(now);
     uint8_t t = dui.pet_theme;
     bool is_auto = dui.pet_theme_auto;
+    bool is_rand = dui.pet_theme_random;
     k_mutex_unlock(&dui_lock);
 
-    char msg[36];
-    snprintf(msg, sizeof(msg), "%02u/%u %s", (unsigned)(t + 1U),
-             (unsigned)SOFLE_ART_THEME_COUNT, sofle_art_theme_name(t));
-    sofle_oled_notify_toast(is_auto ? "AUTO 30S" : "THEME", msg);
+    char msg[16];
+    snprintf(msg, sizeof(msg), "%02u/%u", (unsigned)(t + 1U), (unsigned)SOFLE_ART_THEME_COUNT);
+    sofle_oled_notify_toast(is_auto ? (is_rand ? "RND" : "SEQ") : "LCK", msg);
 }
 
 void sofle_dongle_screen_next_theme(void) {
@@ -1740,6 +2019,7 @@ void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle) {
     dui.pet_theme_auto = auto_cycle;
     if (theme >= 0 && theme < SOFLE_ART_THEME_COUNT) {
         dui.pet_theme = (uint8_t)theme;
+        dui.pet_rand_bag &= ~(1UL << dui.pet_theme);
     }
     dui.splash_kind = DONGLE_SPLASH_NONE;
     dui.splash_until_ms = 0;
@@ -1749,12 +2029,47 @@ void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle) {
     dui.last_activity_ms = now;
     reschedule_timer_locked(now);
     uint8_t t = dui.pet_theme;
+    bool is_rand = dui.pet_theme_random;
     k_mutex_unlock(&dui_lock);
 
-    char msg[36];
-    snprintf(msg, sizeof(msg), "%02u/%u %s", (unsigned)(t + 1U),
-             (unsigned)SOFLE_ART_THEME_COUNT, sofle_art_theme_name(t));
-    sofle_oled_notify_toast(auto_cycle ? "AUTO 30S" : "THEME", msg);
+    char msg[16];
+    snprintf(msg, sizeof(msg), "%02u/%u", (unsigned)(t + 1U), (unsigned)SOFLE_ART_THEME_COUNT);
+    sofle_oled_notify_toast(auto_cycle ? (is_rand ? "RND" : "SEQ") : "LCK", msg);
+}
+
+void sofle_dongle_screen_set_theme_mode(bool auto_cycle, bool auto_random) {
+    int64_t now = k_uptime_get();
+    k_mutex_lock(&dui_lock, K_FOREVER);
+    dui.pet_theme_auto = auto_cycle;
+    dui.pet_theme_random = auto_random;
+    if (auto_cycle && auto_random) {
+        dui.pet_rand_bag = DONGLE_THEME_BAG_ALL & ~(1UL << dui.pet_theme);
+    }
+    dui.pet_theme_last_ms = now;
+    dui.last_activity_ms = now;
+    reschedule_timer_locked(now);
+    k_mutex_unlock(&dui_lock);
+
+    sofle_oled_notify_toast("THEME",
+                            auto_cycle ? (auto_random ? "RAND 30S" : "SEQ 30S") : "LOCK");
+}
+
+void sofle_dongle_screen_cycle_theme_mode(void) {
+    bool next_auto = true;
+    bool next_rand = true;
+    k_mutex_lock(&dui_lock, K_FOREVER);
+    if (dui.pet_theme_auto && dui.pet_theme_random) {
+        next_auto = true;
+        next_rand = false;
+    } else if (dui.pet_theme_auto && !dui.pet_theme_random) {
+        next_auto = false;
+        next_rand = false;
+    } else {
+        next_auto = true;
+        next_rand = true;
+    }
+    k_mutex_unlock(&dui_lock);
+    sofle_dongle_screen_set_theme_mode(next_auto, next_rand);
 }
 
 void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_vibe_state next,

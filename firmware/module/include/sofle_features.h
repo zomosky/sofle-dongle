@@ -210,6 +210,8 @@ void sofle_dongle_screen_next_page(int8_t delta);
 void sofle_dongle_screen_next_theme(void);
 void sofle_dongle_screen_prev_theme(void);
 void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle);
+void sofle_dongle_screen_cycle_theme_mode(void);
+void sofle_dongle_screen_set_theme_mode(bool auto_cycle, bool auto_random);
 void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_vibe_state next,
                                         bool from_host);
 void sofle_dongle_screen_on_milestone(uint8_t kind, int64_t start_ms, int64_t until_ms,
@@ -223,6 +225,24 @@ void sofle_dongle_get_kbd_oled_state(uint8_t *kbd_page_l, uint8_t *kbd_page_r, b
                                      bool *easter_egg_active);
 void sofle_dongle_get_half_telemetry(uint8_t half_idx, bool *connected, bool *usb_powered,
                                      uint8_t *batt_pct, bool *batt_valid);
+
+struct sofle_dongle_hub_telemetry {
+    bool rgb_ambient_on;
+    uint8_t rgb_effect;
+    uint8_t rgb_brightness;
+    uint16_t rgb_hue;
+    bool rgb_usb_plus;
+    bool rgb_boost;
+    uint32_t lifetime_keys;
+    uint8_t connected_peers;
+    bool oled_auto_cycle;
+    bool oled_auto_random;
+    uint8_t oled_cycle_pct;
+    uint16_t oled_cycle_sec;
+    uint16_t oled_rem_sec;
+};
+
+void sofle_dongle_get_hub_telemetry(struct sofle_dongle_hub_telemetry *out);
 
 /* FW 2.5 Shared Pixel-Art Stage, Dual-OLED Sofle Map & Macintosh Boot/Wake Splash */
 #include <lvgl.h>

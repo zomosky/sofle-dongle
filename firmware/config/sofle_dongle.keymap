@@ -119,7 +119,7 @@
             layers = <BASE>;
             bindings = <&sofle_oled OLED_EGG_NOVA>;
         };
-        /* Dongle 机身双键组合：SW2+SW3 切 9 灯彩虹环效，SW3+SW4 切 USB/BLE，SW2+SW4 切上一套主题 */
+        /* Dongle 机身双键组合：SW2+SW3 切 9 灯彩虹环效，SW3+SW4 切 USB/BLE，SW2+SW4 上一套主题，SW1+SW4 切自动轮播模式(随机/顺序/锁定) */
         combo_dongle_ring {
             timeout-ms = <75>;
             key-positions = <61 62>;
@@ -137,6 +137,12 @@
             key-positions = <61 63>;
             layers = <BASE>;
             bindings = <&sofle_vibe VIBE_THEME_PREV>;
+        };
+        combo_dongle_theme_auto {
+            timeout-ms = <75>;
+            key-positions = <60 63>;
+            layers = <BASE>;
+            bindings = <&sofle_vibe VIBE_THEME_AUTO>;
         };
     };
 

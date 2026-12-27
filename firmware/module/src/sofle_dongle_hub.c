@@ -1290,6 +1290,51 @@ void sofle_dongle_get_kbd_oled_state(uint8_t *kbd_page_l, uint8_t *kbd_page_r, b
     k_mutex_unlock(&dhub_lock);
 }
 
+void sofle_dongle_get_hub_telemetry(struct sofle_dongle_hub_telemetry *out) {
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    int64_t now = k_uptime_get();
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+
+    out->rgb_ambient_on = drgb.ambient_on;
+    out->rgb_effect = drgb.effect;
+    out->rgb_brightness = drgb.brightness;
+    out->rgb_hue = drgb.hue;
+    out->rgb_usb_plus = drgb.unified_usb_ok;
+    out->rgb_boost = drgb.battery_boost;
+    out->lifetime_keys = doled.key_count;
+
+    uint8_t conn_cnt = 0;
+    for (int i = 0; i < MAX_PEERS; i++) {
+        if (peers[i].conn != NULL) {
+            conn_cnt++;
+        }
+    }
+    out->connected_peers = conn_cnt;
+
+    out->oled_auto_cycle = doled.auto_cycle;
+    out->oled_auto_random = doled.auto_random;
+    uint8_t spd_idx = MIN(doled.cycle_spd_idx, (uint8_t)(OLED_CYCLE_SPD_COUNT - 1U));
+    out->oled_cycle_sec = oled_cycle_secs[spd_idx];
+    if (doled.auto_cycle && out->oled_cycle_sec > 0U) {
+        int64_t cycle_ms = (int64_t)out->oled_cycle_sec * 1000LL;
+        int64_t elapsed = (doled.last_auto_cycle_ms > 0 && now > doled.last_auto_cycle_ms)
+                              ? (now - doled.last_auto_cycle_ms)
+                              : 0LL;
+        if (elapsed > cycle_ms) {
+            elapsed = cycle_ms;
+        }
+        int64_t pct = (elapsed * 100LL) / cycle_ms;
+        out->oled_cycle_pct = (uint8_t)CLAMP(pct, 0LL, 100LL);
+        int64_t rem_s = (cycle_ms - elapsed + 999LL) / 1000LL;
+        out->oled_rem_sec = (uint16_t)CLAMP(rem_s, 0LL, (int64_t)out->oled_cycle_sec);
+    }
+
+    k_mutex_unlock(&dhub_lock);
+}
+
 static void dhub_notify_milestone_led(uint8_t kind) {
     static const uint8_t rgb_tbl[OLED_MS_COUNT][3] = {
         {255, 190,  40}, /* 1. Fireworks: festive gold */
@@ -2613,6 +2658,7 @@ static const struct behavior_parameter_value_metadata dvibe_param_values[] = {
     {.display_name = "Dongle UF2 Bootloader", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_DONGLE_BOOT},
     {.display_name = "Dongle Prev Theme (22 HD)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_PREV},
     {.display_name = "Dongle Next Theme (22 HD)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_NEXT},
+    {.display_name = "Dongle Theme Mode (RAND/SEQ/LOCK)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_AUTO},
 };
 
 static const struct behavior_parameter_metadata_set dvibe_meta_sets[] = {
@@ -2756,6 +2802,9 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
         break;
     case VIBE_THEME_PREV:
         sofle_dongle_screen_prev_theme();
+        break;
+    case VIBE_THEME_AUTO:
+        sofle_dongle_screen_cycle_theme_mode();
         break;
     case VIBE_DONGLE_RESET:
         sofle_oled_notify_toast("DONGLE", "REBOOT...");
