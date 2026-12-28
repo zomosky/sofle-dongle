@@ -81,7 +81,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define DONGLE_SPLASH_MS      64U  /* ~15.6 FPS smooth Macintosh boot & shallow-wake splash */
 #define DONGLE_BOOT_SPLASH_MS 3600 /* 3.6s cold boot / deep-sleep wake (synced w/ Sofle OLEDs) */
-#define DONGLE_WAKE_SPLASH_MS 1050 /* 1.05s snappy shallow-sleep (IDLE -> ACTIVE) wake */
+#define DONGLE_WAKE_SPLASH_MS 1650 /* 1.65s Apple cursive hello / 你好 shallow-sleep wake */
 #define DONGLE_BOOT_WIPE_MS   220  /* Final 220ms top-to-bottom scanline reveal */
 #define DONGLE_WAKE_WIPE_MS   230  /* Final 230ms center-out CRT visor iris reveal */
 #define DONGLE_EGG_WIPE_MS    220  /* Final 220ms smooth scanline exit after 7.0s celebration */
@@ -173,8 +173,9 @@ struct dongle_ui_state {
     uint8_t auto_return_page;
     bool auto_switched_vibe;
 
-    /* Classic Macintosh 3.6s boot & 1.05s shallow-wake splash state */
+    /* Classic Macintosh 3.6s boot & Apple cursive hello/你好 shallow-wake splash state */
     uint8_t splash_kind;
+    uint8_t wake_count;
     int64_t splash_start_ms;
     int64_t splash_until_ms;
 
@@ -1273,6 +1274,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         sctx.is_usb_transport = (snap.transport == ZMK_TRANSPORT_USB);
         sctx.bt_profile = snap.bt_profile;
         sctx.bt_connected = snap.bt_connected;
+        sctx.wake_style = snap.wake_count & 1U;
 
         if (snap.splash_kind == DONGLE_SPLASH_BOOT) {
             sofle_art_render_boot_splash(&sctx);
@@ -1502,6 +1504,10 @@ static void refresh_ui_work_handler(struct k_work *work) {
         set_obj_visible(page_cont[p], p == snap.page);
     }
 
+    if (snap.page != SOFLE_DONGLE_PAGE_PET) {
+        sofle_dongle_led_set_theme_hint(theme_now, 0x38BDF8U, 0x305AA0U, false);
+    }
+
     if (snap.page == SOFLE_DONGLE_PAGE_DASH) {
         char buf[40];
         snprintf(buf, sizeof(buf), "%03u", snap.wpm_curr);
@@ -1623,6 +1629,7 @@ static void refresh_ui_work_handler(struct k_work *work) {
         uint32_t fcol_hex = 0x38BDF8U, bcol_hex = 0x303A4AU;
         sofle_art_render_theme(theme_now, &actx, fl, sizeof(fl), fr, sizeof(fr),
                                &fcol_hex, &bcol_hex);
+        sofle_dongle_led_set_theme_hint(theme_now, fcol_hex, bcol_hex, true);
         set_border_color_if_changed(pet_stage_card, lv_color_hex(bcol_hex), 0);
         lv_obj_invalidate(pet_stage_img);
 
@@ -2234,15 +2241,25 @@ static int dui_event_listener(const zmk_event_t *eh) {
             }
 
             dui.last_activity_ms = now;
+            bool trigger_wake_led = false;
+            uint8_t wake_style_led = 0U;
             if (!dui.awake) {
-                /* Keypress woke Dongle from shallow sleep: trigger 1.05s Macintosh wake splash */
+                /* Keypress woke Dongle from shallow sleep: alternate Apple hello. / 你好 wake */
                 dui.awake = true;
+                dui.wake_count++;
+                wake_style_led = dui.wake_count & 1U;
+                trigger_wake_led = true;
                 dui.pet_theme_last_ms = now;
                 dui.splash_kind = DONGLE_SPLASH_WAKE;
                 dui.splash_start_ms = now;
                 dui.splash_until_ms = now + DONGLE_WAKE_SPLASH_MS;
             }
             reschedule_timer_locked(now);
+            k_mutex_unlock(&dui_lock);
+            if (trigger_wake_led) {
+                sofle_dongle_led_wake_sweep(wake_style_led, DONGLE_WAKE_SPLASH_MS);
+            }
+            return 0;
         }
         k_mutex_unlock(&dui_lock);
         return 0;
@@ -2251,10 +2268,15 @@ static int dui_event_listener(const zmk_event_t *eh) {
     const struct zmk_activity_state_changed *act = as_zmk_activity_state_changed(eh);
     if (act) {
         bool was_awake = dui.awake;
+        bool trigger_wake_led = false;
+        uint8_t wake_style_led = 0U;
         dui.awake = (act->state == ZMK_ACTIVITY_ACTIVE);
         if (dui.awake) {
             dui.last_activity_ms = now;
             if (!was_awake) {
+                dui.wake_count++;
+                wake_style_led = dui.wake_count & 1U;
+                trigger_wake_led = true;
                 dui.pet_theme_last_ms = now;
                 dui.splash_kind = DONGLE_SPLASH_WAKE;
                 dui.splash_start_ms = now;
@@ -2273,6 +2295,9 @@ static int dui_event_listener(const zmk_event_t *eh) {
         }
         reschedule_timer_locked(now);
         k_mutex_unlock(&dui_lock);
+        if (trigger_wake_led) {
+            sofle_dongle_led_wake_sweep(wake_style_led, DONGLE_WAKE_SPLASH_MS);
+        }
         return 0;
     }
 
@@ -2498,6 +2523,7 @@ lv_obj_t *zmk_display_status_screen(void) {
     k_mutex_unlock(&dui_lock);
 
     set_backlight_pct(init_bl);
+    sofle_dongle_led_wake_sweep(2U, DONGLE_BOOT_SPLASH_MS);
     k_timer_start(&dongle_ui_timer, K_NO_WAIT, K_MSEC(dui.curr_period_ms));
     return scr;
 }

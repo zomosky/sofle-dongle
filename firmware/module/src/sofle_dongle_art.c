@@ -6729,174 +6729,407 @@ void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx) {
     px_text(150 - fw, 107, fbuf, c_ink);
 }
 
+/* ============================================================================
+ * Apple OOBE Style Cursive "hello." & Calligraphy "你好" Shallow-Wake Engine
+ *   - Pure fixed-point Catmull-Rom spline calligraphy (0 float, 0 extra RAM)
+ *   - Variable-width pressure-sensitive glowing brush w/ soft anti-aliased halo
+ *   - Alternates Apple cursive "hello." (even wakes) & flowing "你好" (odd wakes)
+ * ============================================================================ */
+
+struct calli_pt {
+    uint8_t x;
+    uint8_t y;
+};
+
+struct calli_stroke {
+    uint8_t start;
+    uint8_t count;
+    uint8_t is_dot;
+};
+
+static const struct calli_pt hello_pts[] = {
+    /* h: graceful rising lead-in -> tall slender loop -> lush downstroke -> arch -> exit */
+    {16, 54}, {24, 46}, {34, 32}, {37, 21}, {31, 19}, {26, 28},
+    {22, 49}, {19, 73}, {20, 74},
+    {24, 62}, {31, 51}, {37, 51}, {40, 59}, {38, 70}, {42, 74},
+    /* e: diagonal sweep -> airy loop -> round belly -> exit */
+    {51, 66}, {60, 56}, {60, 49}, {54, 48}, {48, 55}, {48, 66}, {55, 74}, {64, 71},
+    /* l1: tall open ascender loop -> slanted stem -> lower curve */
+    {72, 56}, {80, 35}, {83, 21}, {77, 19}, {71, 28}, {68, 49}, {67, 68}, {73, 74}, {81, 71},
+    /* l2: parallel tall open ascender loop -> slanted stem -> lower curve */
+    {89, 56}, {97, 35}, {100, 21}, {94, 19}, {88, 28}, {85, 49}, {85, 68}, {91, 74}, {99, 70},
+    /* o: smooth clockwise-into-top entry -> full clean oval -> iconic ribbon exit tail */
+    {106, 59}, {112, 50}, {120, 50}, {124, 58}, {120, 71}, {111, 74},
+    {105, 66}, {108, 55}, {116, 50}, {123, 56}, {132, 58}, {139, 53},
+    /* Finishing period '.' */
+    {142, 71}, {143, 71},
+};
+
+static const struct calli_stroke hello_strokes[] = {
+    {0, 53, 0},
+    {53, 2, 1},
+};
+
+static const struct calli_pt nihao_pts[] = {
+    /* 你: 1.亻撇 (0..3) */
+    {43, 25}, {37, 39}, {30, 50}, {23, 58},
+    /* 2.亻竖 (4..6) */
+    {35, 44}, {35, 63}, {35, 82},
+    /* 3.尔上撇 (7..9) */
+    {56, 24}, {52, 35}, {45, 46},
+    /* 4.尔横钩 (10..15) */
+    {51, 36}, {63, 34}, {72, 33}, {74, 34}, {72, 37}, {68, 45},
+    /* 5.尔竖钩 (16..21) */
+    {59, 43}, {59, 63}, {59, 80}, {59, 83}, {57, 81}, {52, 76},
+    /* 6.尔左点 (22..24) */
+    {50, 56}, {47, 65}, {43, 72},
+    /* 7.尔右点 (25..27) */
+    {67, 56}, {71, 64}, {76, 72},
+    /* 好: 8.女撇点 (28..34) */
+    {97, 26}, {92, 43}, {88, 57}, {87, 60}, {90, 62}, {98, 68}, {107, 76},
+    /* 9.女撇 (35..38) */
+    {106, 43}, {101, 59}, {94, 72}, {84, 82},
+    /* 10.女提横 (39..41) */
+    {83, 52}, {96, 48}, {110, 44},
+    /* 11.子横撇 (42..47) */
+    {114, 31}, {125, 30}, {132, 30}, {134, 31}, {131, 35}, {121, 45},
+    /* 12.子弯钩 (48..54) */
+    {121, 45}, {126, 58}, {126, 72}, {124, 81}, {122, 83}, {119, 82}, {114, 77},
+    /* 13.子长横 (55..57) */
+    {108, 57}, {123, 56}, {139, 56},
+};
+
+static const struct calli_stroke nihao_strokes[] = {
+    {0, 4, 0},  {4, 3, 0},  {7, 3, 0},  {10, 6, 0}, {16, 6, 0}, {22, 3, 0}, {25, 3, 0},
+    {28, 7, 0}, {35, 4, 0}, {39, 3, 0}, {42, 6, 0}, {48, 7, 0}, {55, 3, 0},
+};
+
+static uint16_t calli_sample_pal(const uint16_t *pal, int32_t count, int32_t u_q8) {
+    int32_t u = CLAMP(u_q8, 0, 256);
+    int32_t pos = u * (count - 1);
+    int32_t idx = pos >> 8;
+    if (idx >= count - 1) {
+        return pal[count - 1];
+    }
+    return rgb565_lerp(pal[idx], pal[idx + 1], pos & 255, 256);
+}
+
+static inline int32_t catmull_rom_q4(int32_t p0, int32_t p1, int32_t p2, int32_t p3,
+                                     int32_t t, int32_t steps) {
+    /* Exact integer Catmull-Rom: returns coordinate scaled by 16 (Q4) */
+    int32_t s = steps;
+    int32_t s2 = s * s;
+    int32_t s3 = s2 * s;
+    int32_t t2 = t * t;
+    int32_t t3 = t2 * t;
+    int32_t a = 2 * p1;
+    int32_t b = (-p0 + p2);
+    int32_t c = (2 * p0 - 5 * p1 + 4 * p2 - p3);
+    int32_t d = (-p0 + 3 * p1 - 3 * p2 + p3);
+    int64_t num = (int64_t)a * s3 + (int64_t)b * t * s2 + (int64_t)c * t2 * s + (int64_t)d * t3;
+    return (int32_t)((num * 8LL) / (int64_t)s3);
+}
+
+static void draw_calli_dab(int32_t fx_q4, int32_t fy_q4, int32_t rad_q4, uint16_t col,
+                           int32_t sheen8) {
+    int32_t r_outer = rad_q4 + 34; /* +2.1 logical px soft glowing aura */
+    int32_t rx_i = (r_outer + 15) >> 4;
+    int32_t cx_i = fx_q4 >> 4;
+    int32_t cy_i = fy_q4 >> 4;
+    int32_t x0 = MAX(0, cx_i - rx_i);
+    int32_t x1 = MIN(SPLASH_W - 1, cx_i + rx_i);
+    int32_t y0 = MAX(0, cy_i - rx_i);
+    int32_t y1 = MIN(SPLASH_H - 1, cy_i + rx_i);
+
+    int32_t r_core = (rad_q4 * 9) >> 4;
+    int32_t r_core2 = r_core * r_core;
+    int32_t r_mid2 = rad_q4 * rad_q4;
+    int32_t r_aa = rad_q4 + 17;
+    int32_t r_aa2 = r_aa * r_aa;
+    int32_t r_out2 = r_outer * r_outer;
+
+    uint16_t core_col = rgb565_lerp(col, RGB565(0xFF, 0xFF, 0xFF), 3 + ((sheen8 * 5) >> 3), 8);
+    uint16_t body_col = (sheen8 > 0) ? rgb565_lerp(col, RGB565(0xFF, 0xFF, 0xFF), sheen8 >> 1, 8) : col;
+
+    for (int32_t y = y0; y <= y1; y++) {
+        int32_t dy = (y << 4) - fy_q4;
+        int32_t dy2 = dy * dy;
+        for (int32_t x = x0; x <= x1; x++) {
+            int32_t dx = (x << 4) - fx_q4;
+            int32_t d2 = dx * dx + dy2;
+            if (d2 <= r_core2) {
+                stage_fb[y * SPLASH_W + x] = core_col;
+            } else if (d2 <= r_mid2) {
+                stage_fb[y * SPLASH_W + x] = body_col;
+            } else if (d2 <= r_aa2) {
+                int32_t a = 5 - ((d2 - r_mid2) * 4) / MAX(1, r_aa2 - r_mid2);
+                px_blend(x, y, body_col, CLAMP(a, 1, 6));
+            } else if (d2 <= r_out2) {
+                int32_t a = 2 - ((d2 - r_aa2) * 2) / MAX(1, r_out2 - r_aa2);
+                if (a > 0) {
+                    px_blend(x, y, col, a);
+                }
+            }
+        }
+    }
+}
+
 void sofle_art_render_wake_splash(const struct sofle_art_splash_ctx *ctx) {
-    const uint16_t c_ink = RGB565(0x18, 0x1A, 0x1E);
-    const uint16_t c_wht = RGB565(0xF8, 0xF5, 0xEB);
-    const uint16_t c_bg = RGB565(0xE9, 0xE5, 0xD5);
-    const uint16_t c_shd = RGB565(0x9A, 0x94, 0x84);
-    const uint16_t c_crt = RGB565(0xD8, 0xE8, 0xEC);
-    const uint16_t c_glass = RGB565(0x08, 0x0D, 0x16);
-    const uint16_t c_cyn = RGB565(0x38, 0xBD, 0xF8);
-    const uint16_t c_grn = RGB565(0x34, 0xD3, 0x99);
-    const uint16_t c_amb = RGB565(0xFB, 0xBF, 0x24);
-    const uint16_t c_blk = RGB565(0x06, 0x08, 0x0E);
-    const uint16_t rb[6] = {
-        RGB565(0x61, 0xBB, 0x46), RGB565(0xFD, 0xB8, 0x27), RGB565(0xF5, 0x82, 0x1F),
-        RGB565(0xE0, 0x3A, 0x3E), RGB565(0x96, 0x3D, 0x97), RGB565(0x00, 0x9D, 0xDC),
-    };
+    fb_w = SPLASH_W;
+    fb_clip_h = SPLASH_H;
 
     int64_t elapsed = (ctx->elapsed_ms < 0) ? 0 : ctx->elapsed_ms;
-    uint32_t anim_f = (uint32_t)(elapsed / 64LL);
+    int64_t draw_dur = (ctx->total_ms > 500) ? (ctx->total_ms - 510) : 1020; /* ~1140 ms */
+    bool is_nihao = ((ctx->wake_style & 1U) != 0U);
 
-    /* Phase 1 (0..200 ms): Macintosh CRT horizontal phosphor beam snapping open vertically */
-    if (elapsed < 200) {
-        px_clear_wh(c_blk, SPLASH_W, SPLASH_H);
-        int32_t half_h = (int32_t)((elapsed * 56LL) / 200);
-        if (half_h < 1) half_h = 1;
-        int32_t y_top = 60 - half_h;
-        int32_t y_bot = 60 + half_h;
-        if (y_top < 2) y_top = 2;
-        if (y_bot > 117) y_bot = 117;
+    /* 1. Velvety Apple Dark Obsidian + Soft Shifting Aurora Bokeh Backdrop */
+    int32_t bloom_q8 = (int32_t)CLAMP((elapsed * 256LL) / 260LL, 0LL, 256LL);
+    int32_t drift_a = (int32_t)((elapsed * 128LL) / MAX(1LL, ctx->total_ms)) & 255;
+    int32_t ox1 = 44 + ((sin256(drift_a) * 14) >> 7);
+    int32_t oy1 = 42 + ((cos256(drift_a) * 8) >> 7);
+    int32_t ox2 = 116 - ((sin256(drift_a) * 12) >> 7);
+    int32_t oy2 = 62 - ((cos256(drift_a) * 8) >> 7);
+    const int32_t ox3 = 80, oy3 = 50;
 
-        px_hline(0, y_top, SPLASH_W, c_cyn);
-        px_hline(0, y_bot, SPLASH_W, c_cyn);
-        if (half_h <= 10) {
-            px_rect(6, y_top, SPLASH_W - 12, y_bot - y_top + 1, c_wht);
+    int32_t c1r = is_nihao ? 14 : 78,  c1g = is_nihao ? 80 : 22, c1b = is_nihao ? 106 : 102;
+    int32_t c2r = is_nihao ? 20 : 16,  c2g = is_nihao ? 96 : 82, c2b = is_nihao ? 72 : 126;
+    int32_t c3r = is_nihao ? 102 : 124, c3g = is_nihao ? 36 : 30, c3b = is_nihao ? 92 : 70;
+
+    for (int32_t y = 0; y < SPLASH_H; y++) {
+        uint16_t *row = &stage_fb[y * SPLASH_W];
+        int32_t base_b = 18 + (y >> 4);
+        int32_t dy1 = y - oy1, dy2 = y - oy2, dy3 = y - oy3;
+        int32_t dy1_2 = dy1 * dy1, dy2_2 = dy2 * dy2, dy3_2 = dy3 * dy3;
+        for (int32_t x = 0; x < SPLASH_W; x++) {
+            int32_t r = 7, g = 10, b = base_b;
+            int32_t dx1 = x - ox1;
+            int32_t d1 = dx1 * dx1 + dy1_2;
+            if (d1 < 3600) {
+                int32_t w = (3600 - d1) >> 5; /* 0..112 */
+                int32_t w2 = ((w * w) >> 8) * bloom_q8 >> 8; /* 0..49 */
+                r += (c1r * w2) >> 7;
+                g += (c1g * w2) >> 7;
+                b += (c1b * w2) >> 7;
+            }
+            int32_t dx2 = x - ox2;
+            int32_t d2 = dx2 * dx2 + dy2_2;
+            if (d2 < 3600) {
+                int32_t w = (3600 - d2) >> 5;
+                int32_t w2 = ((w * w) >> 8) * bloom_q8 >> 8;
+                r += (c2r * w2) >> 7;
+                g += (c2g * w2) >> 7;
+                b += (c2b * w2) >> 7;
+            }
+            int32_t dx3 = x - ox3;
+            int32_t d3 = dx3 * dx3 + dy3_2;
+            if (d3 < 2800) {
+                int32_t w = (2800 - d3) >> 5; /* 0..87 */
+                int32_t w2 = ((w * w) >> 9) * bloom_q8 >> 8; /* 0..15 */
+                r += (c3r * w2) >> 7;
+                g += (c3g * w2) >> 7;
+                b += (c3b * w2) >> 7;
+            }
+            row[x] = RGB565(MIN(255, r), MIN(255, g), MIN(255, b));
+        }
+    }
+
+    /* 2. Select Calligraphy Table & Apple Liquid-Rainbow Ink Palette */
+    static const uint16_t pal_hello[6] = {
+        RGB565(0xFF, 0x5E, 0x7E), RGB565(0xFF, 0xA5, 0x3E), RGB565(0xFF, 0xE0, 0x5C),
+        RGB565(0x34, 0xD3, 0x99), RGB565(0x38, 0xBD, 0xF8), RGB565(0xA8, 0x84, 0xFC),
+    };
+    static const uint16_t pal_nihao[5] = {
+        RGB565(0x38, 0xD6, 0xF8), RGB565(0x34, 0xD3, 0x99), RGB565(0xFD, 0xE0, 0x47),
+        RGB565(0xFB, 0x71, 0x85), RGB565(0xC0, 0x84, 0xFC),
+    };
+
+    const struct calli_pt *pts = is_nihao ? nihao_pts : hello_pts;
+    const struct calli_stroke *strokes = is_nihao ? nihao_strokes : hello_strokes;
+    int32_t n_strokes = is_nihao ? (int32_t)ARRAY_SIZE(nihao_strokes)
+                                 : (int32_t)ARRAY_SIZE(hello_strokes);
+    const uint16_t *pal = is_nihao ? pal_nihao : pal_hello;
+    int32_t pal_n = is_nihao ? 5 : 6;
+
+    /* Compute total uniform arc-sampled dabs across all strokes */
+    int32_t total_dabs = 0;
+    for (int32_t si = 0; si < n_strokes; si++) {
+        int32_t st = strokes[si].start;
+        int32_t cnt = strokes[si].count;
+        for (int32_t i = 0; i < cnt - 1; i++) {
+            int32_t dx = iabs32((int32_t)pts[st + i + 1].x - (int32_t)pts[st + i].x);
+            int32_t dy = iabs32((int32_t)pts[st + i + 1].y - (int32_t)pts[st + i].y);
+            int32_t approx = MAX(dx, dy) + (MIN(dx, dy) >> 1);
+            int32_t steps = MAX(3, approx);
+            total_dabs += steps + ((i == cnt - 2) ? 1 : 0);
+        }
+    }
+
+    /* Smooth S-curve stroke progress across [110 .. draw_dur] ms, then specular sheen sweep */
+    int32_t prog_q10 = 0;
+    if (elapsed > 90) {
+        int64_t lin = ((elapsed - 90) * 1024LL) / MAX(1LL, draw_dur - 90);
+        prog_q10 = (int32_t)CLAMP(lin, 0LL, 1024LL);
+    }
+    int32_t max_dabs = (total_dabs * prog_q10) >> 10;
+    if (elapsed > 90 && max_dabs < 1) {
+        max_dabs = 1;
+    }
+
+    /* Diagonal white specular sheen sweeps across completed calligraphy after drawing finishes */
+    int32_t sheen_x = -999;
+    if (elapsed >= draw_dur) {
+        int64_t sh_t = elapsed - draw_dur;
+        sheen_x = -12 + (int32_t)((sh_t * 176LL) / 280LL);
+    }
+
+    int32_t base_r_q4 = is_nihao ? 23 : 24; /* 1.44 .. 1.50 logical px */
+    int32_t down_k_q4 = is_nihao ? 10 : 12; /* lush downstroke swell */
+
+    int32_t dab_idx = 0;
+    int32_t tip_x_q4 = -1, tip_y_q4 = -1;
+
+    for (int32_t si = 0; si < n_strokes && dab_idx < max_dabs; si++) {
+        int32_t st = strokes[si].start;
+        int32_t cnt = strokes[si].count;
+        bool is_dot = (strokes[si].is_dot != 0U);
+
+        /* Count samples in this stroke for natural entry/exit pressure taper */
+        int32_t stroke_dabs = 0;
+        for (int32_t i = 0; i < cnt - 1; i++) {
+            int32_t dx = iabs32((int32_t)pts[st + i + 1].x - (int32_t)pts[st + i].x);
+            int32_t dy = iabs32((int32_t)pts[st + i + 1].y - (int32_t)pts[st + i].y);
+            int32_t approx = MAX(dx, dy) + (MIN(dx, dy) >> 1);
+            stroke_dabs += MAX(3, approx) + ((i == cnt - 2) ? 1 : 0);
+        }
+
+        int32_t local_idx = 0;
+        int32_t prev_x_q4 = (int32_t)pts[st].x << 4;
+        int32_t prev_y_q4 = (int32_t)pts[st].y << 4;
+
+        for (int32_t i = 0; i < cnt - 1 && dab_idx < max_dabs; i++) {
+            int32_t i0 = st + MAX(0, i - 1);
+            int32_t i1 = st + i;
+            int32_t i2 = st + i + 1;
+            int32_t i3 = st + MIN(cnt - 1, i + 2);
+            int32_t dx = iabs32((int32_t)pts[i2].x - (int32_t)pts[i1].x);
+            int32_t dy = iabs32((int32_t)pts[i2].y - (int32_t)pts[i1].y);
+            int32_t approx = MAX(dx, dy) + (MIN(dx, dy) >> 1);
+            int32_t steps = MAX(3, approx);
+            int32_t s_end = steps + ((i == cnt - 2) ? 1 : 0);
+
+            for (int32_t s = 0; s < s_end && dab_idx < max_dabs; s++) {
+                int32_t fx_q4 = catmull_rom_q4(pts[i0].x, pts[i1].x, pts[i2].x, pts[i3].x, s, steps);
+                int32_t fy_q4 = catmull_rom_q4(pts[i0].y, pts[i1].y, pts[i2].y, pts[i3].y, s, steps);
+
+                int32_t ddx = fx_q4 - prev_x_q4;
+                int32_t ddy = fy_q4 - prev_y_q4;
+                int32_t mag = MAX(1, MAX(iabs32(ddx), iabs32(ddy)) + (MIN(iabs32(ddx), iabs32(ddy)) >> 1));
+                int32_t down_q8 = (ddy > 0) ? ((ddy << 8) / mag) : 0;
+
+                int32_t u_glob_q8 = (dab_idx << 8) / MAX(1, total_dabs - 1);
+                uint16_t col = calli_sample_pal(pal, pal_n, u_glob_q8);
+
+                int32_t rad_q4;
+                if (is_dot) {
+                    rad_q4 = 34; /* 2.12 logical px dot */
+                } else {
+                    int32_t u_loc_q8 = (local_idx << 8) / MAX(1, stroke_dabs - 1);
+                    int32_t taper_q8 = 256;
+                    if (u_loc_q8 < 22) {
+                        taper_q8 = 200 + (u_loc_q8 * 56) / 22;
+                    } else if (u_loc_q8 > 210) {
+                        taper_q8 = 256 - ((u_loc_q8 - 210) * 108) / 46;
+                    }
+                    int32_t r_raw = base_r_q4 + ((down_k_q4 * down_q8) >> 8);
+                    rad_q4 = (r_raw * taper_q8) >> 8;
+                }
+
+                int32_t sheen8 = 0;
+                if (sheen_x > -500) {
+                    int32_t diag = (fx_q4 >> 4) - ((fy_q4 >> 4) / 3);
+                    int32_t ds = iabs32(diag - sheen_x);
+                    if (ds < 14) {
+                        sheen8 = ((14 - ds) * 8) / 14;
+                    }
+                }
+
+                draw_calli_dab(fx_q4, fy_q4, rad_q4, col, sheen8);
+                tip_x_q4 = fx_q4;
+                tip_y_q4 = fy_q4;
+                prev_x_q4 = fx_q4;
+                prev_y_q4 = fy_q4;
+                local_idx++;
+                dab_idx++;
+            }
+        }
+    }
+
+    /* 3. Live Glowing White-Hot Stylus Nib + 4-Point Cross Sparkle while drawing */
+    if (prog_q10 > 0 && prog_q10 < 1018 && tip_x_q4 >= 0) {
+        draw_calli_dab(tip_x_q4, tip_y_q4, 28, RGB565(0xFF, 0xFF, 0xFF), 8);
+        int32_t tx = tip_x_q4 >> 4;
+        int32_t ty = tip_y_q4 >> 4;
+        for (int32_t k = -5; k <= 5; k++) {
+            int32_t a = 7 - iabs32(k);
+            if (a > 0) {
+                px_blend(tx + k, ty, RGB565(0xFF, 0xFF, 0xFF), a);
+                px_blend(tx, ty + k, RGB565(0xFF, 0xFF, 0xFF), a);
+            }
+        }
+    }
+
+    /* 4. Minimal Apple Wake Status Strip (fades in subtly at bottom, zero clutter!) */
+    if (elapsed >= 280) {
+        int32_t fa = (int32_t)CLAMP(((elapsed - 280) * 8LL) / 360LL, 1LL, 8LL);
+        uint16_t c_sub = rgb565_lerp(RGB565(0x10, 0x16, 0x26), RGB565(0x94, 0xA3, 0xB8), fa, 8);
+        uint16_t c_acc = rgb565_lerp(RGB565(0x10, 0x16, 0x26),
+                                     ctx->is_usb_transport ? RGB565(0x38, 0xBD, 0xF8)
+                                                           : RGB565(0x60, 0xA5, 0xFA),
+                                     fa, 8);
+
+        /* Whisper-subtle top-left link indicator & top-right SOFLE MAC signature */
+        px_circle_fill(10, 9, 2, c_acc);
+        char tr[8];
+        if (ctx->is_usb_transport) {
+            snprintf(tr, sizeof(tr), "USB");
         } else {
-            if (anim_f & 1U) {
-                px_hline(12, y_top + 2, SPLASH_W - 24, c_wht);
-                px_hline(12, y_bot - 2, SPLASH_W - 24, c_wht);
-            }
-            const char *wt = "SOFLE MAC // WAKE";
-            int32_t wtw = px_text_w(wt);
-            px_text((SPLASH_W - wtw) / 2, 57, wt, c_wht);
+            snprintf(tr, sizeof(tr), "BT%u", (unsigned)(ctx->bt_profile + 1U));
         }
-        return;
-    }
+        px_text(16, 7, tr, c_sub);
+        const char *sig = "SOFLE MAC";
+        px_text(SPLASH_W - 8 - px_text_w(sig), 7, sig, c_sub);
 
-    /* Phase 2 (200..820 ms): Classic Macintosh Wake Dialog + Live Target OLED Reticles */
-    draw_mac_splash_backdrop(ctx, ctx->usb_powered ? "USB" : "BAT");
-
-    const int32_t wx = 8, wy = 14, ww = 144, wh = 100;
-    px_rect(wx + 2, wy + 2, ww, wh, c_ink);
-    px_rect(wx, wy, ww, wh, c_wht);
-    px_rect_outline(wx, wy, ww, wh, c_ink);
-
-    for (int32_t py = wy + 2; py <= wy + 8; py += 2) {
-        px_hline(wx + 2, py, ww - 4, c_ink);
-    }
-    px_rect(wx + 4, wy + 2, 7, 7, c_wht);
-    px_rect_outline(wx + 5, wy + 3, 5, 5, c_ink);
-    const char *title = "SOFLE MAC // WAKE";
-    int32_t tw = px_text_w(title);
-    int32_t tx = wx + (ww - tw) / 2;
-    px_rect(tx - 3, wy + 1, tw + 6, 9, c_wht);
-    px_text(tx, wy + 3, title, c_ink);
-    px_hline(wx, wy + 10, ww, c_ink);
-
-    for (int32_t xx = 0; xx < ww - 2; xx++) {
-        int32_t seg = (xx * 6) / (ww - 2);
-        if (seg > 5) seg = 5;
-        px_vline(wx + 1 + xx, wy + 11, 2, rb[seg]);
-    }
-
-    /* Left & Right Target OLED Reticle Previews (showing live active kbd_page_l & kbd_page_r) */
-    uint8_t pages[2] = {
-        (uint8_t)(ctx->kbd_page_l % SOFLE_OLED_PAGE_COUNT),
-        (uint8_t)(ctx->kbd_page_r % SOFLE_OLED_PAGE_COUNT),
-    };
-    for (int32_t side = 0; side < 2; side++) {
-        int32_t cx = (side == 0) ? 13 : 113;
-        int32_t cy = 30;
-        uint16_t ac = (side == 0) ? c_cyn : c_grn;
-
-        px_rect(cx, cy, 34, 43, c_glass);
-        px_rect_outline(cx, cy, 34, 43, c_ink);
-        /* 4 Corner L-Brackets */
-        for (int32_t k = 0; k < 5; k++) {
-            px_set(cx + 1 + k, cy + 1, ac);
-            px_set(cx + 1, cy + 1 + k, ac);
-            px_set(cx + 32 - k, cy + 1, ac);
-            px_set(cx + 32, cy + 1 + k, ac);
-            px_set(cx + 1 + k, cy + 41, ac);
-            px_set(cx + 1, cy + 41 - k, ac);
-            px_set(cx + 32 - k, cy + 41, ac);
-            px_set(cx + 32, cy + 41 - k, ac);
+        /* Centered battery readout (Y=100) */
+        char lstr[8], rstr[8], fbuf[36];
+        if (ctx->half_usb_l) {
+            snprintf(lstr, sizeof(lstr), "CHG");
+        } else if (ctx->batt_l_valid) {
+            snprintf(lstr, sizeof(lstr), "%u%%", (unsigned)ctx->batt_l);
+        } else {
+            snprintf(lstr, sizeof(lstr), "--");
         }
-        draw_splash_oled_thumb_24x24(cx + 5, cy + 4, pages[side], anim_f, cx + 2, cx + 32);
+        if (ctx->half_usb_r) {
+            snprintf(rstr, sizeof(rstr), "CHG");
+        } else if (ctx->batt_r_valid) {
+            snprintf(rstr, sizeof(rstr), "%u%%", (unsigned)ctx->batt_r);
+        } else {
+            snprintf(rstr, sizeof(rstr), "--");
+        }
+        snprintf(fbuf, sizeof(fbuf), "D%u%%  L%s  R%s", (unsigned)ctx->batt_dongle, lstr, rstr);
+        int32_t fw = px_text_w(fbuf);
+        px_text((SPLASH_W - fw) / 2, 100, fbuf, c_sub);
 
-        char plbl[10];
-        snprintf(plbl, sizeof(plbl), "%c:%s", (side == 0) ? 'L' : 'R',
-                 splash_oled_short[pages[side]]);
-        int32_t lw = px_text_w(plbl);
-        px_text(cx + (34 - lw) / 2, cy + 33, plbl, ac);
-    }
-
-    /* Center Lightning Bolt + Happy Mac + Mini Sofle Wing Emblem */
-    static const char *const bolt[10] = {
-        ".....####.",
-        "....####..",
-        "...####...",
-        "..######..",
-        ".########.",
-        ".....###..",
-        "....###...",
-        "...###....",
-        "..##......",
-        ".#........",
-    };
-    for (int32_t r = 0; r < 10; r++) {
-        for (int32_t c = 0; bolt[r][c] != '\0'; c++) {
-            if (bolt[r][c] == '#') {
-                px_set(58 + c, 32 + r, c_amb);
-            }
+        /* Sleek 80px centered Apple rainbow progress hairline (Y=111) */
+        const int32_t bx = 40, bw = 80, by = 111;
+        px_hline(bx, by, bw, RGB565(0x1E, 0x29, 0x3B));
+        int32_t fill_w = (bw * prog_q10) >> 10;
+        for (int32_t x = 0; x < fill_w; x++) {
+            uint16_t bc = calli_sample_pal(pal, pal_n, (x << 8) / bw);
+            px_set(bx + x, by, bc);
+            px_blend(bx + x, by - 1, bc, 2);
+            px_blend(bx + x, by + 1, bc, 2);
         }
     }
-    uint16_t cm[128];
-    cmap_init(cm);
-    cm['K'] = c_ink; cm['W'] = c_bg; cm['P'] = c_crt; cm['S'] = c_shd;
-    px_blit(84, 30, SPR_HAPPY_MAC, ARRAY_SIZE(SPR_HAPPY_MAC), cm, false);
-
-    /* Compact glowing Sofle split emblem centered below (x=52..107, y=50..72) */
-    px_rect(52, 50, 56, 23, c_glass);
-    px_rect_outline(52, 50, 56, 23, c_ink);
-    static const int8_t mstag[4] = {2, 1, 0, 1};
-    for (int32_t c = 0; c < 4; c++) {
-        px_rect(55 + c * 3, 52 + mstag[c], 2, 7, c_cyn);
-        px_rect(103 - c * 3, 52 + mstag[c], 2, 7, c_grn);
-    }
-    px_rect(68, 52, 3, 8, RGB565(0x04, 0x08, 0x0E));
-    px_rect_outline(68, 52, 3, 8, c_cyn);
-    px_rect(89, 52, 3, 8, RGB565(0x04, 0x08, 0x0E));
-    px_rect_outline(89, 52, 3, 8, c_grn);
-    px_rect(76, 53, 8, 8, c_wht);
-    px_rect_outline(76, 53, 8, 8, c_cyn);
-    px_rect(78, 55, 4, 3, c_glass);
-    px_text(68, 64, ">>> OK", c_amb);
-
-    /* Fast-racing 6-color Macintosh rainbow comet bar (Y=79..87) */
-    int32_t pct = (int32_t)(((elapsed - 180) * 100LL) / 640);
-    draw_mac_rainbow_progress(13, 79, 134, 9, pct, anim_f * 2U, false);
-
-    /* Live 3-device battery footer (Y=94..100) */
-    char lstr[8], rstr[8], fbuf[32];
-    if (ctx->half_usb_l) {
-        snprintf(lstr, sizeof(lstr), "CHG");
-    } else if (ctx->batt_l_valid) {
-        snprintf(lstr, sizeof(lstr), "%u%%", (unsigned)ctx->batt_l);
-    } else {
-        snprintf(lstr, sizeof(lstr), "--");
-    }
-    if (ctx->half_usb_r) {
-        snprintf(rstr, sizeof(rstr), "CHG");
-    } else if (ctx->batt_r_valid) {
-        snprintf(rstr, sizeof(rstr), "%u%%", (unsigned)ctx->batt_r);
-    } else {
-        snprintf(rstr, sizeof(rstr), "--");
-    }
-    snprintf(fbuf, sizeof(fbuf), "D%u%%  L%s  R%s", (unsigned)ctx->batt_dongle, lstr, rstr);
-    int32_t fw = px_text_w(fbuf);
-    px_text(wx + (ww - fw) / 2, 95, fbuf, c_ink);
 }
 
 /* ============================================================================

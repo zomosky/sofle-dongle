@@ -16,7 +16,7 @@
 
 ![FW 2.5.0 8 套全彩高清 1000 键打字里程碑彩蛋预览](./dongle_milestone_eggs_preview.png)
 
-> 实时像素级 GIF 动图位于 [`previews/`](./previews/)：[`dongle_3upgrades_anim.gif`](./previews/dongle_3upgrades_anim.gif)、[`dongle_unicorn_gundam_anim.gif`](./previews/dongle_unicorn_gundam_anim.gif)、[`dongle_keyfx_demo_anim.gif`](./previews/dongle_keyfx_demo_anim.gif)、[`dongle_4themes_upgraded_anim.gif`](./previews/dongle_4themes_upgraded_anim.gif)、[`dongle_themes_hd_new11_anim.gif`](./previews/dongle_themes_hd_new11_anim.gif)、[`dongle_themes_anim.gif`](./previews/dongle_themes_anim.gif)、[`dongle_boot_wake_anim.gif`](./previews/dongle_boot_wake_anim.gif)、[`dongle_milestone_eggs_anim.gif`](./previews/dongle_milestone_eggs_anim.gif)。
+> 实时像素级 GIF 动图位于 [`previews/`](./previews/)：[`dongle_wake_hello_anim.gif`](./previews/dongle_wake_hello_anim.gif)、[`dongle_3upgrades_anim.gif`](./previews/dongle_3upgrades_anim.gif)、[`dongle_unicorn_gundam_anim.gif`](./previews/dongle_unicorn_gundam_anim.gif)、[`dongle_keyfx_demo_anim.gif`](./previews/dongle_keyfx_demo_anim.gif)、[`dongle_4themes_upgraded_anim.gif`](./previews/dongle_4themes_upgraded_anim.gif)、[`dongle_themes_hd_new11_anim.gif`](./previews/dongle_themes_hd_new11_anim.gif)、[`dongle_themes_anim.gif`](./previews/dongle_themes_anim.gif)、[`dongle_boot_wake_anim.gif`](./previews/dongle_boot_wake_anim.gif)、[`dongle_milestone_eggs_anim.gif`](./previews/dongle_milestone_eggs_anim.gif)。
 
 ## 1. 硬件映射基线（Rev 2.2.1 主板）
 
@@ -39,7 +39,8 @@
   - **全三端蓝牙稳定性加固**：片内定期校准 32 kHz RC（4 s 周期、`MAX_SKIP=0`、`500 ppm`）、`BT_CTLR_XTAL_ADVANCED=n`、`+8 dBm` 发射功率、NVMC 3 ms 分片擦除、15 ms 谐波对齐连接间隔、`ZLI` 零延迟射频中断、EasyDMA TWIM + Priority 3 中断降级、低优先级队列 NVS 写盘与无锁预打包同步。
 - **Dongle 彩屏开机/唤醒过场、全局进度条与 4 大视图**：
   - **顶栏全局状态与细长通知**：顶部菜单栏实时显示 `USB/BT`、三端电量（含充电 `+`/`CHG`）、Vibe AI 并发徽标或按住态修饰键 `C/S/A/G`、`CAP` 与当前层，底部 2 px 细条全页追踪休眠/屏保进度（70% 琥珀、90% 红）；切换页/主题/灯环时在顶栏弹出细长彩色胶囊 Toast（零遮挡主画布）；
-  - **1984 经典麦金塔开机（`3.6 s`）与浅睡唤醒（`1.05 s`）过场**：以 System 1.0 点阵桌面、6 色苹果菜单栏与 `WELCOME TO SOFLE MAC` 经典启动窗为底图，与左右键盘同步播放 20 套 OLED 主题 24×24 彩色缩略图胶片（左 `01–10`、右 `11–20`）、中央 Happy Mac 与发光迷你 Sofle 分体套件缩略图、6 色苹果彩虹进度条及扫描线/CRT 光圈转场；按 `K4` 切页或收到高优 Vibe `WAIT/ERR` 立即打断进入主界面；
+  - **1984 经典麦金塔冷开机（`3.6 s`）与仿 Apple 手写快速唤醒（`1.65 s`）**：冷开机保留 System 1.0 点阵桌面、6 色苹果菜单栏与 `WELCOME TO SOFLE MAC` 经典启动窗（同步 20 套 OLED 缩略图胶片 + 迷你 Sofle + 6 色彩虹进度条）；浅睡快速唤醒升级为 **仿 Apple 开机/新系统液态虹彩手写动画**，每次唤醒交替实时绘制英文连写 `hello.` 与中文行楷笔顺 `你好`（压感毛笔 + 发光笔尖星芒 + 斜向扫光 + 极简电量进度细线 + `230 ms` CRT 光圈切入主界面），9 颗灯环同步环扫同色系流光；
+  - **9 颗 `SK6812MINI-E` 彩虹环与键盘同源指示/代表灯效**：与 Sofle 键盘统一状态色语——`CAPS` 开启时压暗背景并点亮顶部三灯 + 麦金塔铭牌玫瑰红呼吸灯（纯电池单灯零漏电）、切换通道/配对时 2 s 空间槽位灯（`USB` 暖白 / `BT` 已连翠绿 / 重连慢闪冰蓝 / 待配对快闪青紫）+ 断连持续徽标提醒、`Layer 1/2/3`（青/琥珀/紫）层指示、打字微光增强，并新增默认 **`THEME`（代表主题联动灯效）** 模式（自动跟随 Page 1 当前主题配色与形态如独角兽红/蓝/绿/金，非 Page 1 同步键盘 RGB 色相；`SW2+SW3` 切换 `THEME / OFF / RAINBOW / MAC84 / COMET / BREATHE`）；
   - **8 套全彩高清 1000 键打字里程碑彩蛋（`7.0 s`，与左右 OLED 实时同步 + 灯环主题脉冲）**：每敲满 1,000 键自动触发（也支持 `OLED_EGG` 与 `BASE` 层全部 9 组彩蛋组合键手动点播），复用全屏 `160×120`（2× 满屏 `320×240`）RGB565 画布搭配原生 `320×240` 抗锯齿毛玻璃里程碑 HUD 与底部倒计时条，呈现跨年海湾烟花倒影、超级单体龙卷风闪电、双程星际巨龙吐息、四幕飞碟劫持影院、炽焰流星雨陨石撞击、重型火箭级间分离、月夜深海巨鲸双跃、黑洞坍缩超新星脉冲星；
   - **Page 0 · DASH 实时仪表盘**：大字 WPM + 峰值 + 开机时长 + 背光、持久化累计按键、键盘 RGB 详情/档位、24 柱 WPM 波形及 Dongle 主题 / 键盘 OLED / 休眠三进度条；
   - **Page 1 · 22 套全彩高清舞台主题 + 底部 OLED 同源遥测与三进度条**：
@@ -54,7 +55,7 @@
 
 | 固件文件 | 刷入目标 | 体积 | 说明 |
 | :--- | :--- | :---: | :--- |
-| `sofle_v21_dongle_studio.uf2` | **Sofle-Dongle 接收器** | `1.3 MB` | Central 主机 + FW 2.5.0（Flash `82.55%` / RAM `83.99%`）：22 套全彩高清主题 + RX-0 三机体本体/变形/神圣结晶 + 全主题实时按键反馈 + OLED 同源遥测/三进度条/`RAND/SEQ/LOCK` 轮播 + 4 组机身组合键 + 9 灯环 + 双通道 Vibe + BLE 稳定性加固 + ZMK Studio |
+| `sofle_v21_dongle_studio.uf2` | **Sofle-Dongle 接收器** | `1.3 MB` | Central 主机 + FW 2.5.0（Flash `83.16%` / RAM `84.04%`）：22 套全彩高清主题 + 仿 Apple `hello.`/`你好` 手写快速唤醒 + 键盘同源 `CAPS`/连接/层/`THEME` 代表灯效 + RX-0 三机体变形 + 全主题按键反馈 + OLED 同源三进度条/`RAND/SEQ/LOCK` + 9 灯环 + 双通道 Vibe + BLE 加固 + Studio |
 | `sofle_v21_left_periph.uf2` | **Sofle 左手键盘** | `724 KB` | Peripheral 从机（20 套 OLED + 开机/唤醒过场动画 + 方案 B 顶栏 + 50 FPS RGB + BLE 稳定性加固） |
 | `sofle_v21_right_periph.uf2` | **Sofle 右手键盘** | `724 KB` | Peripheral 从机（20 套 OLED + 开机/唤醒过场动画 + 方案 B 顶栏 + 50 FPS RGB + BLE 稳定性加固） |
 | `sofle_v21_settings_reset.uf2` | **首次配对前清槽用** | `103 KB` | 三台主控首次 1 拖 2 配对前先刷此固件清空旧蓝牙绑定 |

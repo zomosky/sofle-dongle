@@ -146,8 +146,9 @@ enum sofle_dongle_ring_mode {
     SOFLE_RING_MAC84 = 1,   /* Classic 1984 6-color Apple Macintosh rainbow shimmer */
     SOFLE_RING_COMET = 2,   /* Smooth orbiting cyan-violet perimeter comet */
     SOFLE_RING_BREATHE = 3, /* Warm Macintosh-cream & pastel halo breathing */
-    SOFLE_RING_OFF = 4,     /* Ambient ring OFF (AO3401A hardware cutoff = 0.000 mA) */
-    SOFLE_RING_MODE_COUNT = 5,
+    SOFLE_RING_THEME = 4,   /* Representative active screen theme / keyboard RGB aura */
+    SOFLE_RING_OFF = 5,     /* Ambient ring OFF (AO3401A hardware cutoff = 0.000 mA) */
+    SOFLE_RING_MODE_COUNT = 6,
 };
 
 enum sofle_milestone_egg {
@@ -201,6 +202,9 @@ void sofle_dongle_vibe_get_snapshot(struct sofle_vibe_snapshot *out);
 void sofle_dongle_led_key_pulse(uint8_t key_idx);
 void sofle_dongle_led_notify_pulse(uint8_t r, uint8_t g, uint8_t b, uint32_t duration_ms);
 void sofle_dongle_led_channel_pulse(bool is_usb, uint8_t bt_profile, bool connected);
+void sofle_dongle_led_wake_sweep(uint8_t wake_style, uint32_t duration_ms);
+void sofle_dongle_led_set_theme_hint(uint8_t theme_id, uint32_t accent_rgb24,
+                                     uint32_t border_rgb24, bool on_pet_page);
 bool sofle_dongle_led_toggle_ring(void);
 uint8_t sofle_dongle_led_next_mode(void);
 void sofle_dongle_led_set_ring_mode(uint8_t mode);
@@ -269,6 +273,7 @@ struct sofle_art_splash_ctx {
     bool is_usb_transport;
     uint8_t bt_profile;
     bool bt_connected;
+    uint8_t wake_style; /* 0 = Apple cursive "hello.", 1 = Apple calligraphy "你好" */
 };
 
 struct sofle_art_egg_ctx {

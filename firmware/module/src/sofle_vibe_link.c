@@ -394,7 +394,7 @@ static void handle_vibe_command(char *line, bool from_ble) {
         return;
     }
 
-    /* 4. RING|<RAINBOW|MAC84|COMET|BREATHE|OFF|TOG> */
+    /* 4. RING|<RAINBOW|MAC84|COMET|BREATHE|THEME|OFF|TOG> */
     if (strcmp(cmd, "RING") == 0 && nf >= 2) {
         if (strcmp(f[1], "TOG") == 0) {
             bool on = sofle_dongle_led_toggle_ring();
@@ -408,6 +408,8 @@ static void handle_vibe_command(char *line, bool from_ble) {
             mode = SOFLE_RING_COMET;
         } else if (strcmp(f[1], "BREATHE") == 0) {
             mode = SOFLE_RING_BREATHE;
+        } else if (strcmp(f[1], "THEME") == 0 || strcmp(f[1], "SYNC") == 0) {
+            mode = SOFLE_RING_THEME;
         } else if (strcmp(f[1], "OFF") == 0) {
             mode = SOFLE_RING_OFF;
         }

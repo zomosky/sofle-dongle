@@ -39,14 +39,19 @@
 #include <dt-bindings/zmk/hid_indicators.h>
 #include <zmk/activity.h>
 #include <zmk/battery.h>
+#if IS_ENABLED(CONFIG_ZMK_BLE)
 #include <zmk/ble.h>
+#include <zmk/events/ble_active_profile_changed.h>
+#endif
 #include <zmk/endpoints.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/activity_state_changed.h>
 #include <zmk/events/battery_state_changed.h>
-#include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/hid_indicators_changed.h>
+#include <zmk/events/layer_state_changed.h>
+#include <zmk/events/position_state_changed.h>
+#include <zmk/keymap.h>
 #if IS_ENABLED(CONFIG_USB_DEVICE_STACK)
 #include <zmk/events/usb_conn_state_changed.h>
 #include <zmk/usb.h>
@@ -58,9 +63,35 @@
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
-#define DLED_TICK_MS     40U  /* 25 FPS smooth rainbow / comet animation on USB */
-#define DLED_BAT_TICK_MS 100U /* 10 FPS low-power beacon cadence on pure battery */
-#define DLED_BAT_STATUS_IDX 5 /* LED6: Front-left Macintosh badge single-LED indicator */
+static const char *const ring_mode_names[SOFLE_RING_MODE_COUNT] = {
+    "RAINBOW", "MAC84", "COMET", "BREATHE", "THEME", "OFF",
+};
+
+const char *sofle_dongle_ring_mode_name(uint8_t mode) {
+    return (mode < SOFLE_RING_MODE_COUNT) ? ring_mode_names[mode] : "OFF";
+}
+
+static const char *default_vibe_title(enum sofle_vibe_state state) {
+    switch (state) {
+    case SOFLE_VIBE_VOICE:
+        return "VOICE ON";
+    case SOFLE_VIBE_THINKING:
+        return "THINKING";
+    case SOFLE_VIBE_WAITING:
+        return "APPROVE?";
+    case SOFLE_VIBE_DONE:
+        return "DONE!";
+    case SOFLE_VIBE_ERROR:
+        return "ERROR!";
+    default:
+        return "READY";
+    }
+}
+
+#define DLED_TICK_MS        40U  /* 25 FPS smooth rainbow / comet animation on USB */
+#define DLED_BAT_TICK_MS    100U /* 10 FPS low-power beacon cadence on pure battery */
+#define DLED_BAT_STATUS_IDX 5    /* LED6: Front-left Macintosh badge single-LED indicator */
+#define DLED_CH_MAX_MA      18U  /* SK6812MINI-E: 18 mA/ch */
 
 #define HAS_RING_STRIP DT_NODE_EXISTS(DT_NODELABEL(dongle_led_strip))
 #define HAS_PWR_GATE   DT_NODE_EXISTS(DT_NODELABEL(rgb_pwr_gate))
@@ -99,8 +130,22 @@ static const struct led_rgb mac84_palette[6] = {
     {.r = 0,   .g = 157, .b = 220}, /* Apple Blue */
 };
 
-static const char *const ring_mode_names[SOFLE_RING_MODE_COUNT] = {
-    "RAINBOW", "MAC84", "COMET", "BREATHE", "OFF",
+/* Apple Quick-Wake liquid-rainbow palettes matching "hello." (0) & "你好" (1) */
+static const struct led_rgb hello_wake_pal[6] = {
+    {.r = 255, .g = 94,  .b = 126}, /* Coral Rose */
+    {.r = 255, .g = 165, .b = 62},  /* Tangerine */
+    {.r = 255, .g = 224, .b = 92},  /* Apple Gold */
+    {.r = 52,  .g = 211, .b = 153}, /* Mint Emerald */
+    {.r = 56,  .g = 189, .b = 248}, /* Electric Sky */
+    {.r = 168, .g = 132, .b = 252}, /* Lavender */
+};
+
+static const struct led_rgb nihao_wake_pal[5] = {
+    {.r = 56,  .g = 214, .b = 248}, /* Luminous Cyan */
+    {.r = 52,  .g = 211, .b = 153}, /* Jade Emerald */
+    {.r = 253, .g = 224, .b = 71},  /* Warm Gold */
+    {.r = 251, .g = 113, .b = 133}, /* Blossom Coral */
+    {.r = 192, .g = 132, .b = 252}, /* Silk Violet */
 };
 
 struct dongle_led_state {
@@ -108,13 +153,32 @@ struct dongle_led_state {
     bool deep_sleep;
     bool usb_powered;
     bool caps_on;
+    int64_t caps_flash_until_ms;
     uint8_t battery_pct;
 
-    /* 9-LED Rainbow Ring ambient control */
+    /* Live host connection & layer state (1:1 color language w/ Sofle keyboard RGB!) */
+    bool is_usb_transport;
+    uint8_t bt_profile;
+    bool bt_connected;
+    bool bt_bonded;
+    uint8_t active_layer;
+    int64_t dev_ind_until_ms;
+    int64_t typing_until_ms;
+
+    /* 9-LED Rainbow Ring ambient control + representative theme sync */
     bool ring_usb_enabled;
     bool ring_bat_enabled;
     uint8_t ring_mode; /* enum sofle_dongle_ring_mode */
     uint8_t last_on_mode;
+    uint8_t theme_id;
+    struct led_rgb theme_accent;
+    struct led_rgb theme_border;
+    bool theme_on_pet;
+
+    /* Synchronized Boot / Apple Quick-Wake ("hello." / "你好") rainbow halo sweep */
+    uint8_t wake_style;
+    int64_t wake_start_ms;
+    int64_t wake_until_ms;
 
     /* Channel-switch sweep pulse */
     struct led_rgb ch_color;
@@ -160,7 +224,11 @@ static struct dongle_led_state dled = {
     .ring_mode = CONFIG_SOFLE_DONGLE_RING_DEFAULT_MODE,
     .last_on_mode = (CONFIG_SOFLE_DONGLE_RING_DEFAULT_MODE != SOFLE_RING_OFF)
                         ? CONFIG_SOFLE_DONGLE_RING_DEFAULT_MODE
-                        : SOFLE_RING_RAINBOW,
+                        : SOFLE_RING_THEME,
+    .is_usb_transport = true,
+    .theme_accent = {.r = 56, .g = 189, .b = 248},
+    .theme_border = {.r = 48, .g = 90, .b = 160},
+    .theme_on_pet = true,
     .vibe_state = SOFLE_VIBE_IDLE,
     .vibe_agent = "LOCAL",
     .vibe_title = "READY",
@@ -243,6 +311,64 @@ static inline struct led_rgb scale_rgb(struct led_rgb c, uint8_t pct) {
     return o;
 }
 
+static inline struct led_rgb lerp_led_rgb(struct led_rgb a, struct led_rgb b, uint8_t t, uint8_t tmax) {
+    if (tmax == 0U || t == 0U) {
+        return a;
+    }
+    if (t >= tmax) {
+        return b;
+    }
+    struct led_rgb o = {
+        .r = (uint8_t)((int32_t)a.r + (((int32_t)b.r - (int32_t)a.r) * (int32_t)t) / (int32_t)tmax),
+        .g = (uint8_t)((int32_t)a.g + (((int32_t)b.g - (int32_t)a.g) * (int32_t)t) / (int32_t)tmax),
+        .b = (uint8_t)((int32_t)a.b + (((int32_t)b.b - (int32_t)a.b) * (int32_t)t) / (int32_t)tmax),
+    };
+    return o;
+}
+
+static inline struct led_rgb rgb24_to_led(uint32_t hex) {
+    struct led_rgb o = {
+        .r = (uint8_t)((hex >> 16) & 0xFFU),
+        .g = (uint8_t)((hex >> 8) & 0xFFU),
+        .b = (uint8_t)(hex & 0xFFU),
+    };
+    return o;
+}
+
+/* Keyboard-parity connection status color (identical to sofle_rgb_engine.c!) */
+static struct led_rgb conn_status_color_locked(int64_t now, bool *lit_out) {
+    *lit_out = true;
+    if (dled.is_usb_transport) {
+        return (struct led_rgb){245, 220, 165}; /* USB: solid warm Macintosh cream */
+    }
+    if (dled.bt_connected) {
+        return (struct led_rgb){0, 235, 85}; /* BT Connected: solid emerald green */
+    }
+    if (dled.bt_bonded) {
+        /* BT Bonded (reconnecting): slow ice-blue blink (350ms) */
+        if (((now / 350) % 2) != 0) {
+            *lit_out = false;
+            return (struct led_rgb){0, 0, 0};
+        }
+        return (struct led_rgb){0, 130, 255};
+    }
+    /* BT Open / Advertising (waiting to pair): fast cyan <-> magenta blink (160ms) */
+    return (((now / 160) % 2) == 0) ? (struct led_rgb){0, 235, 250}
+                                    : (struct led_rgb){230, 20, 205};
+}
+
+/* Keyboard-parity layer accent color (identical to sofle_rgb_engine.c!) */
+static struct led_rgb layer_status_color(uint8_t layer) {
+    switch (layer) {
+    case 1:
+        return (struct led_rgb){0, 230, 235}; /* Layer 1 FUNC: Cyan */
+    case 2:
+        return (struct led_rgb){255, 150, 0}; /* Layer 2 RAISE: Amber */
+    default:
+        return (struct led_rgb){215, 45, 255}; /* Layer 3+ ADJUST: Violet */
+    }
+}
+
 static bool ambient_active_locked(void) {
     if (dled.deep_sleep || dled.ring_mode == SOFLE_RING_OFF) {
         return false;
@@ -267,7 +393,16 @@ static bool dled_needs_timer_locked(int64_t now) {
     if (ambient_active_locked()) {
         return true;
     }
-    if (now < dled.ch_until_ms || now < dled.key_until_ms || now < dled.notify_until_ms) {
+    if (now < dled.wake_until_ms || now < dled.dev_ind_until_ms ||
+        now < dled.ch_until_ms || now < dled.key_until_ms ||
+        now < dled.notify_until_ms || now < dled.caps_flash_until_ms ||
+        now < dled.typing_until_ms) {
+        return true;
+    }
+    if (!dled.is_usb_transport && !dled.bt_connected) {
+        return true;
+    }
+    if (dled.caps_on && !is_bat_eco_locked()) {
         return true;
     }
     if (!dled.usb_powered && dled.battery_pct <= 15U) {
@@ -284,8 +419,9 @@ static bool dled_needs_timer_locked(int64_t now) {
 }
 
 static uint32_t dled_timer_period_locked(int64_t now) {
-    if (is_bat_eco_locked() && now >= dled.key_until_ms && now >= dled.notify_until_ms &&
-        now >= dled.ch_until_ms) {
+    if (is_bat_eco_locked() && now >= dled.wake_until_ms && now >= dled.dev_ind_until_ms &&
+        now >= dled.key_until_ms && now >= dled.notify_until_ms &&
+        now >= dled.ch_until_ms && now >= dled.caps_flash_until_ms) {
         return DLED_BAT_TICK_MS;
     }
     return DLED_TICK_MS;
@@ -359,6 +495,10 @@ static void dled_render_work_fn(struct k_work *work) {
     struct led_rgb px[RING_LEN];
     memset(px, 0, sizeof(px));
 
+    /* Fetch keyboard hub RGB telemetry BEFORE acquiring dled_lock (zero lock-order cycle) */
+    struct sofle_dongle_hub_telemetry htel;
+    sofle_dongle_get_hub_telemetry(&htel);
+
     k_mutex_lock(&dled_lock, K_FOREVER);
 
     /* Auto-expire timed Vibe states (e.g., DONE after 5s) */
@@ -387,20 +527,43 @@ static void dled_render_work_fn(struct k_work *work) {
     bool can_light = !dled.deep_sleep && (dled.awake || dled.usb_powered);
     bool bat_eco = is_bat_eco_locked();
     bool use_single_scale = false;
+    bool wake_active = (now < dled.wake_until_ms && dled.wake_until_ms > dled.wake_start_ms);
 
-    if (can_light && bat_eco) {
+    if (can_light && wake_active) {
+        /* =====================================================================
+         * SYNCHRONIZED BOOT / APPLE QUICK-WAKE ("hello." / "你好") HALO SWEEP:
+         *   Sweeps matching liquid-rainbow wave clockwise around the 9-LED ring
+         *   in lockstep with the screen handwriting, fading smoothly on exit!
+         * ===================================================================== */
+        int64_t w_el = MAX(0LL, now - dled.wake_start_ms);
+        int64_t w_tot = MAX(1LL, dled.wake_until_ms - dled.wake_start_ms);
+        int64_t w_rem = MAX(0LL, dled.wake_until_ms - now);
+        uint8_t env = (w_el < 160LL) ? (uint8_t)(20 + (w_el * 80LL) / 160LL)
+                                     : ((w_rem < 260LL) ? (uint8_t)((w_rem * 100LL) / 260LL) : 100U);
+        const struct led_rgb *wpal = (dled.wake_style == 2U)
+                                         ? mac84_palette
+                                         : ((dled.wake_style == 1U) ? nihao_wake_pal : hello_wake_pal);
+        uint8_t wpal_n = (dled.wake_style == 1U) ? 5U : 6U;
+        uint32_t head = (uint32_t)(((w_el * (int64_t)RING_LEN * 2LL) / w_tot) % RING_LEN);
+        for (int i = 0; i < RING_LEN; i++) {
+            uint32_t dist = (head + RING_LEN - (uint32_t)i) % RING_LEN;
+            uint8_t tail = (dist == 0U) ? 100U : (dist == 1U) ? 82U : (dist == 2U) ? 62U : 38U;
+            struct led_rgb c = wpal[(i + (int)(w_el / 180LL)) % wpal_n];
+            px[i] = scale_rgb(c, (uint8_t)(((uint32_t)tail * env) / 100U));
+        }
+    } else if (can_light && bat_eco) {
         /* =====================================================================
          * PURE-BATTERY ECO MODE (Unplugged from USB):
          *   1. Idle -> 0.000 mA (AO3401A power gate strictly OFF).
-         *   2. Persistent states (Vibe / Caps / Low-Batt) -> SINGLE low-brightness
-         *      LED6 (front-left Macintosh badge, index 5) at 12% cap, with AO3401A
-         *      cut off (0.000 mA) during dark gaps of periodic status beacons!
-         *   3. Keypresses (280 ms) & Notifications (1.6 s) & BT switch (900 ms) ->
-         *      brief localized front-chin flash, then immediately returns to
-         *      single-LED status or 0.000 mA.
+         *   2. Persistent states (Vibe / BLE Pairing / Caps / Layer / Low-Batt) ->
+         *      SINGLE low-brightness LED6 (front-left Macintosh badge, index 5) at 12% cap,
+         *      with AO3401A cut off (0.000 mA) during dark gaps of periodic beacons!
+         *   3. Keypresses / Notifications / Channel-switch -> brief front-chin flash,
+         *      then immediately returns to single-LED status or 0.000 mA.
          * ===================================================================== */
         bool has_transient = (now < dled.key_until_ms) || (now < dled.notify_until_ms) ||
-                             (now < dled.ch_until_ms);
+                             (now < dled.ch_until_ms) || (now < dled.dev_ind_until_ms) ||
+                             (now < dled.caps_flash_until_ms);
 
         /* A. Single-LED low-brightness status indicator on LED6 (index 5) */
         if (!has_transient && RING_LEN > DLED_BAT_STATUS_IDX) {
@@ -408,11 +571,9 @@ static void dled_render_work_fn(struct k_work *work) {
             if (dled.vibe_state != SOFLE_VIBE_IDLE) {
                 switch (dled.vibe_state) {
                 case SOFLE_VIBE_VOICE:
-                    /* Steady ultra-low cyan dot so user always sees mic live */
                     px[DLED_BAT_STATUS_IDX] = (struct led_rgb){0, 225, 235};
                     break;
                 case SOFLE_VIBE_THINKING: {
-                    /* Calm blue single-LED pulse (420 ms ON / 1980 ms 0.000 mA OFF) */
                     uint32_t ph = (uint32_t)(now % 2400U);
                     if (ph < 420U) {
                         uint8_t v = (ph < 210U) ? (uint8_t)(80U + (ph * 175U) / 210U)
@@ -423,7 +584,6 @@ static void dled_render_work_fn(struct k_work *work) {
                     break;
                 }
                 case SOFLE_VIBE_WAITING: {
-                    /* Distinct amber double-blink (400 ms total ON / 1600 ms 0.000 mA OFF) */
                     uint32_t ph = (uint32_t)(now % 2000U);
                     if ((ph < 200U) || (ph >= 320U && ph < 520U)) {
                         px[DLED_BAT_STATUS_IDX] = (struct led_rgb){255, 150, 0};
@@ -431,7 +591,6 @@ static void dled_render_work_fn(struct k_work *work) {
                     break;
                 }
                 case SOFLE_VIBE_ERROR: {
-                    /* Crisp coral-red alert blink (240 ms ON / 960 ms 0.000 mA OFF) */
                     if ((now % 1200) < 240) {
                         px[DLED_BAT_STATUS_IDX] = (struct led_rgb){255, 24, 24};
                     }
@@ -439,14 +598,24 @@ static void dled_render_work_fn(struct k_work *work) {
                 }
                 case SOFLE_VIBE_DONE:
                 default:
-                    /* DONE only flashes during initial brief notification, then 0.000 mA */
                     break;
                 }
+            } else if (!dled.is_usb_transport && !dled.bt_connected) {
+                /* Keyboard-parity BLE reconnecting / pairing beacon (250ms ON / 2150ms 0.000mA OFF) */
+                uint32_t ph = (uint32_t)(now % 2400U);
+                if (ph < 260U) {
+                    px[DLED_BAT_STATUS_IDX] = dled.bt_bonded
+                                                  ? (struct led_rgb){0, 130, 255}
+                                                  : ((ph < 130U) ? (struct led_rgb){0, 235, 250}
+                                                                 : (struct led_rgb){230, 20, 205});
+                }
             } else if (dled.caps_on) {
-                /* Steady ultra-low coral dot on LED6 while Caps Lock is active */
-                px[DLED_BAT_STATUS_IDX] = (struct led_rgb){230, 26, 36};
+                /* Steady ultra-low rose-crimson dot on LED6 while Caps Lock is active */
+                px[DLED_BAT_STATUS_IDX] = (struct led_rgb){245, 26, 40};
+            } else if (dled.active_layer > 0U) {
+                /* Keyboard-parity layer accent on LED6 while holding FUNC/RAISE/ADJUST */
+                px[DLED_BAT_STATUS_IDX] = layer_status_color(dled.active_layer);
             } else if (dled.battery_pct <= 15U && (now % 6000) < 350) {
-                /* Low-battery single-LED red heartbeat every 6s (rest 0.000 mA) */
                 px[DLED_BAT_STATUS_IDX] = (struct led_rgb){220, 0, 0};
             }
         }
@@ -461,49 +630,56 @@ static void dled_render_work_fn(struct k_work *work) {
             px[5] = c;
         }
 
+        /* B2. CAPS Rising-Edge Ignition Pulse (260 ms crisp front-badge + chin surge) */
+        if (now < dled.caps_flash_until_ms && RING_LEN >= 6) {
+            px[4] = (struct led_rgb){245, 26, 40};
+            px[5] = (struct led_rgb){255, 32, 48};
+        }
+
         /* C. Brief Keypress Flash (280 ms, single adjacent front-chin LED only) */
         if (now < dled.key_until_ms && RING_LEN >= 6) {
             static const uint8_t key_single_idx[4] = {2, 5, 3, 4};
             px[key_single_idx[dled.key_idx % 4U]] = dled.key_color;
         }
 
-        /* D. Brief Channel Switch Flash (900 ms on LED5 + LED6 only) */
-        if (now < dled.ch_until_ms && RING_LEN >= 6) {
-            bool on = (((now / 150U) % 2U) == 0U);
-            if (on) {
-                px[4] = dled.ch_color;
-                px[5] = dled.ch_color;
+        /* D. Keyboard-Parity Connection / Channel Switch Indicator (LED5 + LED6) */
+        if ((now < dled.dev_ind_until_ms || now < dled.ch_until_ms) && RING_LEN >= 6) {
+            bool lit = true;
+            struct led_rgb cc = conn_status_color_locked(now, &lit);
+            if (lit) {
+                px[4] = cc;
+                px[5] = cc;
             }
         }
     } else if (can_light) {
         /* =====================================================================
          * USB FULL-POWER MODE (or user manually unlocked battery ambient ring)
          * ===================================================================== */
+        uint8_t type_boost = (now < dled.typing_until_ms) ? 18U : 0U;
+
         /* 1. Ambient 360-deg Perimeter Ring Base Layer */
         if (ambient_active_locked()) {
             switch (dled.ring_mode) {
             case SOFLE_RING_RAINBOW: {
-                /* True independent 360-deg flowing rainbow mapped to physical angle of LED1..LED9 */
                 uint16_t base_hue = (uint16_t)((now / 22U) % 360U);
                 for (int i = 0; i < RING_LEN; i++) {
-                    uint16_t ang = (i < 9) ? ring_angle_deg[i] : (uint16_t)((i * 40U) % 360U);
+                    uint16_t ang = (i < (int)ARRAY_SIZE(ring_angle_deg))
+                                       ? ring_angle_deg[i]
+                                       : (uint16_t)((i * (360U / MAX(1, RING_LEN))) % 360U);
                     px[i] = hsv_to_rgb((base_hue + ang) % 360U, 255, 255);
                 }
                 break;
             }
             case SOFLE_RING_MAC84: {
-                /* Classic 1984 6-color Macintosh rainbow with gentle slow rotation */
                 uint32_t shift = (uint32_t)((now / 900U) % 6U);
                 uint8_t shimmer = tri_wave(now, 3200U, 72, 100);
                 for (int i = 0; i < RING_LEN; i++) {
-                    /* Map top->bottom / clockwise across the 6 iconic Apple stripes */
                     uint32_t band = ((uint32_t)i + shift) % 6U;
                     px[i] = scale_rgb(mac84_palette[band], shimmer);
                 }
                 break;
             }
             case SOFLE_RING_COMET: {
-                /* Smooth orbiting cyan-violet comet chasing clockwise around the 9-LED perimeter */
                 uint32_t head = (uint32_t)((now / 110U) % RING_LEN);
                 uint16_t hue = (uint16_t)(185U + tri_wave(now, 6000U, 0, 95));
                 for (int i = 0; i < RING_LEN; i++) {
@@ -517,11 +693,81 @@ static void dled_render_work_fn(struct k_work *work) {
                 break;
             }
             case SOFLE_RING_BREATHE: {
-                /* Warm Macintosh-cream + subtle pastel halo breathing */
                 uint8_t v = tri_wave(now, 4200U, 28, 220);
                 uint16_t h = (uint16_t)(28U + tri_wave(now, 12000U, 0, 24));
                 for (int i = 0; i < RING_LEN; i++) {
                     px[i] = hsv_to_rgb(h, 110, v);
+                }
+                break;
+            }
+            case SOFLE_RING_THEME: {
+                /* Representative Theme-Synced & Keyboard-RGB-Synced Halo! */
+                if (!dled.theme_on_pet && htel.rgb_ambient_on) {
+                    /* On DASH/STAT/VIBE pages, echo keyboard's live RGB hue & wave */
+                    uint16_t k_hue = htel.rgb_hue % 360U;
+                    uint8_t wave = tri_wave(now, 2800U, 65, 100);
+                    for (int i = 0; i < RING_LEN; i++) {
+                        uint16_t off = (uint16_t)((i * 18U + (uint32_t)(now / 45U)) % 60U);
+                        px[i] = hsv_to_rgb((k_hue + off) % 360U, 225,
+                                           (uint8_t)MIN(255U, (uint32_t)wave * 2U + 45U + type_boost));
+                    }
+                } else if (dled.theme_id == SOFLE_ART_MAC84 || dled.theme_id == SOFLE_ART_HELLO84 ||
+                           dled.theme_id == SOFLE_ART_EQ) {
+                    /* Iconic Apple 6-color Macintosh rainbow */
+                    uint32_t shift = (uint32_t)((now / 700U) % 6U);
+                    uint8_t shimmer = tri_wave(now, 2400U, 72, 100);
+                    for (int i = 0; i < RING_LEN; i++) {
+                        px[i] = scale_rgb(mac84_palette[((uint32_t)i + shift) % 6U], shimmer);
+                    }
+                } else if (dled.theme_id == SOFLE_ART_SYNTH) {
+                    /* Outrun 1984 vertical gradient: Crown=Sunset Gold, Flanks=Magenta, Chin=Cyan */
+                    uint8_t pulse = tri_wave(now, 2200U, 75, 100);
+                    for (int i = 0; i < RING_LEN; i++) {
+                        struct led_rgb c = (i == 8 || i == 0 || i == 7)
+                                               ? (struct led_rgb){255, 165, 35}
+                                               : ((i == 1 || i == 6) ? (struct led_rgb){244, 60, 175}
+                                                                     : (struct led_rgb){40, 215, 255});
+                        px[i] = scale_rgb(c, pulse);
+                    }
+                } else if (dled.theme_id == SOFLE_ART_HELIX || dled.theme_id == SOFLE_ART_CUBE) {
+                    /* Dual opposed cyan <-> rose orbiting double-helix / 4D comets */
+                    uint32_t h1 = (uint32_t)((now / 115U) % RING_LEN);
+                    uint32_t h2 = (h1 + (RING_LEN / 2U)) % RING_LEN;
+                    for (int i = 0; i < RING_LEN; i++) {
+                        uint32_t d1 = (h1 + RING_LEN - (uint32_t)i) % RING_LEN;
+                        uint32_t d2 = (h2 + RING_LEN - (uint32_t)i) % RING_LEN;
+                        if (d1 <= 2U) {
+                            px[i] = scale_rgb((struct led_rgb){56, 210, 255},
+                                              (d1 == 0U) ? 100 : (d1 == 1U ? 62 : 30));
+                        } else if (d2 <= 2U) {
+                            px[i] = scale_rgb((struct led_rgb){251, 90, 155},
+                                              (d2 == 0U) ? 100 : (d2 == 1U ? 62 : 30));
+                        } else {
+                            px[i] = (struct led_rgb){14, 24, 42};
+                        }
+                    }
+                } else if (dled.theme_id == SOFLE_ART_UNICORN) {
+                    /* RX-0 Unicorn live Psycho-Frame aura (tracks Red/Blue/Divine Green/Banshee Gold/Phenex!) */
+                    uint8_t breath = tri_wave(now, 1800U, 55, 100);
+                    uint32_t spark = (uint32_t)((now / 120U) % RING_LEN);
+                    for (int i = 0; i < RING_LEN; i++) {
+                        struct led_rgb base = lerp_led_rgb(dled.theme_border, dled.theme_accent,
+                                                           (uint8_t)(((i & 1) ? 75 : 40) + type_boost), 100);
+                        px[i] = scale_rgb(base, breath);
+                        if ((uint32_t)i == spark) {
+                            px[i] = lerp_led_rgb(dled.theme_accent, (struct led_rgb){255, 255, 255}, 45, 100);
+                        }
+                    }
+                } else {
+                    /* Representative dual-tone theme halo w/ smooth orbiting highlight */
+                    uint32_t head = (uint32_t)((now / 150U) % RING_LEN);
+                    uint8_t breath = tri_wave(now, 3000U, 58, 96);
+                    for (int i = 0; i < RING_LEN; i++) {
+                        uint32_t dist = (head + RING_LEN - (uint32_t)i) % RING_LEN;
+                        uint8_t mix = (dist == 0U) ? 100U : (dist == 1U) ? 70U : (dist == 2U) ? 45U : 20U;
+                        struct led_rgb c = lerp_led_rgb(dled.theme_border, dled.theme_accent, mix, 100);
+                        px[i] = scale_rgb(c, (uint8_t)MIN(100U, (uint32_t)breath + type_boost));
+                    }
                 }
                 break;
             }
@@ -534,7 +780,6 @@ static void dled_render_work_fn(struct k_work *work) {
         if (dled.vibe_state != SOFLE_VIBE_IDLE) {
             switch (dled.vibe_state) {
             case SOFLE_VIBE_VOICE: {
-                /* Cyan sonar breathing pulse around the entire Mini Macintosh */
                 uint8_t b = tri_wave(now, 1800U, 30, 255);
                 for (int i = 0; i < RING_LEN; i++) {
                     uint8_t local = (i >= 2 && i <= 5) ? b : (uint8_t)((b * 7U) / 10U);
@@ -543,8 +788,7 @@ static void dled_render_work_fn(struct k_work *work) {
                 break;
             }
             case SOFLE_VIBE_THINKING: {
-                /* Deep blue orbiting comet tail around all 9 LEDs */
-                uint32_t head = (uint32_t)((now / 85U) % RING_LEN);
+                uint32_t head = (uint32_t)((now / 95U) % RING_LEN);
                 for (int i = 0; i < RING_LEN; i++) {
                     uint32_t dist = (head + RING_LEN - (uint32_t)i) % RING_LEN;
                     uint8_t val = (dist == 0U) ? 255U
@@ -558,7 +802,6 @@ static void dled_render_work_fn(struct k_work *work) {
                 break;
             }
             case SOFLE_VIBE_WAITING: {
-                /* Distinct amber double-pulse every 1.4s demanding user confirmation */
                 uint32_t ph = (uint32_t)(now % 1400U);
                 bool on = (ph < 180U) || (ph >= 300U && ph < 480U);
                 struct led_rgb col = on ? (struct led_rgb){255, 145, 0}
@@ -569,7 +812,6 @@ static void dled_render_work_fn(struct k_work *work) {
                 break;
             }
             case SOFLE_VIBE_DONE: {
-                /* Emerald green celebration glow (auto-clears after 5s) */
                 uint8_t b = tri_wave(now, 1200U, 120, 240);
                 for (int i = 0; i < RING_LEN; i++) {
                     px[i] = (struct led_rgb){.r = 0, .g = b, .b = (uint8_t)(b / 4U)};
@@ -577,7 +819,6 @@ static void dled_render_work_fn(struct k_work *work) {
                 break;
             }
             case SOFLE_VIBE_ERROR: {
-                /* Fast coral-red alert flash */
                 bool on = (((now / 150U) % 2U) == 0U);
                 struct led_rgb col = on ? (struct led_rgb){255, 18, 18}
                                         : (struct led_rgb){0, 0, 0};
@@ -591,13 +832,39 @@ static void dled_render_work_fn(struct k_work *work) {
             }
         }
 
-        /* 3. Caps Lock Upper-Crown Accent (LED8, LED9, LED1 = indices 7, 8, 0) */
-        if (dled.caps_on && dled.vibe_state == SOFLE_VIBE_IDLE) {
-            struct led_rgb cap_col = {.r = 255, .g = 28, .b = 36};
-            if (RING_LEN >= 9) {
-                px[7] = cap_col;
-                px[8] = cap_col;
-                px[0] = cap_col;
+        /* 3. Keyboard-Parity CAPS Lock & Layer & Persistent BLE Disconnected Overlays */
+        if (dled.vibe_state == SOFLE_VIBE_IDLE) {
+            if (dled.caps_on) {
+                /* Dim ambient backdrop gently to 45% so rose-crimson CAPS glow pops clearly! */
+                for (int i = 0; i < RING_LEN; i++) {
+                    px[i] = scale_rgb(px[i], 45);
+                }
+                uint8_t cb = (now < dled.caps_flash_until_ms)
+                                 ? 100U
+                                 : tri_wave(now, 2000U, 65, 100);
+                struct led_rgb cap_col = scale_rgb((struct led_rgb){255, 24, 38}, cb);
+                if (RING_LEN >= 9) {
+                    px[7] = cap_col; /* Upper-Left Brow */
+                    px[8] = cap_col; /* Top-Center Crown */
+                    px[0] = cap_col; /* Upper-Right Brow */
+                    px[5] = cap_col; /* Front Macintosh Badge */
+                }
+            }
+
+            /* Active Layer Accent (1:1 w/ Sofle keyboard: L1=Cyan, L2=Amber, L3=Violet) */
+            if (dled.active_layer > 0U && RING_LEN >= 6) {
+                struct led_rgb lc = layer_status_color(dled.active_layer);
+                px[4] = lc;
+                if (!dled.caps_on) {
+                    px[5] = lc;
+                }
+            }
+
+            /* Persistent BLE Disconnected / Pairing Beacon on Front Macintosh Badge (LED6) */
+            if (!dled.is_usb_transport && !dled.bt_connected && RING_LEN > DLED_BAT_STATUS_IDX) {
+                bool lit = true;
+                struct led_rgb bc = conn_status_color_locked(now, &lit);
+                px[DLED_BAT_STATUS_IDX] = lit ? bc : (struct led_rgb){0, 0, 0};
             }
         }
 
@@ -608,34 +875,47 @@ static void dled_render_work_fn(struct k_work *work) {
             px[5] = dled.notify_color;
         }
 
-        /* 5. Spatial Keypress Flash (lights the exact front-chin LEDs adjacent to K1..K4!) */
+        /* 5. Spatial Keypress Flash (lights the LEDs adjacent to physical buttons!) */
         if (now < dled.key_until_ms && RING_LEN >= 6) {
             switch (dled.key_idx % 4U) {
-            case 0: /* K1 SW1 Choc Floppy -> LED3 (Floppy Right) + LED4 (Floppy Left) */
+            case 0:
                 px[2] = dled.key_color;
                 px[3] = dled.key_color;
                 break;
-            case 1: /* K2 Top-Left ESC -> LED6 (Left Badge) + LED5 (Bottom-Left) */
+            case 1:
                 px[5] = dled.key_color;
                 px[4] = dled.key_color;
                 break;
-            case 2: /* K3 Mid-Top Voice -> LED4 + LED5 */
+            case 2:
                 px[3] = dled.key_color;
                 px[4] = dled.key_color;
                 break;
-            default: /* K4 Bottom-Left Page/Channel -> LED5 + LED6 */
+            default:
                 px[4] = dled.key_color;
                 px[5] = dled.key_color;
                 break;
             }
         }
 
-        /* 6. Channel Switch Pulse (USB / BT1..5 unmistakable full-ring flash) */
-        if (now < dled.ch_until_ms) {
-            bool on = (((now / 140U) % 2U) == 0U);
-            struct led_rgb col = on ? dled.ch_color : (struct led_rgb){0, 0, 0};
+        /* 6. Keyboard-Parity Connection / Channel-Switch Spatial Ring Indicator (2.0 s) */
+        if (now < dled.dev_ind_until_ms || now < dled.ch_until_ms) {
+            bool lit = true;
+            struct led_rgb cc = conn_status_color_locked(now, &lit);
             for (int i = 0; i < RING_LEN; i++) {
-                px[i] = col;
+                px[i] = scale_rgb(px[i], 18); /* Subtle dim so active slot pops unmistakably */
+            }
+            if (lit && RING_LEN >= 9) {
+                if (dled.is_usb_transport) {
+                    px[6] = cc; /* Left USB-C flank */
+                    px[7] = cc; /* Upper-Left */
+                    px[8] = cc; /* Top Crown */
+                    px[0] = cc; /* Upper-Right */
+                } else {
+                    /* Clockwise BT1..BT5 spatial slots across top & right halo */
+                    static const uint8_t bt_slot_led[5] = {7, 8, 0, 1, 2};
+                    px[bt_slot_led[dled.bt_profile % 5U]] = cc;
+                }
+                px[5] = cc; /* Front Macintosh Badge echoes exact status color */
             }
         }
     }
@@ -653,8 +933,8 @@ static void dled_render_work_fn(struct k_work *work) {
 
     bool any_lit = (sum_rgb > 0U);
     if (any_lit) {
-        /* ~18 mA per channel @ 255 + ~1 mA quiescent per SK6812MINI-E when rail is ON */
-        uint32_t est_ma = (uint32_t)RING_LEN + ((sum_rgb * 18U) / 255U);
+        /* DLED_CH_MAX_MA per channel @ 255 + ~1 mA quiescent per LED */
+        uint32_t est_ma = (uint32_t)RING_LEN + ((sum_rgb * DLED_CH_MAX_MA) / 255U);
         if (est_ma > ma_cap && est_ma > (uint32_t)RING_LEN) {
             uint32_t avail_ma = (ma_cap > (uint32_t)RING_LEN) ? (ma_cap - (uint32_t)RING_LEN) : 10U;
             uint32_t led_ma = est_ma - (uint32_t)RING_LEN;
@@ -695,10 +975,6 @@ static void dled_render_work_fn(struct k_work *work) {
 }
 
 /* --- Public API --- */
-
-const char *sofle_dongle_ring_mode_name(uint8_t mode) {
-    return (mode < SOFLE_RING_MODE_COUNT) ? ring_mode_names[mode] : "OFF";
-}
 
 bool sofle_dongle_led_toggle_ring(void) {
     bool now_on;
@@ -781,23 +1057,6 @@ void sofle_dongle_led_get_ring_status(bool *ambient_on, uint8_t *mode, bool *rai
         *rail_active = dled.rail_on;
     }
     k_mutex_unlock(&dled_lock);
-}
-
-static const char *default_vibe_title(enum sofle_vibe_state state) {
-    switch (state) {
-    case SOFLE_VIBE_VOICE:
-        return "VOICE ON";
-    case SOFLE_VIBE_THINKING:
-        return "THINKING";
-    case SOFLE_VIBE_WAITING:
-        return "APPROVE?";
-    case SOFLE_VIBE_DONE:
-        return "DONE!";
-    case SOFLE_VIBE_ERROR:
-        return "ERROR!";
-    default:
-        return "READY";
-    }
 }
 
 static struct led_rgb vibe_notify_color(enum sofle_vibe_state state) {
@@ -914,33 +1173,68 @@ void sofle_dongle_led_notify_pulse(uint8_t r, uint8_t g, uint8_t b, uint32_t dur
 }
 
 void sofle_dongle_led_channel_pulse(bool is_usb, uint8_t bt_profile, bool connected) {
-    static const struct led_rgb bt_colors[5] = {
-        {20, 115, 250}, /* BT1: Blue */
-        {0, 220, 210},  /* BT2: Cyan */
-        {20, 220, 85},  /* BT3: Green */
-        {185, 55, 240}, /* BT4: Violet */
-        {250, 155, 0},  /* BT5: Amber */
-    };
+    int64_t now = k_uptime_get();
     k_mutex_lock(&dled_lock, K_FOREVER);
-    if (is_usb) {
-        dled.ch_color = (struct led_rgb){235, 195, 125}; /* Warm Macintosh cream */
-    } else {
-        dled.ch_color = bt_colors[bt_profile % 5U];
-        if (!connected) {
-            dled.ch_color.r /= 2U;
-            dled.ch_color.g /= 2U;
-            dled.ch_color.b /= 2U;
+    dled.is_usb_transport = is_usb;
+    dled.bt_profile = bt_profile % 5U;
+    dled.bt_connected = connected;
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+    dled.bt_bonded = !zmk_ble_active_profile_is_open();
+#endif
+    dled.dev_ind_until_ms = now + 2000;
+    dled.ch_until_ms = now + 1100;
+    dled_schedule_locked();
+    k_mutex_unlock(&dled_lock);
+}
+
+void sofle_dongle_led_wake_sweep(uint8_t wake_style, uint32_t duration_ms) {
+    int64_t now = k_uptime_get();
+    uint32_t dur = (duration_ms > 0U) ? duration_ms : 1650U;
+    k_mutex_lock(&dled_lock, K_FOREVER);
+    dled.wake_style = wake_style;
+    dled.wake_start_ms = now;
+    dled.wake_until_ms = now + (int64_t)dur;
+    dled_schedule_locked();
+    k_mutex_unlock(&dled_lock);
+}
+
+void sofle_dongle_led_set_theme_hint(uint8_t theme_id, uint32_t accent_rgb24,
+                                     uint32_t border_rgb24, bool on_pet_page) {
+    struct led_rgb ac = rgb24_to_led(accent_rgb24);
+    struct led_rgb bc = rgb24_to_led(border_rgb24);
+    k_mutex_lock(&dled_lock, K_FOREVER);
+    bool diff = (dled.theme_id != theme_id) || (dled.theme_on_pet != on_pet_page) ||
+                (memcmp(&dled.theme_accent, &ac, sizeof(ac)) != 0) ||
+                (memcmp(&dled.theme_border, &bc, sizeof(bc)) != 0);
+    if (diff) {
+        dled.theme_id = theme_id;
+        dled.theme_accent = ac;
+        dled.theme_border = bc;
+        dled.theme_on_pet = on_pet_page;
+        if (dled.ring_mode == SOFLE_RING_THEME && ambient_active_locked()) {
+            dled_schedule_locked();
         }
     }
-    dled.ch_until_ms = k_uptime_get() + 1100;
-    dled_schedule_locked();
     k_mutex_unlock(&dled_lock);
 }
 
 /* --- Event Listeners --- */
 
 static int dled_event_listener(const zmk_event_t *eh) {
+    int64_t now = k_uptime_get();
     k_mutex_lock(&dled_lock, K_FOREVER);
+
+    const struct zmk_position_state_changed *pos = as_zmk_position_state_changed(eh);
+    if (pos) {
+        if (pos->state) {
+            dled.typing_until_ms = now + 320;
+            if (dled.ring_mode == SOFLE_RING_THEME && ambient_active_locked()) {
+                dled_schedule_locked();
+            }
+        }
+        k_mutex_unlock(&dled_lock);
+        return 0;
+    }
 
     const struct zmk_activity_state_changed *act = as_zmk_activity_state_changed(eh);
     if (act) {
@@ -951,9 +1245,21 @@ static int dled_event_listener(const zmk_event_t *eh) {
         return 0;
     }
 
+    const struct zmk_layer_state_changed *lyr = as_zmk_layer_state_changed(eh);
+    if (lyr) {
+        dled.active_layer = (uint8_t)zmk_keymap_highest_layer_active();
+        dled_schedule_locked();
+        k_mutex_unlock(&dled_lock);
+        return 0;
+    }
+
     const struct zmk_hid_indicators_changed *hid = as_zmk_hid_indicators_changed(eh);
     if (hid) {
-        dled.caps_on = (hid->indicators & HID_INDICATOR_CAPS_LOCK) != 0;
+        bool new_caps = (hid->indicators & HID_INDICATOR_CAPS_LOCK) != 0;
+        if (new_caps && !dled.caps_on) {
+            dled.caps_flash_until_ms = now + 260;
+        }
+        dled.caps_on = new_caps;
         dled_schedule_locked();
         k_mutex_unlock(&dled_lock);
         return 0;
@@ -977,6 +1283,7 @@ static int dled_event_listener(const zmk_event_t *eh) {
     }
 #endif
 
+#if IS_ENABLED(CONFIG_ZMK_BLE)
     const struct zmk_endpoint_changed *ep = as_zmk_endpoint_changed(eh);
     const struct zmk_ble_active_profile_changed *ble = as_zmk_ble_active_profile_changed(eh);
     if (ep || ble) {
@@ -988,17 +1295,22 @@ static int dled_event_listener(const zmk_event_t *eh) {
         sofle_dongle_led_channel_pulse(is_usb, prof, conn);
         return 0;
     }
+#endif
 
     k_mutex_unlock(&dled_lock);
     return 0;
 }
 
 ZMK_LISTENER(sofle_dongle_led, dled_event_listener);
+ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_position_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_activity_state_changed);
+ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_layer_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_hid_indicators_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_battery_state_changed);
+#if IS_ENABLED(CONFIG_ZMK_BLE)
 ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_endpoint_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_ble_active_profile_changed);
+#endif
 #if IS_ENABLED(CONFIG_USB_DEVICE_STACK)
 ZMK_SUBSCRIPTION(sofle_dongle_led, zmk_usb_conn_state_changed);
 #endif
@@ -1013,6 +1325,13 @@ static int dled_init(void) {
     k_mutex_lock(&dled_lock, K_FOREVER);
     dled.battery_pct = zmk_battery_state_of_charge();
     dled.caps_on = (zmk_hid_indicators_get_current_profile() & HID_INDICATOR_CAPS_LOCK) != 0;
+    dled.active_layer = (uint8_t)zmk_keymap_highest_layer_active();
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+    dled.is_usb_transport = (zmk_endpoint_get_selected().transport == ZMK_TRANSPORT_USB);
+    dled.bt_profile = (uint8_t)zmk_ble_active_profile_index();
+    dled.bt_connected = zmk_ble_active_profile_is_connected();
+    dled.bt_bonded = !zmk_ble_active_profile_is_open();
+#endif
 #if IS_ENABLED(CONFIG_USB_DEVICE_STACK)
     dled.usb_powered = zmk_usb_is_powered();
 #endif

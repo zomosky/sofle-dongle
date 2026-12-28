@@ -92,9 +92,9 @@ config SOFLE_DONGLE_LED_BAT_MAX_MA
     range 15 140
 
 config SOFLE_DONGLE_RING_DEFAULT_MODE
-    int "Initial 9-LED rainbow ring mode (0=Rainbow, 1=Mac84, 2=Comet, 3=Breathe, 4=Off)"
-    default 0
-    range 0 4
+    int "Initial 9-LED rainbow ring mode (0=Rainbow, 1=Mac84, 2=Comet, 3=Breathe, 4=Theme, 5=Off)"
+    default 4
+    range 0 5
 
 config SOFLE_DONGLE_RING_BAT_AMBIENT
     bool "Keep 9-LED ambient rainbow ring enabled automatically on pure battery"
