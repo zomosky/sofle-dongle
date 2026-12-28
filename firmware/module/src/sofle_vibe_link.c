@@ -428,7 +428,7 @@ static void handle_vibe_command(char *line, bool from_ble) {
         return;
     }
 
-    /* 5b. THEME|<NEXT|AUTO|0..9|NAME> — Control Page 1 10-theme Macintosh/Pet stage */
+    /* 5b. THEME|<NEXT|PREV|AUTO|RAND|SEQ|LOCK|CYCLE|0..21|NAME> — Control Page 1 22-theme HD stage */
     if (strcmp(cmd, "THEME") == 0 && nf >= 2) {
         const char *tok = f[1];
         if (strcmp(tok, "NEXT") == 0) {
@@ -500,7 +500,7 @@ static void handle_vibe_command(char *line, bool from_ble) {
             tid = SOFLE_ART_STORM;
         } else if (strcmp(tok, "HELIX") == 0 || strcmp(tok, "DNA") == 0) {
             tid = SOFLE_ART_HELIX;
-        } else if (strcmp(tok, "CUBE") == 0) {
+        } else if (strcmp(tok, "CUBE") == 0 || strcmp(tok, "POLY") == 0) {
             tid = SOFLE_ART_CUBE;
         } else if (strcmp(tok, "GLOBE") == 0 || strcmp(tok, "SATURN") == 0) {
             tid = SOFLE_ART_GLOBE;
@@ -515,7 +515,8 @@ static void handle_vibe_command(char *line, bool from_ble) {
             tid = SOFLE_ART_WARP;
         } else if (strcmp(tok, "UNICORN") == 0 || strcmp(tok, "GUNDAM") == 0 ||
                    strcmp(tok, "RX0") == 0 || strcmp(tok, "NTD") == 0 ||
-                   strcmp(tok, "BANSHEE") == 0) {
+                   strcmp(tok, "BANSHEE") == 0 || strcmp(tok, "PHENEX") == 0 ||
+                   strcmp(tok, "DIVINE") == 0) {
             tid = SOFLE_ART_UNICORN;
         }
         if (tid >= 0) {
