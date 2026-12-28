@@ -36,7 +36,7 @@
 - [ ] **卧贴侧按复位微动**（`C136662` / `HY-C-01` 同封装侧按轻触开关，高 `~1.65 mm`）× 1 颗（用于 `RSW1`）
 - [ ] **0603 贴片电阻**：`100 kΩ`（`R_RGB_PU / R_BL2`）× 2、`10 kΩ`（`R_FL_CS`）× 1、`100 Ω`（`R_BL1`）× 1
 - [ ] **锂聚合物电池**（已采购 **`704050` 1800 mAh**，带保护板）× 1 块
-  - **尺寸红线**：含保护板及折叠出线后实测须 **`≤ 40.5 × 54.5 × 8.5 mm`**（电池仓净空 `41.88 × 56.80 × 9.1–12.9 mm`，兼容 `603450` 至 `804050`）。
+  - **尺寸红线**：含保护板及折叠出线后实测须 **`≤ 40.5 × 54.5 × 8.5 mm`**（电池仓净空 `44.45 × 56.80 × 9.1–12.9 mm`，已按 `804050` 2000 mAh 通过 90/90 BVH 验证）。
 - [ ] **M2 装配螺丝**（`M2 × 6 mm` 或 `M2 × 8 mm` 自攻/机丝螺丝）× 2 颗
 
 #### 直接复用自 Sofle 备件（无需重买）
@@ -73,16 +73,16 @@
 
 | 序号 | 文件名 | 数量 | 推荐耗材 | 摆放朝向与必看工艺 |
 | :---: | :--- | :---: | :--- | :--- |
-| 1 | `mac_front.step` | 1 | **半透磨砂自然色 PETG** | 正面 CRT 面板朝下贴床，零剪板容纳 2.0" 屏与标准排针 |
-| 2 | `mac_back.step` | 1 | **半透磨砂自然色 PETG** | 6 处隐藏磁铁槽朝内开口，**无需打印暂停嵌磁** |
-| 3 | `mac_battery_shield.step` | 1 | 亮橙 / 自然色 PETG | **必须平躺贴床打印（零支撑）**，保证贴近锂电池一侧光滑如镜无毛刺 |
-| 4 | `mac_mag_wedge.step` | 1 | 半透磨砂 PETG / 复古米白 | `51.2 mm` 双拱脊背平面贴床直打，**零支撑**，建议 4 层墙 |
-| 5 | `mac_floppy_choc_keycap.step` | 1 | 复古米白 PETG / PLA+ | 键帽顶面朝下或斜 45°，保证 Choc 双脚尺寸精准 |
-| 6 | `mac_chin_k23.step` | **2** | 深灰 1 + 活力橙 1 | K2 / K3 微按键，顶面朝下直打，零支撑 |
-| 7 | `mac_chin_k4.step` | 1 | 深灰 PETG / PLA+ | K4 宽胶囊微按键，顶面朝下直打，零支撑 |
+| 1 | `mac_front.step` | 1 | **半透磨砂自然色 PETG** | 正面 CRT 面板朝下贴床，大净空容纳 2.0" 屏与标准 2.54–4.2 mm 排针（`71.60×15.98×65.80 mm`） |
+| 2 | `mac_back.step` | 1 | **半透磨砂自然色 PETG** | 6 处隐藏磁铁槽朝内开口，**无需打印暂停嵌磁**（`71.60×27.30×65.80 mm`） |
+| 3 | `mac_battery_shield.step` | 1 | 亮橙 / 自然色 PETG | **必须平躺贴床打印（零支撑）**，保证贴近锂电池一侧光滑如镜无毛刺（`66.20×55.40×1.20 mm`） |
+| 4 | `mac_mag_wedge.step` | 1 | 半透磨砂 PETG / 复古米白 | `51.6 mm` 双拱脊背平面贴床直打，**零支撑**，建议 4 层墙 |
+| 5 | `mac_floppy_choc_keycap.step` | 1 | 复古米白 PETG / PLA+ | 键帽顶面朝下或斜 45°，保证 Choc 双脚尺寸精准（`17.0×8.6×9.1 mm`） |
+| 6 | `mac_chin_k23.step` | **2** | 深灰 1 + 活力橙 1 | K2 / K3 微按键，顶面朝下直打，零支撑（`6.4×4.8×11.5 mm`） |
+| 7 | `mac_chin_k4.step` | 1 | 深灰 PETG / PLA+ | K4 宽胶囊微按键，顶面朝下直打，零支撑（`13.4×4.8×11.5 mm`） |
 | 8 | `mac_badge_inlay.step` | 1 | 撞色橙 / AMS 多色 | `0.12 mm` 层高平放直打，嵌入左下角麦金塔铭牌位 |
-| 9 | `mac_power_slider.step` | 1 | 活力橙 PETG / ASA | 拨齿面朝下直打，零支撑 |
-| 10 | `mac_reset_pin.step` | 1 | 深灰 PETG / ASA | 端面朝下直打，装后缩进外壳 `0.45 mm` 防误触 |
+| 9 | `mac_power_slider.step` | 1 | 活力橙 PETG / ASA | 平面贴床零支撑直打；防脱 T 翼 + 3 防滑棱拇指拨片（`7.6×8.0×4.6 mm`） |
+| 10 | `mac_reset_pin.step` | 1 | 深灰 PETG / ASA | `Φ5.6 mm` 指压面朝下零支撑直打；`0.80 mm` 加厚防脱凸缘，装入 `Φ10 mm` 凹坑裸指直按防误触（`7.6×7.6×5.1 mm`） |
 | 11 | **`mac_petg_lens_0p6mm.step`** | **1** | **高透自然色 PETG** | **首版替代亚克力**：平放光面 PEI 板直打（详见 2.2 高透参数） |
 
 ### 2.2 PETG 切片参数建议（0.4 mm 喷嘴）
@@ -157,7 +157,7 @@
 
 **务必在合壳和粘电池之前，先用 USB-C 完成裸板亮机、三端刷机和 1 拖 2 配对**，这样万一有虚焊或屏幕方向微调可以直接返修，不必反复拆壳。
 
-> **固件版本说明**：当前 `firmware/out/` 下预编译就绪的 `.uf2` 已升级至 **FW 2.4.0**（含 10 套麦金塔/像素桌宠/炫酷动效主题、180° 旋转猫猫 Sofle 桌面、升级版 4 行键帽 + 双竖屏 OLED 镜像 `SOFLE MAP`、纯电池 `LED6` 12% 单灯 ECO 与 `AO3401A` 零漏电、W25Q128 中文字库及双通道 Vibe；零 C 警告，Flash `66.80%`，RAM `66.04%`）。
+> **固件版本说明**：当前 `firmware/out/` 下预编译就绪的 `.uf2` 已升级至 **FW 2.5.0**（含 1984 经典麦金塔开机/浅睡唤醒过场、8 套全彩高清 7s 里程碑彩蛋、**22 套高清像素舞台主题（含 #22 RX-0 独角兽高达三机体变形与神圣结晶体）**、全主题实时按键/修饰键反馈、OLED 对等遥测与休眠/主题/OLED 三进度条、`RAND/SEQ/LOCK` 轮播、4 组机身双键组合、纯电池 `LED6` 12% 单灯 ECO 与 `AO3401A` 零漏电、W25Q128 中文字库及双通道 Vibe；Dongle `.uf2` 约 `1.3 MB`，**请务必先按 Step 0 确认 Bootloader 已升级至 `0.11.0`**）。
 
 ### 4.1 预编译固件文件一览（位于 `firmware/out/`）
 
@@ -172,7 +172,7 @@
 
 - [ ] **Step 0 · 核对并升级 Dongle 主控的 nRF52840 UF2 Bootloader（关键！首次必查）**
   - 用 USB-C 连接 Dongle，快速双击复位键 `RSW1` 弹出 `NICENANO` U 盘，打开里面的 **`INFO_UF2.TXT`**；
-  - 若第一行显示 **`UF2 Bootloader 0.6.0`**（或其他 `< 0.9.0` 的老版本，常见于 SuperMini / 兼容版 ProMicro nRF52840），**必须先升级 Bootloader**，否则因 `0.6.0` 上限仅 `540 KB`（`0xAD000`），而 Dongle 固件本体约 `649 KB`，直接拖入会导致 **U 盘不自动退出、重启后红蓝灯闪且屏幕无反应**；
+  - 若第一行显示 **`UF2 Bootloader 0.6.0`**（或其他 `< 0.9.0` 的老版本，常见于 SuperMini / 兼容版 ProMicro nRF52840），**必须先升级 Bootloader**，否则因 `0.6.0` 上限仅 `540 KB`（`0xAD000`），而 FW 2.5.0 Dongle 固件本体约 `654 KB`，直接拖入会导致 **U 盘不自动退出、重启后红蓝灯闪且屏幕无反应**；
   - 前往 [Adafruit_nRF52_Bootloader Releases](https://github.com/adafruit/Adafruit_nRF52_Bootloader/releases) 下载对应 `nice!nano` 的 **`update-nice_nano_bootloader-0.11.0_nosd.uf2`**，拖入 `NICENANO` 等待自动重启（约 2–3 秒）；再次双击 `RSW1` 确认 `INFO_UF2.TXT` 已变为 **`0.11.0`**（可用空间扩大至 `796 KB` / `0xED000`）后再继续下一步。
 - [ ] **Step 1 · 三端清空旧配对**
   - 分别用 USB-C 数据线连接 **Dongle**、**Sofle 左手**、**Sofle 右手**；
@@ -223,7 +223,7 @@ cd firmware
   - 前壳面朝下平放，依次落入 `mac_chin_k23`（2 颗，K2/K3）与 `mac_chin_k4`（1 颗，K4），轻按确认在孔内顺滑无卡滞；
   - 将凯华 Choc V1 矮轴插稳在 PCBA 正面 `SW1` 热插拔座上；
   - 将完整 PCBA（含已贴绝缘胶带的 2.0" 屏幕）水平稳稳落入 `mac_front` 内部止口，确认屏幕有效视窗居中对齐 CRT 窗框、USB-C 口正对左侧开槽；
-  - 右侧装入 `mac_power_slider`（橙色拨杆凹槽卡住 ALPS 拨柄）与 `mac_reset_pin`（对准 `RSW1` 侧按按钮，外端自然内缩 `0.45 mm` 防误触）；
+  - 右侧装入 `mac_power_slider`（防脱 T 翼卡入前后壳合缝槽、U 槽套住 ALPS 拨柄）与 `mac_reset_pin`（防脱凸缘落入 `45°` 锥座、对准 `RSW1` 侧按按钮，外端 `Φ5.6 mm` 指压帽低于侧壁 `0.25 mm` 但高于 `Φ10 mm` 凹坑底 `0.75 mm`，裸指即可清脆双击进 UF2）；
   - 翻转前壳，正面轻压扣上软驱键帽 `mac_floppy_choc_keycap`，按压测试 4 颗按键回弹清脆。
 
 ### 5.3 防穿刺电池仓装入与合壳锁紧
@@ -232,7 +232,7 @@ cd firmware
 
 - [ ] **检查并拨至 `OFF`**：先将右侧电源开关拨至下方 `OFF` 档。
 - [ ] **固定 `704050` 电池**：在 `mac_back` 后壁居中电池位贴两道薄双面胶，将 `704050`（1800 mAh）锂电池**竖直立放贴牢**，保护板（PCM）与红黑引线朝上、靠右侧引出。
-- [ ] **插入防穿刺隔板 `mac_battery_shield`**：确认**平印贴床的光滑面朝向锂电池**，沿 `mac_back` 内侧左右滑槽推到底，彻底隔离电池与主控背面排针（保持 `2.56 mm` 刚性安全间隙）；将红黑电池线从隔板右上 `7.6 × 6.5 mm` 过线槽穿出。
+- [ ] **插入防穿刺隔板 `mac_battery_shield`**：确认**平印贴床的光滑面朝向锂电池**，沿 `mac_back` 内侧左右滑槽推到底，彻底隔离电池与主控背面未剪排针（保留 `2.20 mm` 刚性安全间隙）；将红黑电池线从隔板右上 `7.6 × 6.5 mm` 过线槽穿出。
 - [ ] **连接电池**：
   - **方案 A（裸线直焊推荐）**：将 `704050` 电池红线焊至背面 `PAD_BPLUS`，黑线焊至 `PAD_BMINUS`（受 `SW_PWR` 总开关控制，焊后贴一小片 Kapton 胶带绝缘）；
   - **方案 B（插头直插）**：确认 `A1254H-2P` 端子正负极与丝印一致后插入 `CN1`。
@@ -321,7 +321,13 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist
 | **`K1`** | 右下软驱 Choc 矮轴 | `Enter` + `ACCEPT`（一键批准） | `Cmd + Enter` + `ACCEPT_ALL`（全部采纳） |
 | **`K2`** | 左上微动 | `ESC` + `ABORT`（温柔打断） | `Ctrl + C` + `KILL`（硬中止） |
 | **`K3`** | 中上微动 | 语音听写开关（青色声纳状态） | `Shift + Tab` + `MODE_CYCLE`（切 AI Plan/Auto 模式） |
-| **`K4`** | 左下宽胶囊微动 | 切换屏幕页面（`DASH / PET / SOFLE / VIBE`） | 在 `PET` 页（无待审批 AI 时）切换/锁定 10 套主题或切回 30 s 自动轮播；其余页或有 AI 审批时聚焦等待审批 AI 窗口（无宿主时切 USB/BLE） |
+| **`K4`** | 左下宽胶囊微动 | 切换屏幕页面（`DASH / PET / SOFLE / VIBE`） | 有待审批 AI 时聚焦 AI 窗口；其余情况在任意页面切至下一套 22 套高清主题并跳转 `PET` 舞台（无宿主时可切 USB/BLE） |
+
+- **机身 4 组双键组合（`BASE` 层，同时按下 75 ms 内触发）**：
+  - **`SW2 + SW3`（`K2 + K3`）**：循环切换 9 颗彩虹灯环模式（`RAINBOW / MAC84 / COMET / BREATHE / OFF`）；
+  - **`SW3 + SW4`（`K3 + K4`）**：一键切换主机输出通道（`USB / BLE`）；
+  - **`SW2 + SW4`（`K2 + K4`）**：切换至**上一套**高清主题并直达 `PET` 舞台；
+  - **`SW1 + SW4`（`K1 + K4`）**：循环切换 Dongle 主题自动轮播模式 **`RAND（随机）→ SEQ（顺序）→ LOCK（锁定）`**（顶部不遮挡 Toast 实时提示）。
 
 - **主键盘 `ADJUST` 层控灯**：右手第 1 行紧邻 `OUT_TOG` 右侧绑定 `VIBE_RING_TOG`（手动开/关全环彩虹）与 `VIBE_RING_MODE`（循环 `RAINBOW / MAC84 / COMET / BREATHE / OFF`）。
 - **在线改键**：插 USB-C 打开 [ZMK Studio](https://zmk.studio/) 即可免解锁自由重映射全部 64 键与机身 4 键。
@@ -337,7 +343,7 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist
 
 | 故障现象 | 优先排查原因 | 解决方法 |
 | :--- | :--- | :--- |
-| **刷入 Dongle 固件后 U 盘不自动退出、仅红蓝灯闪且黑屏无反应** | SuperMini / ProMicro 主控预装老版 **`UF2 Bootloader 0.6.0`**（用户区上限仅 `540 KB / 0xAD000`，而 Dongle 固件约 `649 KB`） | 按住/双击 `RSW1` 进入 `NICENANO`，先拖入官方 **`update-nice_nano_bootloader-0.11.0_nosd.uf2`** 升级 Bootloader（确认 `INFO_UF2.TXT` 变为 `0.11.0`），再重刷 `sofle_v21_settings_reset.uf2` 与 `sofle_v21_dongle_studio.uf2` |
+| **刷入 Dongle 固件后 U 盘不自动退出、仅红蓝灯闪且黑屏无反应** | SuperMini / ProMicro 主控预装老版 **`UF2 Bootloader 0.6.0`**（用户区上限仅 `540 KB / 0xAD000`，而 FW 2.5.0 Dongle 固件约 `654 KB`） | 按住/双击 `RSW1` 进入 `NICENANO`，先拖入官方 **`update-nice_nano_bootloader-0.11.0_nosd.uf2`** 升级 Bootloader（确认 `INFO_UF2.TXT` 变为 `0.11.0`），再重刷 `sofle_v21_settings_reset.uf2` 与 `sofle_v21_dongle_studio.uf2` |
 | **插 USB 屏幕全白或黑屏无背光** | ① `J_LCD` 排针虚焊或 8 脚线序买反；② 剪脚未绝缘碰触屏幕背板 | 立即断电复查 `GMT020-02-8P` 丝印是否自上而下 `GND..BLK`，检查 `R_BL1/R_BL2` 及 Kapton 绝缘 |
 | **屏幕画面上下倒置 180°** | 不同批次 2.0" ST7789V 面板默认扫描方向相反 | 修改 `sofle_dongle.overlay` 中 `mdac = <0xA0>` 为 `<0x60>`，执行 `./build_local.sh dongle_only` 重刷 |
 | **9 颗灯环完全不亮或只亮前 N 颗** | ① `Q_RGB (AO3401A)` 或 `R_RGB_DIN` 虚焊；② 第 N 或 N+1 颗 `SK6812MINI-E` 反焊/过热烫损；③ 处于拔线电池模式 | 先插 USB 测试；若前 N 颗正常、第 N+1 颗不亮，重点补焊或更换第 N 颗 `DOUT` 及第 N+1 颗 `DIN`（控温 ≤ 300 °C） |

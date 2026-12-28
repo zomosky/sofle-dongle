@@ -116,7 +116,7 @@ def _build_reset_cutout(cfg: MacDongleConfig):
     x_crater_floor = x_outer - 1.00  # +31.60 mm
     x_bore_in = x_outer - 2.45       # +30.15 mm (1.45 mm solid bushing length)
     x_cone_in = x_bore_in - 1.00     # +29.15 mm (exact 45-deg cone from R=3.10 to R=4.10)
-    x_clear_in = x_cone_in - 1.00    # +28.15 mm (opens cleanly into interior cavity)
+    x_clear_in = x_cone_in - 1.75    # +27.40 mm (clears thickened 0.80 mm collar even at full -0.55 mm press)
 
     # Outer finger crater (extends +0.15 mm past body_x1 to avoid coplanar face artifacts)
     crater = Cone(3.40, 5.24, 1.15, align=(Align.CENTER, Align.CENTER, Align.MIN)).rotate(
@@ -176,7 +176,7 @@ def compute_wedge_frame(cfg: MacDongleConfig) -> dict[str, Any]:
 
 
 def build_mac_front(cfg: MacDongleConfig):
-    """Macintosh 128K Front CRT Bezel Shell (Y = 0.0 .. 14.18 mm, zero-trim GMT020-02-8P 62.0 x 37.1 mm!)."""
+    """Macintosh 128K Front CRT Bezel Shell (Y = 0.0 .. 15.98 mm, zero-trim GMT020-02-8P 62.0 x 37.1 mm!)."""
     # 1. Main front shell block + subtle front perimeter chamfer
     front = _front_prism(cfg.body_cx, cfg.body_cz, cfg.body_w, cfg.body_h, cfg.outer_r, 0.0, cfg.front_depth - 0.02)
     front_edges = front.edges().filter_by(lambda e: abs(e.center().Y) < 0.05)
@@ -209,9 +209,9 @@ def build_mac_front(cfg: MacDongleConfig):
     front = front - crt_hood - crt_aperture - acrylic_pocket
 
     # 3. Main interior PCB & full 62.0 x 37.1 mm GMT020-02-8P LCD cavity (Y = 4.10 .. front_depth)
-    #    Widened +2.40mm around 62.0mm LCD PCB (1.20mm/side!) and +1.60mm around 54.0mm Carrier PCB (0.80mm/side!)
+    #    Widened +2.40mm around 62.0mm LCD PCB (1.20mm/side) & +1.00mm vertical (0.50mm/side -> 0.99mm solid rib above choc_pocket!)
     oled_cav = _front_prism(
-        cfg.oled_mod_cx, cfg.oled_cz, cfg.oled_mod_w + 2.40, cfg.oled_mod_h + 2.00, 1.0,
+        cfg.oled_mod_cx, cfg.oled_cz, cfg.oled_mod_w + 2.40, cfg.oled_mod_h + 1.00, 1.0,
         4.10, cfg.front_depth + 0.2,
     )
     pcb_cav = _front_prism(
@@ -584,8 +584,8 @@ def build_reset_pin(cfg: MacDongleConfig):
         so X_w = (body_x1 - 0.25) - Z_l, Y_w = rsw1_y + Y_l, Z_w = rsw1_z + X_l.
       - Outer fingertip cap: Φ5.60 mm, sits 0.25 mm BELOW outer flat wall (anti-accidental-press on desk)
         yet +0.75 mm PROUD of the Φ10.0 mm finger crater floor -> direct bare-finger click & UF2 double-click!
-      - 45-deg self-supporting conical flare (Φ5.60 -> Φ7.60 mm) + Φ7.60 mm captive collar -> 100% captive!
-      - Axisymmetric tapered plunger (45-deg cone Φ3.20 -> Φ1.40 mm + Φ1.40 mm tip) is 100% rotation-invariant:
+      - 45-deg self-supporting conical flare (Φ5.60 -> Φ7.60 mm) + reinforced 0.80 mm Φ7.60 mm captive collar -> 100% captive!
+      - Axisymmetric tapered plunger (45-deg cone Φ2.60 -> Φ1.40 mm + Φ1.40 mm tip) is 100% rotation-invariant:
         at FULL -0.55 mm press, the cone stays >=0.15 mm clear of PCB X=+27.00 and the Φ1.40 mm tip stays
         strictly in Y_w in [15.05, 16.45] (>=0.15 mm clear of pcb_back_y=14.90) at ALL 360-deg angles!
     """
@@ -598,12 +598,12 @@ def build_reset_pin(cfg: MacDongleConfig):
     cap_edge = barrel.edges().filter_by(lambda e: abs(e.center().Z) < 0.05)
     barrel = chamfer(cap_edge, length=0.35)
 
-    # 2. Exact 45-deg self-supporting captive flare (Φ5.60 -> Φ7.60 mm, Z_l = 2.30 .. 3.30) + collar (3.30 .. 3.80)
+    # 2. Exact 45-deg self-supporting captive flare (Φ5.60 -> Φ7.60 mm, Z_l = 2.30 .. 3.30) + reinforced 0.80 mm collar (3.30 .. 4.10)
     flare = Cone(2.80, 3.80, 1.00, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 2.30))
-    collar = Cylinder(3.80, 0.50, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 3.30))
+    collar = Cylinder(3.80, 0.80, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 3.30))
 
-    # 3. Axisymmetric 45-deg rigid root cone (Z_l = 3.75..4.65, R=1.60->0.70) + Φ1.40 mm tip (Z_l = 4.60..total_len)
-    tip_cone = Cone(1.60, 0.70, 0.90, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 3.75))
+    # 3. Axisymmetric 45-deg rigid root cone (Z_l = 4.05..4.65, R=1.30->0.70) + Φ1.40 mm tip (Z_l = 4.60..total_len)
+    tip_cone = Cone(1.30, 0.70, 0.60, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 4.05))
     tip_cyl = Cylinder(0.70, total_len - 4.60, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 4.60))
 
     return barrel + flare + collar + tip_cone + tip_cyl

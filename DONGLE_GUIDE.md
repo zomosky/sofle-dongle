@@ -1,7 +1,6 @@
 # Sofle-Dongle v1（Mini Macintosh 128K 彩屏版）完整工程与搭建手册
 
-> **作者**：`zomosky` · **适用分支**：`feat/dongle-v1` · **硬件版本**：**Rev 2.2.1（9 颗 Sofle 同款 SK6812MINI-E 360° 彩虹环 + AO3401A 硬件断电 + LED9→J_EXP 级联修正 + B+ 安全焊盘 + 0 DRC）**  
-> **目标配置**：**ProMicro nRF52840（与 Sofle 主键盘同款）+ 2.0" `ST7789V` 4:3 全彩 IPS（实测 `GMT020-02-8P` `62.0×37.1 mm` 零剪板直装）+ Winbond `W25Q128JVSIQ` 16 MB 外置 Flash + 扩容防穿刺电池仓（兼容 `603450` `1200 mAh` 至 `804050` `2000 mAh`！）+ 1 颗凯华 Choc V1 矮轴 + 3 颗微动 + 9 颗 Sofle 同款 `SK6812MINI-E` 360° 独立彩虹环（`AO3401A` 零漏电硬件断电）+ 常见侧按复位键 `C136662` + 方案 B 流线镂空悬浮拱桥磁吸支架**
+本手册对应独立仓库 `zomosky/sofle-dongle` 的 **Rev 2.2.1 哑光黑沉金载板（9 颗 Sofle 同款 SK6812MINI-E 360° 彩虹环 + AO3401A 硬件断电 + 0 DRC）**、**大净空升级壳体（`71.6 × 42.3 × 65.6 mm` · 人体工学拇指拨片 + 裸指直按防误触复位键 · 90/90 BVH 零干涉）** 与 **FW 2.5.0 1 拖 2 完整固件**。核心硬件采用 **ProMicro nRF52840 + 2.0" `ST7789V` 4:3 全彩 IPS（`GMT020-02-8P` `62.0×37.1 mm` 零剪板直装）+ Winbond `W25Q128JVSIQ` 16 MB 外置 Flash + 扩容防穿刺电池仓（兼容 `603450` `1200 mAh` 至 `804050` `2000 mAh`）+ 凯华 Choc V1 矮轴 + 3 颗微动 + 方案 B 流线镂空悬浮拱桥磁吸支架**。
 
 ![Sofle-Dongle v1 Mini Macintosh 128K 半透磨砂 PETG 外观实景渲染](./renders/01_mac_front_hero.png)
 
@@ -15,7 +14,7 @@
 2. [工业设计与多形态磁吸结构（方案 B）](#2-工业设计与多形态磁吸结构方案-b)
 3. [电子架构、全 37 元件 PCBA 与嘉立创打样](#3-电子架构全-37-元件-pcba-与嘉立创打样)
 4. [完整物料采购清单（BOM 与五金辅材）](#4-完整物料采购清单bom-与五金辅材)
-5. [3D 打印指南（Bambu X2D 全部 10 件）](#5-3d-打印指南bambu-x2d-全部-10-件)
+5. [3D 打印指南（Bambu X2D 全部 11 款 / 12 件）](#5-3d-打印指南bambu-x2d-全部-11-款--12-件)
 6. [PCB 分步焊接、剪脚规范与上电前必检](#6-pcb-分步焊接剪脚规范与上电前必检)
 7. [整机防穿刺组装顺序与磁铁极性规范](#7-整机防穿刺组装顺序与磁铁极性规范)
 8. [ZMK 固件、双模休眠与 Vibe Coding 交互](#8-zmk-固件双模休眠与-vibe-coding-交互)
@@ -33,9 +32,9 @@
 | **交互式焊接向导** | [pcb/docs/soldering_guide.html](./pcb/docs/soldering_guide.html) | 浏览器离线打开的三栏交互式焊接工作台（含 Rev 2.2.1 9× `SK6812MINI-E` 极性/控温、`AO3401A`、`PAD_MCU_BPLUS` 与 1:1 实板图层） |
 | **实板走线数据真源** | [sofle_dongle_v1_spec.json](./pcb/spec/sofle_dongle_v1_spec.json) · [routed_layout.json](./pcb/spec/routed_layout.json) | 37 元件、139 焊盘、598 条走线段、124 颗过孔机器可读真源 |
 | **外壳与磁吸底座 3D 模型** | [sofle_dongle_v1_bambu_plated.3mf](./sofle_dongle_v1_bambu_plated.3mf) · [sofle_dongle_v1_bambu_mono.3mf](./sofle_dongle_v1_bambu_mono.3mf) · [out/step/](./out/step/) · [stl/](./out/stl/) | **双击直进 Bambu Studio 的 X2D 双方案工程**（AMS 多色+PLA 异料支撑 4 盘版 & 单色同料 2 盘版）+ 11 个全水密 STEP / STL 零件（直接适配 Rev 2.2.1 主板） |
-| **80 项静/动态干涉报告** | [dongle_interference_report.md](./out/dongle_interference_report.md) | Blender BVH **80/80 全部 PASS**（`failed = 0`，含 9× `SK6812MINI-E`、`AO3401A`、侧按 `C136662`、`804050` 电池仓及全行程动态检查） |
+| **90 项静/动态干涉报告** | [dongle_interference_report.md](./out/dongle_interference_report.md) | Blender BVH **90/90 全部 PASS**（`failed = 0`，含 9× `SK6812MINI-E`、`AO3401A`、未剪 3.8 mm 排针脚、拇指电源拨片内压止位、裸指复位键 360° 全行程、`804050` 电池仓及全按键动态检查） |
 | **参数化 CAD 与渲染源码** | [src/dongle_config.py](./src/dongle_config.py) · [src/dongle_case.py](./src/dongle_case.py) · [scripts/blender_pcb_models.py](./scripts/blender_pcb_models.py) | build123d 外壳建模 + Blender 37 元件真实 PBR 渲染管线 |
-| **ZMK 预编译固件（Rev 2.2.1 / FW 2.5.0 全套）** | [sofle_v21_dongle_studio.uf2](./firmware/out/sofle_v21_dongle_studio.uf2) · [left_periph](./firmware/out/sofle_v21_left_periph.uf2) · [right_periph](./firmware/out/sofle_v21_right_periph.uf2) · [settings_reset](./firmware/out/sofle_v21_settings_reset.uf2) | **Rev 2.2.1 / FW 2.5.0 全功能合体实编就绪**（完整保留 Sofle 20 套竖屏 OLED 含 8 套 3D + 8 套 7s 彩蛋 + 50 FPS RGB + 方案 B 互补顶栏 + 晶振锁相 + 蓝牙 ZLI/EasyDMA 加固 + 22 套彩屏高清主题含 RX-0 独角兽三机体变形与全主题实时按键反馈 + W25Q128 16px 中文字库 + 双通道 Vibe + 9 颗灯环 & 纯电池单灯 ECO + Studio；Dongle Flash `81.89%`，RAM `76.76%`） |
+| **ZMK 预编译固件（Rev 2.2.1 / FW 2.5.0 全套）** | [sofle_v21_dongle_studio.uf2](./firmware/out/sofle_v21_dongle_studio.uf2) · [left_periph](./firmware/out/sofle_v21_left_periph.uf2) · [right_periph](./firmware/out/sofle_v21_right_periph.uf2) · [settings_reset](./firmware/out/sofle_v21_settings_reset.uf2) | **Rev 2.2.1 / FW 2.5.0 全功能合体实编就绪**（完整保留 Sofle 20 套竖屏 OLED 含 8 套 3D + 8 套 7s 彩蛋 + 50 FPS RGB + 方案 B 互补顶栏 + 晶振锁相 + 蓝牙 ZLI/EasyDMA 加固 + 22 套彩屏高清主题含 RX-0 独角兽三机体变形 + OLED 对等遥测/休眠主题 OLED 三进度条 + `RAND/SEQ/LOCK` 轮播 + 4 组机身双键组合 + W25Q128 16px 中文字库 + 双通道 Vibe + 9 颗灯环 & 单灯 ECO + Studio；**老版 `0.6.0` Bootloader 须先升至 `0.11.0`**） |
 | **macOS Vibe 桥接与字库烧录** | [host/vibe_bridge/](./host/vibe_bridge/)（[README.md](./host/vibe_bridge/README.md)） | USB 串口 + BLE GATT 自动切换守护进程、Antigravity / Claude Code / Codex 多 Agent 聚合、`SFNT v1` GB2312 中文字库打包与 CRC32 串口烧录器 |
 | **详细工程方案档案** | [docs/design/specs/2026-12-14-sofle-dongle-design.md](./docs/design/specs/2026-12-14-sofle-dongle-design.md) | 完整需求演进、架构选型与验证日志 |
 
@@ -43,7 +42,7 @@
 
 ## 2. 工业设计与多形态磁吸结构（方案 B）
 
-整机外观致敬 1984 **Apple Macintosh 128K**，针对市面实测 `62.0 × 37.1 mm` 的 `GMT020-02-8P` 2.0" 彩屏模块做**零剪板、免拆标准 2.54 mm 排针**适配，定版三围为 **`67.6 W × 36.8 D × 65.6 H mm`**，选用**半透磨砂 PETG** 成型外壳——上额与左右侧翼 5 颗反贴 `SK6812MINI-E` 柔光穿透半透壳形成 360° 彩虹光环，同时下巴 4 颗朝前透光，即使换成不透光外壳也能从正面缝隙清楚看到灯效。
+整机外观致敬 1984 **Apple Macintosh 128K**，针对市面实测 `62.0 × 37.1 mm` 的 `GMT020-02-8P` 2.0" 彩屏模块与高排针/未剪焊脚做**零剪板、大净空**适配，定版三围为 **`71.6 W × 42.3 D × 65.6 H mm`**（较初版左右各加宽 `2.0 mm`、前屏↔载板堆叠加厚 `2.5 mm`、后主控与焊脚仓加厚 `3.0 mm`），选用**半透磨砂 PETG** 成型外壳——上额与左右侧翼 5 颗反贴 `SK6812MINI-E` 柔光穿透半透壳形成 360° 彩虹光环，同时下巴 4 颗朝前透光，即使换成不透光外壳也能从正面缝隙清楚看到灯效。右侧壁同步升级为**倒角拇指凹槽防脱电源拨片**（带内压止位护开关）与 **`Φ10 mm` 防误触凹坑 + `Φ5.6 mm` 裸指直按复位键**（免戳针即可清脆单击/双击进 UF2）。
 
 ### 2.1 一底座双角度 + 0.5 秒快拆直立/壁挂
 
@@ -65,7 +64,7 @@
 1. **显示与操控前层**：`1.50 mm` 透明/茶色亚克力护屏（与 Sofle 主键盘同厚，通用易买）→ `2.0"` `ST7789V` 4:3 IPS 模组 → 软驱位凯华 Choc V1 矮轴与左下 3 颗胶囊微按键；
 2. **垂直载板层**：`54.0 × 56.0 × 1.60 mm` 主 PCB（底部 2 颗 M2 柱双向夹持锁紧）；
 3. **主控与外置 Flash 层**：水平横置 `ProMicro nRF52840` + 右侧 `W25Q128JVSIQ` 16 MB Flash + 9 颗 `SK6812MINI-E` 彩虹灯环与 `AO3401A` 断电管 + 右侧 ALPS 开关与侧按复位键；
-4. **扩容独立防穿刺电池仓（实测兼容 `1200 mAh` 直至 `2000 mAh`！）**：平印 `1.20 mm` 实心 PETG 隔板（`mac_battery_shield`）插入后壳双侧滑槽，将背面 24 根主控排针尖端（净距 `2.56 mm`）与后壁立放锂电池彻底物理隔离。壳体加宽加厚后，电池仓有效净空大幅扩展至 **`41.88 mm 宽（M2 柱与磁铁柱共同交集通道）× 56.80 mm 高 × 9.10–12.90 mm 深`**：除轻松容纳常规 `603450`（1200 mAh）外，**已通过最严苛 `804050`（`40×50×8.2 mm + 3.0 mm` 保护板，`2000 mAh`）80/80 零干涉 BVH 验证**，可直接按需选用 **`603450`（1200 mAh）/ `604050`（1500 mAh）/ `704050`（1800 mAh）/ `804050`（2000 mAh）/ `803450`（1800 mAh）**，隔板右上保留 **`7.6 × 6.5 mm`** 专用硅胶线过槽直通 `CN1`。
+4. **扩容独立防穿刺电池仓（实测兼容 `1200 mAh` 直至 `2000 mAh`）**：平印 `1.20 mm` 实心 PETG 隔板（`mac_battery_shield`，`66.2 × 55.4 × 1.2 mm`）插入后壳双侧滑槽，将背面 24 根主控未剪排针尖端（`3.8 mm` 针尾，净距 `2.20 mm`）与后壁立放锂电池彻底物理隔离。壳体加宽加厚后，电池仓有效净空扩展至 **`44.45 mm 宽（背柱磁铁间距，M2 柱区通道 ≥ 41.88 mm）× 56.80 mm 高 × 9.10–12.90 mm 深`**：除轻松容纳常规 `603450`（1200 mAh）外，**已按最严苛 `804050`（`40×50×8.2 mm + 3.0 mm` 保护板，`2000 mAh`）通过 90/90 零干涉 BVH 验证**，可直接按需选用 **`603450`（1200 mAh）/ `604050`（1500 mAh）/ `704050`（1800 mAh）/ `804050`（2000 mAh）/ `803450`（1800 mAh）**，隔板右上保留 **`7.6 × 6.5 mm`** 专用硅胶线过槽直通 `CN1`。
 
 | Y-Z 中线纵剖面（屏幕 → PCB → 主控 → 隔板 → 电池） | X-Y 水平横剖面（USB-C 插拔与侧壁净空） |
 | :---: | :---: |
@@ -118,7 +117,7 @@
 | **360° 彩虹灯环** ★ | `LED1..LED9` | **OPSCO `SK6812MINI-E`** 反贴寻址 RGB（**与 Sofle 主键盘完全同款！**） | **`C5149201`** | **9** | 上额/侧翼 5 颗焊正面照亮半透壳 + 下巴 4 颗焊背面照亮正面缝隙；注意官方封装 **`Pin 1 (斜角脚) = GND`**，手焊 `≤ 280–300 °C` 控温（同 Sofle 手法） |
 | **RGB 断电开关** | `Q_RGB` | **P-MOSFET `AO3401A`**（SOT-23，-30V / -4A） | **`C15127`** | **1** | 由 `P1.04` 独立硬件断电，关灯静态漏电 **`0.000 mA`**（不影响彩屏独立开启）；ZMK 设 `BRT_MAX=40` 保护 `300 mA` 电源开关 |
 | **电源开关** ★ | `SW_PWR` | 原装 **ALPS `SSSS811101`** 侧拨开关（`300 mA`） | **`C109335`** | 1 | 官方封装含 4 个 GND 固定耳与非对称三脚（向上 ON / 向下 OFF） |
-| **侧按复位开关** | `RSW1` | 常见卧贴侧按轻触开关 `K2-1114SA-A4SW-06`（`4.8×3.5×1.65 mm`） | **`C136662`** | 1 | 卧贴侧按开关，按键柱朝右侧复位孔且留有 0.35 mm 防预压间隙 |
+| **侧按复位开关** | `RSW1` | 常见卧贴侧按轻触开关 `K2-1114SA-A4SW-06`（`4.8×3.5×1.65 mm`） | **`C136662`** | 1 | 卧贴侧按开关，按键柱朝右侧复位孔且留有 0.25 mm 防预压间隙 |
 | **超薄电池座** ★ | `CN1` | 长江 `A1254WR-S-2P`（高 `1.85 mm`） | **`C272975`** | 1 | 官方封装含 `MP1/MP2` 固定耳；裸线直焊 `PAD_B+/B-` 同样经 `SW_PWR` 总开关控制 |
 | **8P 扩展排针** | `J_EXP` | `2×4P 2.54 mm` 贴片排针（可选） | `C9900022998` | 1 | 移至中下区 `(21.0, 20.2)`，默认封闭空焊（DNP） |
 | **贴片电阻** | `R_RGB_PU` / `R_BL2` | `0603 100 kΩ ±1%`（`AO3401A` 栅极上拉 + 背光下拉） | **`C25803`** | **2** | `R_RGB_PU` 保证开机/休眠严格关断灯环 |
@@ -131,7 +130,7 @@
 
 | 物料 | 规格 | 数量 | 说明 |
 | :--- | :--- | :---: | :--- |
-| **锂聚合物电池** | **`603450`（1200 mAh）** / **`604050`（1500 mAh）** / **`704050`（1800 mAh）** / **`804050`（2000 mAh）**（带保护板，**含保护板实测需 ≤ `40.5 × 54.5 × 8.5 mm`**） | 1 | 扩容电池仓净空 `41.88 × 56.80 × 9.1–12.9 mm`（已按 `804050` `2000 mAh` 实模通过 80/80 干涉验证）；改接 `A1254H-2P` 或直焊 `PAD_B+/B-` |
+| **锂聚合物电池** | **`603450`（1200 mAh）** / **`604050`（1500 mAh）** / **`704050`（1800 mAh）** / **`804050`（2000 mAh）**（带保护板，**含保护板实测需 ≤ `40.5 × 54.5 × 8.5 mm`**） | 1 | 扩容电池仓净空 `44.45 × 56.80 × 9.1–12.9 mm`（已按 `804050` `2000 mAh` 实模通过 90/90 干涉验证）；改接 `A1254H-2P` 或直焊 `PAD_B+/B-` |
 | **钕磁铁** ★ | **`Φ6 × 2 mm`** 圆形 N52 强磁 | **10 颗** | 主机底座 2 颗 + 主机背部侧柱盲孔 4 颗 + 磁吸楔形底座 4 颗（与 Sofle 备件完全通用） |
 | **M2 装配螺丝** | **`M2 × 6 mm`** 或 `M2 × 8 mm` 自攻/机丝螺丝 | 2 颗 | 从后壳下沿锁入，经 PCB `MH1/MH2` 固定至前壳热熔/自攻柱 |
 | **亚克力护屏** ★ | **`44 × 34 × 1.5 mm`**（四角 `R2`，全整数好定制）透明或浅茶色 | 1 片 | **与 Sofle 主键盘同为标准 `1.5 mm` 亚克力**（极易采购/同店定制），从前壳内侧落入沉台，距屏幕玻璃留 `0.40 mm` 气隙 |
@@ -140,24 +139,25 @@
 
 ---
 
-## 5. 3D 打印指南（Bambu X2D 全部 10 件）
+## 5. 3D 打印指南（Bambu X2D 全部 11 款 / 12 件）
 
-优先直接双击打开已摆好盘的 Bambu Lab X2D 切片工程：**AMS 多色 + PLA 异料支撑版** [**`sofle_dongle_v1_bambu_plated.3mf`**](./sofle_dongle_v1_bambu_plated.3mf)（4 盘）或 **单色同料极速版** [**`sofle_dongle_v1_bambu_mono.3mf`**](./sofle_dongle_v1_bambu_mono.3mf)（2 盘），亦可在 Bambu Studio 手动导入 [out/step/](./out/step/) 或 [stl/](./out/stl/)。全部 12 件（11 款模型，其中 `mac_chin_k23` 打印 2 颗、含 `0.6 mm` 透明护屏片）均为**100% 水密单实体、零打印暂停**设计：
+优先直接双击打开已摆好盘的 Bambu Lab X2D 切片工程：**AMS 多色 + PLA 异料支撑版** [**`sofle_dongle_v1_bambu_plated.3mf`**](./sofle_dongle_v1_bambu_plated.3mf)（4 盘，14/14 流形通过）或 **单色同料极速版** [**`sofle_dongle_v1_bambu_mono.3mf`**](./sofle_dongle_v1_bambu_mono.3mf)（2 盘，12/12 流形通过），亦可在 Bambu Studio 手动导入 [out/step/](./out/step/) 或 [stl/](./out/stl/)。全部 12 件（11 款模型，其中 `mac_chin_k23` 打印 2 颗、含 `0.6 mm` 透明护屏片）均为 **100% 水密单实体、零打印暂停** 设计：
 
-![Bambu Lab X2D 双盘打印排版总览](./renders/13_bambu_x2d_plates.png)
+![Bambu Lab X2D 双方案打印排版总览](./renders/13_bambu_x2d_plates.png)
 
 | 序号 | 文件名 | 尺寸 (mm) | 推荐耗材 | 打印摆放与支撑建议 |
 | :---: | :--- | :---: | :--- | :--- |
-| 1 | `mac_front.step` | `67.60 × 14.18 × 65.80` | **半透磨砂自然色 PETG** | 正面 CRT 面板朝下贴床，零剪板容纳完整 `62.0×37.1 mm` 屏与标准 2.54 mm 排针 |
-| 2 | `mac_back.step` | `67.60 × 24.30 × 65.80` | **半透磨砂自然色 PETG** | 背壁朝下或自动排布；**6 处隐藏磁铁槽朝内开口，无需暂停嵌磁**，电池仓可塞至 `804050`（2000 mAh） |
-| 3 | `mac_battery_shield.step` | `62.20 × 55.40 × 1.20` | **PETG（亮橙或自然色）** | **必须平躺贴床打印（零支撑）**，保证贴近锂电池一侧光滑如镜、无层纹毛刺 |
-| 4 | `mac_mag_wedge.step` | `62.00 × 51.18 × 13.88` | **半透磨砂自然色 PETG（与机身同色）或复古米白** | **51.2 mm 双拱脊背平面贴床直打，全程零支撑**；镂空悬浮拱桥减重 >55%，建议 4 层墙提升刚性 |
-| 5 | `mac_floppy_choc_keycap.step` | `17.00 × 8.60 × 6.60` | 复古米白 PETG / PLA+ | 键帽顶面朝下或斜 45° 打印，保证 `2.2 mm` 矮裙边与 Choc 双插脚尺寸精准 |
-| 6 | `mac_chin_k23.step` | `6.40 × 4.80 × 9.00` | 深灰 1 颗 + 活力橙 1 颗 | **打印 2 颗**（K2/K3），顶面朝下直打，零支撑 |
-| 7 | `mac_chin_k4.step` | `13.40 × 4.80 × 9.00` | 深灰 PETG / PLA+ | 顶面朝下直打，零支撑 |
+| 1 | `mac_front.step` | `71.60 × 15.98 × 65.80` | **半透磨砂自然色 PETG** | 正面 CRT 面板朝下贴床，大净空容纳完整 `62.0×37.1 mm` 屏与标准排针，内部最薄结构壁厚 `≥ 0.95 mm` |
+| 2 | `mac_back.step` | `71.60 × 27.30 × 65.80` | **半透磨砂自然色 PETG** | 背壁朝下或自动排布；**6 处隐藏磁铁槽朝内开口，无需暂停嵌磁**，电池仓可塞至 `804050`（2000 mAh） |
+| 3 | `mac_battery_shield.step` | `66.20 × 55.40 × 1.20` | **PETG（亮橙或自然色）** | **必须平躺贴床打印（零支撑）**，保证贴近锂电池一侧光滑如镜、无层纹毛刺 |
+| 4 | `mac_mag_wedge.step` | `62.00 × 51.57 × 14.34` | **半透磨砂自然色 PETG（与机身同色）或复古米白** | **51.6 mm 双拱脊背平面贴床直打，全程零支撑**；镂空悬浮拱桥减重 >55%，建议 4 层墙提升刚性 |
+| 5 | `mac_floppy_choc_keycap.step` | `17.00 × 8.60 × 9.10` | 复古米白 PETG / PLA+ | 键帽顶面朝下或斜 45° 打印，匹配加厚前壳行程，保证 Choc 双插脚尺寸精准 |
+| 6 | `mac_chin_k23.step` | `6.40 × 4.80 × 11.50` | 深灰 1 颗 + 活力橙 1 颗 | **打印 2 颗**（K2/K3），顶面朝下直打，零支撑 |
+| 7 | `mac_chin_k4.step` | `13.40 × 4.80 × 11.50` | 深灰 PETG / PLA+ | 顶面朝下直打，零支撑 |
 | 8 | `mac_badge_inlay.step` | `3.95 × 4.75 × 0.60` | 撞色橙/多色 AMS | 平放直打（`0.12 mm` 层高），嵌粘于左下角经典麦金塔铭牌位 |
-| 9 | `mac_power_slider.step` | `4.60 × 3.20 × 2.00` | 活力橙 PETG / ASA | 拨齿面朝下直打，零支撑（卡槽联动右侧 ALPS 开关） |
-| 10 | `mac_reset_pin.step` | `4.10 × 4.10 × 3.40` | 深灰 PETG / ASA | 端面朝下直打，零支撑（安装后缩进外表面 `0.45 mm` 防误触） |
+| 9 | `mac_power_slider.step` | `7.60 × 8.00 × 4.60` | 活力橙 PETG / ASA | 平面贴床零支撑直打；3 条防滑拇指棱 + 防脱 T 翼 + 内压止位保护 ALPS 开关 |
+| 10 | `mac_reset_pin.step` | `7.60 × 7.60 × 5.10` | 深灰 PETG / ASA | `Φ5.6 mm` 指压面朝下贴床零支撑直打；`45°` 自支撑锥面 + `0.80 mm` 加厚防脱凸缘 + 360° 轴对称顶针，落入 `Φ10 mm` 凹坑免戳针裸指直按 |
+| 11 | `mac_petg_lens_0p6mm.step` | `44.00 × 34.00 × 0.60` | **高透自然色 PETG** | 首版替代亚克力：光滑 PEI 板平躺直打、关风扇 + `0.10–0.12 mm` 100% 同向直线慢打 |
 
 - **半透磨砂 PETG 切片技巧（0.4 mm 喷嘴）**：层高 `0.16 mm`（外观件开可变层高更润泽），墙数 `3` 层，填充 `15% Gyroid`（兼顾导光雾面扩散均匀度与壳体刚性），关闭风扇或低风速 `20–30%` 提升半透质感。
 
@@ -213,7 +213,7 @@
 
 | 固件文件 | 刷入目标 | 体积 | Flash / RAM 占用 | 说明 |
 | :--- | :--- | :---: | :---: | :--- |
-| [`sofle_v21_dongle_studio.uf2`](./firmware/out/sofle_v21_dongle_studio.uf2) | **Sofle-Dongle 主机（Central）** | `1.3 MB` | `81.89%`（`664.1 KB / 792 KB`） / `76.76%`（`201.2 KB / 256 KB`） | **FW 2.5.0**：1984 经典麦金塔 3.6s 开机 / 1.05s 浅睡唤醒过场（20 套 OLED 缩略图 + 迷你 Sofle 套件 + 6 色彩虹进度条）+ 8 套全彩高清 7s 打字里程碑彩蛋（重绘 48×24 飞龙、44×20 座头鲸、22×14 奶牛 & 17×13 橘猫、透视流星撞击波、星际穿越黑洞光环 + 原生 320×240 毛玻璃 HUD + 灯环脉冲）+ **22 套 Page 1 全彩高清主题 + 全主题实时按键与修饰键反馈**（`CAPS/SHIFT/CTRL/ALT/GUI/SPACE/ENTER/TAB/BSPC/ESC` 专属主题交互 + 右下角活跃胶囊；原 10 套麦金塔/宠物/特效 + 新增 11 套 OLED 同源高清美化版 + **#22 RX-0 独角兽高达 SRW 10 组 `88×66` 4-bit 原画：1 号机本体→红毁灭→蓝完美 DE 翼盾→神圣光之结晶体翠绿实体结晶透出，以及 2 号机报丧女妖与 3 号机菲尼克斯独立本体→半开变形→毁灭模式**）+ 1 对 2 晶振锁相 20 套键盘 OLED/50 FPS RGB 调度器 + 3 字节 GATT 左右手精准识别 + W25Q128 中文字库 + 双通道 Vibe + 9 颗灯环 & 单灯 ECO + 全套 BLE 稳定性/RC 校准/NVMC 分片擦除/ZLI 加固 + Studio |
+| [`sofle_v21_dongle_studio.uf2`](./firmware/out/sofle_v21_dongle_studio.uf2) | **Sofle-Dongle 主机（Central）** | `1.3 MB` | `82.55%`（`653.8 KB / 792 KB`） / `83.99%`（`215.0 KB / 256 KB`） | **FW 2.5.0**：1984 经典麦金塔 3.6s 开机 / 1.05s 浅睡唤醒过场（20 套 OLED 缩略图 + 迷你 Sofle 套件 + 6 色彩虹进度条）+ 8 套全彩高清 7s 打字里程碑彩蛋 + **22 套 Page 1 全彩高清主题 + 全主题实时按键与修饰键反馈**（含 **#22 RX-0 独角兽高达三机体独立本体/变形与神圣光之结晶体**）+ OLED 同源遥测（NVS 累计按键 / 键盘 RGB 详情与功率档）+ 休眠/主题/OLED 三进度条 + `RAND/SEQ/LOCK` 轮播 + 4 组机身双键组合 + 顶栏细长不遮挡 Toast + 1 对 2 晶振锁相 20 套键盘 OLED/50 FPS RGB 调度器 + W25Q128 中文字库 + 双通道 Vibe + 9 颗灯环 & 单灯 ECO + 全套 BLE 稳定性/ZLI 加固 + Studio |
 | [`sofle_v21_left_periph.uf2`](./firmware/out/sofle_v21_left_periph.uf2) | **Sofle 左手从机（Peripheral）** | `724 KB` | `45.67%`（`370.4 KB`） / `29.49%`（`77.3 KB`） | **FW 2.5.0**：完整保留 20 套竖屏 OLED（含 8 套 3D + 8 套 7s 彩蛋）、3.6s 开机/深睡唤醒与 1.05s 浅睡唤醒过场动画（左手展示 P1–P10 缩略图与 `L` 徽标）、方案 B 精简顶栏（本半手电量/CHG + 同步层胶囊 + 信号 + WPM/时长）、50 FPS 限流 RGB（含 `1–5` 查电进度条与镜像轴坐标）及全套 BLE 稳定性/EasyDMA/ZLI 加固 |
 | [`sofle_v21_right_periph.uf2`](./firmware/out/sofle_v21_right_periph.uf2) | **Sofle 右手从机（Peripheral）** | `724 KB` | `45.68%`（`370.5 KB`） / `29.49%`（`77.3 KB`） | **FW 2.5.0**：完整保留 20 套竖屏 OLED、3.6s 开机/深睡唤醒与 1.05s 浅睡唤醒过场动画（右手展示 P11–P20 缩略图与 `R` 徽标）、方案 B 互补顶栏（本半手电量/CHG + 同步层胶囊 + 信号 + RGB 灯效/亮度/色相/轮播）、50 FPS 限流 RGB（含 `6–0` 查电进度条）及全套 BLE 稳定性/EasyDMA/ZLI 加固 |
 | [`sofle_v21_settings_reset.uf2`](./firmware/out/sofle_v21_settings_reset.uf2) | **三端清配对专用** | `103 KB` | — | 首次从“左手主控”切换为“Dongle 主控”前，务必三端各刷一次清空旧 BLE 绑定（如需不带 Dongle 的直连左手固件，请使用配套 [`sofle-stack`](https://github.com/zomosky/sofle-stack) 仓库） |
@@ -246,11 +246,13 @@
   - **无线补全通道**：固件同步暴露加密自定义 BLE GATT 服务（`50f1e220-7a42-4b91-9c88-50f1e0000001`），拔线走纯电池蓝牙时宿主守护进程自动无感切到 BLE GATT 推送；
   - **Sofle 主题抽象视觉与实时按键联动**：`DASH` 主屏右上方内置微型 Sofle 双翼图腾（随左右手打字同步闪烁）；`PET` 桌宠在带错落列阶与双 EC11 旋钮的迷你 Sofle 上敲击；第 3 页升级为 **`SOFLE MAP` 交互式抽象分体蓝图**（左右 6 列人体工学错落阶梯、双拇指扇区、双圆形 EC11 旋钮、双竖置 OLED 条与中置 Mini-Mac 无线枢纽，**打字时对应列/拇指/旋钮实时点亮**）；USB 10 分钟屏保同步漂浮发光抽象 Sofle 图标。
   - **多 Agent 聚合与 1984 Macintosh 视觉彩蛋**：宿主守护进程统一聚合 **Antigravity + Claude Code（Hooks）+ Codex** 状态，按 `WAIT > ERR > VOICE > THINK > DONE > IDLE` 推送，顶栏显示 `R:N / W:M` 并发徽章；`WAIT / ERR` 到达时彩屏**自动弹窗切至 Vibe Cockpit**（含 Happy Mac / 声波 / 旋转表盘 / 审批感叹号 / 1984 Macintosh 小炸弹像素图标），处理完毕自动返回原页。
-- **机身 4 键短按/长按 8 动作与 `ADJUST` 层快捷键**（64 键全部支持 **ZMK Studio** 免锁在线改键）：
+- **机身 4 键短按/长按 8 动作、4 组机身双键组合与 `ADJUST` 层快捷键**（64 键全部支持 **ZMK Studio** 免锁在线改键）：
   - `K1`（右下软驱 Choc 矮轴）：短按 `RET + ACCEPT`（一键批准），长按 `Cmd+RET + ACCEPT_ALL`（全部采纳/提交）；
   - `K2`（左上微动）：短按 `ESC + ABORT`（温柔打断），长按 `Ctrl+C + KILL`（硬中止）；
   - `K3`（中上微动）：短按 `VIBE_DICTATION`（语音青色声纳开关并通知宿主），长按 `Shift+Tab + MODE_CYCLE`（切 AI Plan/Auto 模式）；
-  - `K4`（左下宽微动）：短按切屏页（`DASH / PET / STAT / VIBE`），长按 `VIBE_FOCUS_WAIT`（有宿主连线时一键拉起等待审批的 AI 窗口，无宿主时自动回退切换 USB/BLE）；
+  - `K4`（左下宽微动）：短按切屏页（`DASH / PET / SOFLE MAP / VIBE`），长按 `VIBE_FOCUS_WAIT`（有待审批 AI 时一键拉起审批窗口，其余情况下在任意页面切至下一套高清主题并跳转 `PET` 舞台；无宿主连线时可切 USB/BLE）；
+  - **4 组机身双键组合（`BASE` 层，75 ms）**：`SW2+SW3` 循环切换 9 灯彩虹环效（`VIBE_RING_MODE`）、`SW3+SW4` 切换 USB/BLE 输出（`VIBE_OUT_TOG`）、`SW2+SW4` 切换上一套高清主题并直达 `PET` 页（`VIBE_THEME_PREV`）、`SW1+SW4` 循环切换主题自动轮播模式 **`RAND（随机）→ SEQ（顺序）→ LOCK（锁定）`**（`VIBE_THEME_AUTO`）；
+  - **OLED 对等遥测与三进度条 HUD**：`DASH / PET / SOFLE MAP` 三页补齐与键盘竖屏 OLED 对等的 NVS 累计按键数、键盘 RGB 详细灯效/亮度/色相/功率档及 **Dongle 主题轮播 / 键盘 OLED 轮播 / 休眠倒计时** 实时进度条与顶部不遮挡 Toast；
   - **`ADJUST` 层控制台与防误触刷机/重启**：
     - 蓝牙槽位：`BT1..5` 短按切设备 / **长按 1.5s 清该槽**，`ESC` **长按 1.5s 清当前槽**；
     - 键盘左右对称重启与刷机（**长按 1.5s**）：`V = BOOT_L*`、`B = RST_L*` ｜ `N = RST_R*`、`M = BOOT_R*`；
@@ -260,7 +262,8 @@
 
 ### 8.4 回板首次刷机与 1 拖 2 配对步骤
 
-1. **三端先清旧配对**：分别用 USB-C 连接 Dongle、Sofle 左手、Sofle 右手，双击各自复位微动 `RSW1` 弹出 `NICENANO` 盘，先各拖入一次 [`sofle_v21_settings_reset.uf2`](./firmware/out/sofle_v21_settings_reset.uf2) 等其自动重启；
+0. **先核对并升级 Dongle 主控 UF2 Bootloader（须 `>= 0.9.0`，推荐 `0.11.0`）**：连接 USB-C 并双击 `RSW1` 打开 `NICENANO` 盘内的 `INFO_UF2.TXT`；若显示老版 **`0.6.0`**（用户区上限仅 `540 KB`，装不下约 `654 KB` 的 FW 2.5.0 固件），须先拖入官方 `update-nice_nano_bootloader-0.11.0_nosd.uf2` 升级至 `0.11.0`（空间扩至 `796 KB`）再继续；
+1. **三端先清旧配对**：分别用 USB-C 连接 Dongle、Sofle 左手、Sofle 右手，双击各自复位键 `RSW1` 弹出 `NICENANO` 盘，先各拖入一次 [`sofle_v21_settings_reset.uf2`](./firmware/out/sofle_v21_settings_reset.uf2) 等其自动重启；
 2. **分别刷入三端正式固件**：再次双击进入 Bootloader，Dongle 拖入 `sofle_v21_dongle_studio.uf2`，左手拖入 `sofle_v21_left_periph.uf2`，右手拖入 `sofle_v21_right_periph.uf2`；
 3. **自动组建 1 拖 2 无线连接**：先给 Dongle 上电，再同时打开左手与右手开关，3–5 秒内 Dongle `STAT` 页显示 `2/2 CONNECTED` 且左右手正常输入即配对完成；
 4. **屏幕方向微调（如有需要）**：固件已按 `GMT020-02-8P` 顺时针旋转 90°（8P 排针在右）预置 `mdac = <0xA0>`；若个别批次面板上电显示倒置 180°，只需将 [`sofle_dongle.overlay`](./firmware/config/boards/shields/sofle_dongle/sofle_dongle.overlay) 中 `mdac = <0xA0>` 改为 `<0x60>`，运行 `./build_local.sh dongle_only` 重刷即可。
@@ -280,7 +283,7 @@
 
 | 验证维度 | 状态 | 实测证据与边界说明 |
 | :--- | :---: | :--- |
-| **机械结构与全行程干涉** | **数字验证 PASS** | Blender BVH **80/80 全部通过（`failed = 0`）**，覆盖壳体合缝、2.0" 屏幕、9 颗 `SK6812MINI-E` 彩虹灯环 + `AO3401A`、24 根排针、W25Q128、侧按 `RSW1` (`0.35 mm` 间隙)、防穿刺隔板、兼容至 `804050` (2000mAh) 电池、10 颗磁铁、双角度底座以及按键/拨杆满行程动态检查（[`dongle_interference_report.md`](./out/dongle_interference_report.md)） |
+| **机械结构与全行程干涉** | **数字验证 PASS** | Blender BVH **90/90 全部通过（`failed = 0`）**，覆盖 `71.6×42.3×65.6 mm` 壳体合缝、2.0" 屏幕、9 颗 `SK6812MINI-E` 彩虹灯环 + `AO3401A`、24 根排针与 `3.8 mm` 未剪针尾、W25Q128、拇指电源拨片（±0.75 mm 上下与 `-0.19 mm` 内压止位）、裸指复位键（`0.25 mm` 静止防预压 + `-0.55 mm` 满行程与 90° 旋转）、防穿刺隔板、兼容至 `804050` (2000mAh) 电池、10 颗磁铁、双角度底座以及全按键动态检查；11/11 STL 水密单实体（`mac_front` 最小结构壁厚 `≥ 0.95 mm`）、BambuStudio CLI 双版 `.3mf` 全流形通过（[`dongle_interference_report.md`](./out/dongle_interference_report.md)） |
 | **嘉立创EDA 原理图与 PCB** | **数字验证 PASS** | Rev 2.2.1 实时工程 `37/37` 元件、`33/33` 实体官方 3D 模型（含 9× `SK6812MINI-E`、`AO3401A` 与 ProMicro STEP）、原理图 ERC 通过、`33/33` 网络 100% 连通、**0 飞线、0 DRC 报错、0 网表差异**（[`live_easyeda_report.json`](./pcb/eda_scripts/live_easyeda_report.json)） |
-| **ZMK 固件编译与配置校验** | **FW 2.5.0 三端编通 + 校验 PASS** | Docker（Zephyr 4.1.0）零 C 警告编出 FW 2.5.0 三端 `.uf2`：`sofle_v21_dongle_studio.uf2`（`1.3 MB`，Flash `81.89%`，RAM `76.76%`，含 22 套全彩高清主题 + 全主题实时按键/修饰键反馈 + RX-0 三机体独立本体/变形与神圣光之结晶体 + 经典麦金塔开机/唤醒过场与 8 套全彩高清 7s 里程碑彩蛋）、`sofle_v21_left_periph.uf2`（`724 KB`，Flash `45.67%`，RAM `29.49%`）、`sofle_v21_right_periph.uf2`（`724 KB`，Flash `45.68%`，RAM `29.49%`），均通过 `.config` 与 `zephyr.dts` 蓝牙稳定性、短节点名及中断优先级自动校验 |
+| **ZMK 固件编译与配置校验** | **FW 2.5.0 三端编通 + 校验 PASS** | Docker（Zephyr 4.1.0）零 C 警告编出 FW 2.5.0 三端 `.uf2`：`sofle_v21_dongle_studio.uf2`（`1.3 MB`，Flash `82.55%`，RAM `83.99%`，含 22 套全彩高清主题 + RX-0 三机体变形与神圣光之结晶体 + OLED 同源遥测/三进度条/`RAND/SEQ/LOCK` 轮播 + 4 组机身双键组合 + 经典麦金塔开机/唤醒过场与 8 套全彩高清 7s 里程碑彩蛋）、`sofle_v21_left_periph.uf2`（`724 KB`，Flash `45.67%`，RAM `29.49%`）、`sofle_v21_right_periph.uf2`（`724 KB`，Flash `45.68%`，RAM `29.49%`），均通过 `.config` 与 `zephyr.dts` 蓝牙稳定性、短节点名及中断优先级自动校验 |
 | **物理首版试打与实机点亮** | **待实物验证** | 上述均为数字化 CAD/EDA/编译验证结论，FDM 实际公差、磁吸手感、PCB 工厂实板焊接及 ST7789V / W25Q128 上电联调需待 Bambu X2D 首版打印与嘉立创打样回板后实测验收 |

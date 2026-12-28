@@ -5,7 +5,7 @@
 | Check Pair | Verification | Overlap Tris | Min Clearance (mm) | Status |
 | :--- | :--- | :---: | :---: | :---: |
 | `mac_front <-> mac_back` | Front shell <-> Rear shell seam & extended M2 PCB clamping bosses | 0 | 0.040 | **PASS** |
-| `mac_front <-> ref_oled_pcb` | Front shell clears 62.0x37.1mm GMT020-02-8P PCB + J_LCD front/rear pins | 0 | 0.750 | **PASS** |
+| `mac_front <-> ref_oled_pcb` | Front shell clears 62.0x37.1mm GMT020-02-8P PCB + J_LCD front/rear pins | 0 | 0.500 | **PASS** |
 | `mac_back <-> ref_oled_pcb` | Rear shell clears J_LCD 2.5mm rear solder tails behind Carrier PCB | 0 | 3.100 | **PASS** |
 | `mac_front <-> ref_oled_glass` | Front shell clears 51.2x35.7mm 2.0in IPS LCD glass & metal frame | 0 | 0.150 | **PASS** |
 | `mac_front <-> ref_oled_acrylic` | Front CRT pocket clears 44x34x1.5mm (R2) acrylic lens | 0 | 0.050 | **PASS** |
@@ -57,7 +57,7 @@
 | `mac_front <-> mac_mag_wedge` | Dual-angle magnetic wedge clears front shell | 0 | 22.695 | **PASS** |
 | `mac_front <-> ref_sw_pwr` | Front shell clears ALPS SSSS811101 power switch body | 0 | 1.720 | **PASS** |
 | `mac_back <-> ref_sw_pwr` | Rear shell right-flank relief clears ALPS power switch | 0 | 2.680 | **PASS** |
-| `mac_front <-> ref_rsw1` | Front shell clears C136662 side-actuated reset switch | 0 | 2.490 | **PASS** |
+| `mac_front <-> ref_rsw1` | Front shell clears C136662 side-actuated reset switch | 0 | 2.276 | **PASS** |
 | `mac_back <-> ref_rsw1` | Rear shell right-flank relief clears C136662 side-actuated reset switch | 0 | 3.163 | **PASS** |
 | `ref_rsw1 <-> mac_reset_pin` | C136662 side reset plunger <-> finger reset button at rest (must NOT pre-load) | 0 | 0.250 | **PASS** |
 | `ref_sw_pwr <-> mac_power_slider` | ALPS power switch nub <-> captive thumb slider fork at rest | 0 | 0.100 | **PASS** |

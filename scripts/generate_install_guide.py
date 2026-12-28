@@ -894,7 +894,7 @@ details.faq p {{
       </div>
       <figure>
         <img src="{imgs['hero']}" alt="Sofle-Dongle v1 半透磨砂 PETG 整机实景" class="zoomable">
-        <figcaption>点击任意图片可全屏放大查看 · 整机三围 67.6 × 36.8 × 65.6 mm（Mini Macintosh 128K 半透磨砂 PETG）</figcaption>
+        <figcaption>点击任意图片可全屏放大查看 · 整机三围 71.6 × 42.3 × 65.6 mm（Mini Macintosh 128K 大净空半透磨砂 PETG · 90/90 BVH 零干涉）</figcaption>
       </figure>
     </section>
 
@@ -924,7 +924,7 @@ details.faq p {{
     <!-- STAGE 2 -->
     <section class="stage" id="s2">
       <div class="stage-head"><span class="stage-num">STAGE 02</span><h2>3D 打印指南（Bambu X2D 全套 12 件）</h2></div>
-      <p>双击工程根目录 <code>sofle_dongle_v1_bambu_plated.3mf</code> 可直接打印主体双盘 11 件（全部零暂停嵌磁），再按左栏所选护屏方案决定是否加打 <code>mac_petg_lens_0p6mm.step</code>。</p>
+      <p>双击工程根目录 <code>sofle_dongle_v1_bambu_plated.3mf</code>（AMS 多色 + PLA 异料支撑 4 盘版，14/14 流形通过）或 <code>sofle_dongle_v1_bambu_mono.3mf</code>（单色同料 2 盘极速版，12/12 流形通过）即可开箱直打（全部零暂停嵌磁，已内置独立 <code>0.6 mm</code> 护屏片盘）。</p>
 
       <div class="variant-box" data-vgroup="lens" data-vval="petg">
         <span class="variant-tag">当前护屏方案：透明 PETG 打印片 0.6 mm</span>
@@ -937,17 +937,17 @@ details.faq p {{
 
       <figure>
         <img src="{imgs['plates']}" alt="Bambu X2D 双盘打印排版总览" class="zoomable">
-        <figcaption>Plate 1：半透磨砂 PETG 壳体与磁吸拱桥支架 · Plate 2：按键、拨杆、铭牌与防穿刺隔板</figcaption>
+        <figcaption>Bambu X2D 双方案排版总览：AMS 4 盘版（半透壳 + PLA 异料支撑 + 4 色配件 + 护屏片 + 可选 1984 双拼壳）与单色 2 盘版</figcaption>
       </figure>
 
       <table>
         <thead><tr><th>零件文件（out/step/）</th><th>数量</th><th>推荐耗材</th><th>摆放与关键参数</th></tr></thead>
         <tbody>
-          <tr><td><code>mac_front.step</code> / <code>mac_back.step</code></td><td>各 1</td><td>半透磨砂自然色 PETG</td><td><code>0.16 mm</code> 层高、3 墙、<code>15% Gyroid</code> 填充、风扇 <code>20–30%</code>，零打印暂停</td></tr>
-          <tr><td><code>mac_battery_shield.step</code></td><td>1</td><td>亮橙/自然色 PETG</td><td><strong>必须平躺贴床直打（零支撑）</strong>，确保贴向电池的一面光滑如镜无毛刺</td></tr>
-          <tr><td><code>mac_mag_wedge.step</code></td><td>1</td><td>同色半透 PETG / 米白</td><td><code>51.2 mm</code> 脊背贴床直打，零支撑，建议 4 层墙增强抗弯刚性</td></tr>
-          <tr><td><code>mac_floppy_choc_keycap.step</code></td><td>1</td><td>复古米白 PETG/PLA+</td><td>顶面朝下或斜 45° 打印，检查 Choc 双插脚平滑无拉丝</td></tr>
-          <tr><td><code>mac_chin_k23</code>(×2) / <code>k4</code> / <code>power_slider</code> / <code>reset_pin</code> / <code>badge_inlay</code></td><td>共 6</td><td>深灰 / 活力橙撞色</td><td>均零支撑直打；<code>badge_inlay</code> 用 <code>0.12 mm</code> 层高</td></tr>
+          <tr><td><code>mac_front.step</code> / <code>mac_back.step</code></td><td>各 1</td><td>半透磨砂自然色 PETG</td><td><code>71.6×16.0/27.3×65.8 mm</code>；<code>0.16 mm</code> 层高、3 墙、<code>15% Gyroid</code> 填充、风扇 <code>20–30%</code>，零打印暂停</td></tr>
+          <tr><td><code>mac_battery_shield.step</code></td><td>1</td><td>亮橙/自然色 PETG</td><td><code>66.2×55.4×1.2 mm</code>；<strong>必须平躺贴床直打（零支撑）</strong>，确保贴向电池的一面光滑如镜无毛刺</td></tr>
+          <tr><td><code>mac_mag_wedge.step</code></td><td>1</td><td>同色半透 PETG / 米白</td><td><code>51.6 mm</code> 脊背贴床直打，零支撑，建议 4 层墙增强抗弯刚性</td></tr>
+          <tr><td><code>mac_floppy_choc_keycap.step</code></td><td>1</td><td>复古米白 PETG/PLA+</td><td><code>17.0×8.6×9.1 mm</code>；顶面朝下或斜 45° 打印，检查 Choc 双插脚平滑无拉丝</td></tr>
+          <tr><td><code>mac_chin_k23</code>(×2) / <code>k4</code> / <code>power_slider</code> / <code>reset_pin</code> / <code>badge_inlay</code></td><td>共 6</td><td>深灰 / 活力橙撞色</td><td>均零支撑直打；<code>power_slider</code> 为防脱 T 翼防滑拇指拨片；<code>reset_pin</code> 为 <code>Φ5.6 mm</code> 裸指直按防误触复位键（<code>0.80 mm</code> 防脱凸缘）</td></tr>
           <tr><td><code>mac_petg_lens_0p6mm.step</code></td><td>1</td><td>高透自然色 PETG</td><td>光滑 PEI 板 + 关风扇 + 100% 同向直线慢打（首版免买亚克力）</td></tr>
         </tbody>
       </table>
@@ -1017,7 +1017,11 @@ details.faq p {{
     <section class="stage" id="s4">
       <div class="stage-head"><span class="stage-num">STAGE 04</span><h2>裸板亮机自检 + 刷写三端固件 + 1 拖 2 配对</h2></div>
       <div class="callout warn">
-        <strong>为什么必须合壳前刷机？</strong>未封壳前可直接触碰排针与焊盘，一旦发现屏幕批次方向倒置 180° 或某颗灯虚焊，2 分钟就能修完；当前 <code>firmware/out/</code> 预编译产物已就绪为 <strong>FW 2.4.0</strong>（10 套麦金塔/像素/特效主题 + 180° 旋转猫猫 Sofle + 4 行键帽双 OLED 镜像 + 纯电池单灯 ECO；零 C 警告，Flash <code>66.80%</code> / RAM <code>66.04%</code>）。
+        <strong>为什么必须合壳前刷机？</strong>未封壳前可直接触碰排针与焊盘，一旦发现屏幕批次方向倒置 180° 或某颗灯虚焊，2 分钟就能修完；当前 <code>firmware/out/</code> 预编译产物已就绪为 <strong>FW 2.5.0</strong>（1984 麦金塔开机/唤醒过场 + 8 套全彩 7s 彩蛋 + <strong>22 套高清主题含 RX-0 独角兽三机体变形</strong> + OLED 对等遥测三进度条 + <code>RAND/SEQ/LOCK</code> 轮播 + 4 组机身双键组合 + 纯电池单灯 ECO；Dongle <code>.uf2</code> 约 <code>1.3 MB</code>）。
+      </div>
+
+      <div class="callout danger">
+        <strong>首次必查 · nRF52840 Bootloader 升级（需 ≥ 0.9.0，推荐 0.11.0）：</strong>双击复位键打开 <code>NICENANO</code> 盘内的 <code>INFO_UF2.TXT</code>；若为老版 <strong><code>0.6.0</code></strong>（用户区上限仅 <code>540 KB</code>，装不下约 <code>654 KB</code> 的 FW 2.5.0 固件，会导致 U 盘不退出、红蓝灯闪黑屏），须先拖入官方 <code>update-nice_nano_bootloader-0.11.0_nosd.uf2</code> 升级至 <code>0.11.0</code>（空间扩至 <code>796 KB</code>）后再继续！
       </div>
 
       <table>
@@ -1031,6 +1035,7 @@ details.faq p {{
       </table>
 
       <ul class="checklist" data-stage="s4">
+        <li class="check-item"><input type="checkbox" data-id="s4_boot"><span class="check-text"><strong>核对 Dongle Bootloader 版本</strong>：双击 <code>RSW1</code> 检查 <code>NICENANO/INFO_UF2.TXT</code>；若显示 <code>0.6.0</code>，先拖入 <code>update-nice_nano_bootloader-0.11.0_nosd.uf2</code> 升级至 <code>0.11.0</code></span></li>
         <li class="check-item"><input type="checkbox" data-id="s4_reset"><span class="check-text">三端依次插 USB-C、快速双击复位键弹出 <code>NICENANO</code> 盘，各刷一次 <code>sofle_v21_settings_reset.uf2</code> 清空旧绑定</span></li>
         <li class="check-item"><input type="checkbox" data-id="s4_flash"><span class="check-text">再次双击进 Bootloader，分别刷入 <code>dongle_studio</code>、<code>left_periph</code>、<code>right_periph</code> 三个正式固件</span></li>
         <li class="check-item"><input type="checkbox" data-id="s4_verify"><span class="check-text"><strong>裸板四项亮机验收</strong>：① 2.0" 彩屏清晰正立显示 <code>USB / BASE</code> ② 9 颗 <code>SK6812MINI-E</code> 全环流畅亮彩 ③ K1–K4 四键均可触发/切页 ④ 同时打开 Sofle 左右开关，3–5 秒内显示 <code>Lxx% Rxx%</code> 且左右手打字正常</span></li>
@@ -1067,7 +1072,7 @@ details.faq p {{
 
       <ul class="checklist" data-stage="s5">
         <li class="check-item"><input type="checkbox" data-id="s5_mag"><span class="check-text"><strong>粘装 10 颗 Φ6×2 mm 磁铁</strong>：先装 <code>mac_back</code> 底脚 2 颗 + 背柱内侧 4 颗（全 N 极朝外）；再隔壳吸合标红点，将红点朝槽底压入 <code>mac_mag_wedge</code> 4 颗（全 S 极朝机身）</span></li>
-        <li class="check-item"><input type="checkbox" data-id="s5_front"><span class="check-text"><strong>装前壳面板件与 PCBA</strong>：粘左下铭牌 → 落入护屏片（光滑面朝外）→ 放 K2/K3/K4 微按键 → 插好 Choc 矮轴 → 放入完整 PCBA → 右侧卡入橙色电源拨杆与复位销 → 扣上软驱键帽并测试 4 键回弹</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s5_front"><span class="check-text"><strong>装前壳面板件与 PCBA</strong>：粘左下铭牌 → 落入护屏片（光滑面朝外）→ 放 K2/K3/K4 微按键 → 插好 Choc 矮轴 → 放入完整 PCBA → 右侧卡入防脱拇指电源拨片（T 翼入槽）与 <code>Φ5.6 mm</code> 裸指复位键（入 <code>45°</code> 锥座）→ 扣上软驱键帽并测试 4 键与侧拨/侧按回弹</span></li>
         <li class="check-item"><input type="checkbox" data-id="s5_bat"><span class="check-text"><strong>装防穿刺电池仓</strong>：确认 <code>SW_PWR</code> 拨至 <strong>OFF</strong> → 双面胶立贴 <code>704050</code> 电池于后壳居中位（出线朝右上）→ <strong>平印光滑面朝向电池</strong>插入 <code>mac_battery_shield</code> 推到底 → 经右上缺口穿线接好电池</span></li>
         <li class="check-item"><input type="checkbox" data-id="s5_close"><span class="check-text"><strong>合壳锁紧并验证三姿态</strong>：理顺导线合壳，底部锁入 2 颗 <code>M2×6/8</code> 螺丝 → 拨 <code>SW_PWR</code> 至 <strong>ON</strong> 脱线开机 → 吸合拱桥支架实测 <strong>0° 直立 / 30° 后仰 / 25.2° 微宏键盘</strong> 稳固无晃动</span></li>
       </ul>
@@ -1142,7 +1147,8 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist</pr
           <tr><td><code>K1</code> 软驱 Choc 矮轴</td><td><code>Enter</code> + <code>ACCEPT</code>（一键批准）</td><td><code>Cmd+Enter</code> + <code>ACCEPT_ALL</code>（全部采纳）</td></tr>
           <tr><td><code>K2</code> 左上微动</td><td><code>ESC</code> + <code>ABORT</code>（温柔打断）</td><td><code>Ctrl+C</code> + <code>KILL</code>（硬中止）</td></tr>
           <tr><td><code>K3</code> 中上微动</td><td>语音听写开关（青色声纳）</td><td><code>Shift+Tab</code> + <code>MODE_CYCLE</code>（切 Plan/Auto）</td></tr>
-          <tr><td><code>K4</code> 左下宽胶囊键</td><td>切换屏幕页面（<code>DASH / PET / SOFLE / VIBE</code>）</td><td><code>PET</code> 页无 AI 告警时切换/锁定 10 套主题或回 30s 轮播；其余情况聚焦 AI 窗口（无宿主切 USB/BLE）</td></tr>
+          <tr><td><code>K4</code> 左下宽胶囊键</td><td>切换屏幕页面（<code>DASH / PET / SOFLE / VIBE</code>）</td><td>有 AI 审批时聚焦窗口；其余情况全局切下一套（22 套高清主题）并跳转 <code>PET</code> 舞台</td></tr>
+          <tr><td><strong>机身 4 组双键组合</strong></td><td><code>K2+K3</code> 切 9 灯彩虹环效 · <code>K3+K4</code> 切 USB/BLE</td><td><code>K2+K4</code> 上一套高清主题 · <code>K1+K4</code> 切换 <code>RAND / SEQ / LOCK</code> 自动轮播模式</td></tr>
           <tr><td><strong>USB 插线模式</strong></td><td>~18 FPS 高刷 + 360° 彩虹环（40% 限幅）</td><td>10 min 转 4 FPS 防烧屏屏保；永不深休眠；<strong>300 mA 快充（短接 ▲ BOOST，~6.5–7.5 h 充满 704050）</strong></td></tr>
           <tr><td><strong>纯电池模式（默认 ECO）</strong></td><td>按键瞬闪 280 ms / 通知瞬闪 1.6 s / 单颗 <code>LED6</code> 12% 状态</td><td>空闲 <code>AO3401A</code> 断电 <strong>0.000 mA</strong>；10 min 浅休眠 → 60 min 深休眠（约 24–30 天续航）</td></tr>
         </tbody>
@@ -1151,6 +1157,7 @@ launchctl load -w ~/Library/LaunchAgents/com.zomosky.sofle-vibe-bridge.plist</pr
       <h3>常见故障排查 FAQ（支持关键词筛选）</h3>
       <input class="faq-search" id="faqSearch" type="search" placeholder="输入关键词快速排查，如：倒置、配对、不亮灯、串口、Flash、电池、雾面...">
       <div id="faqList">
+        <details class="faq"><summary>0. 刷入 Dongle 固件后 U 盘不自动退出、红蓝灯闪且黑屏无反应？</summary><p>SuperMini / 兼容版 ProMicro 出厂常预装老版 <strong><code>UF2 Bootloader 0.6.0</code></strong>（用户区上限仅 <code>540 KB</code>，装不下约 <code>654 KB</code> 的 FW 2.5.0 固件）。双击 <code>RSW1</code> 进入 <code>NICENANO</code>，先拖入 Adafruit 官方 <code>update-nice_nano_bootloader-0.11.0_nosd.uf2</code> 升级至 <code>0.11.0</code>（确认 <code>INFO_UF2.TXT</code> 已更新），再重刷 <code>settings_reset</code> 与 <code>dongle_studio.uf2</code> 即可秒亮。</p></details>
         <details class="faq"><summary>1. 插 USB 屏幕全白或黑屏无背光？</summary><p>立刻断电核对 <code>GMT020-02-8P</code> 8 脚丝印是否自上而下为 <code>GND-VCC-SCL-SDA-RES-DC-CS-BLK</code>；检查主控正面 24 根排针是否已剪至 ≤0.7 mm 并贴好 Kapton 胶带；补焊 <code>J_LCD</code> 与 <code>R_BL1 (100Ω) / R_BL2 (100kΩ)</code>。</p></details>
         <details class="faq"><summary>2. 屏幕画面正常但上下倒置 180°？</summary><p>个别批次 2.0" ST7789V 面板扫描方向相反。打开 <code>firmware/config/boards/shields/sofle_dongle/sofle_dongle.overlay</code>，将 <code>mdac = &lt;0xA0&gt;</code> 改为 <code>&lt;0x60&gt;</code>，执行 <code>cd firmware &amp;&amp; ./build_local.sh dongle_only</code> 重刷即可。</p></details>
         <details class="faq"><summary>3. 9 颗 SK6812MINI-E 全不亮，或只亮到第 N 颗就断链？</summary><p>先确认插着 USB（拔线默认关闭彩虹环，仅瞬闪或单灯 <code>LED6</code>）。若插线仍全暗，检查 <code>Q_RGB (AO3401A)</code>、<code>R_RGB_PU (100k)</code> 与 <code>R_RGB_DIN (330Ω)</code>；若前 N 颗亮、第 N+1 颗不亮，重点补焊或更换第 N 颗 <code>DOUT</code> 与第 N+1 颗 <code>DIN</code>（烙铁严格 ≤300 °C）。</p></details>

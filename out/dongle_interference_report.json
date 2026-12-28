@@ -14,7 +14,7 @@
       "pair": "mac_front <-> ref_oled_pcb",
       "label": "Front shell clears 62.0x37.1mm GMT020-02-8P PCB + J_LCD front/rear pins",
       "overlap_tris": 0,
-      "min_gap_mm": 0.75,
+      "min_gap_mm": 0.5,
       "status": "PASS"
     },
     {
@@ -378,7 +378,7 @@
       "pair": "mac_front <-> ref_rsw1",
       "label": "Front shell clears C136662 side-actuated reset switch",
       "overlap_tris": 0,
-      "min_gap_mm": 2.49,
+      "min_gap_mm": 2.276,
       "status": "PASS"
     },
     {

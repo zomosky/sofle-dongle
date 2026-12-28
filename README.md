@@ -1,27 +1,30 @@
 # Sofle-Dongle v1 · Mini Macintosh 128K Edition
 
-一款专为 **Sofle 无线分体键盘** 打造的 **Mini Apple Macintosh 128K** 造型 ZMK 2.4G / BLE 独立接收器（Central Dongle）与 **Vibe Coding 桌面 AI 状态终端**。全套开源涵盖 **参数化 3D 外壳（build123d + Bambu X2D 双方案 3MF）、2 层自研载板 PCB（Rev 2.2.1 嘉立创 EDA 工程 + 交互式焊接工作台）、ZMK 4.1 1 拖 2 固件（FW 2.4.0）以及 macOS 宿主 Vibe Bridge 守护进程与中文字库烧录工具链**。
+一款专为 **Sofle 无线分体键盘** 打造的 **Mini Apple Macintosh 128K** 造型 ZMK 2.4G / BLE 独立接收器（Central Dongle）与 **Vibe Coding 桌面 AI 状态终端**。全套开源涵盖 **参数化 3D 外壳（build123d + Bambu X2D 双方案 3MF）、2 层自研载板 PCB（Rev 2.2.1 嘉立创 EDA 工程 + 哑光黑沉金交互式焊接工作台）、ZMK 4.1 1 拖 2 固件（FW 2.5.0）以及 macOS 宿主 Vibe Bridge 守护进程与中文字库烧录工具链**。
 
 ![Sofle-Dongle v1 Mini Macintosh 128K 外观实景渲染](./renders/01_mac_front_hero.png)
 
 ## 核心特性
 
-- **经典麦金塔微缩机身（`67.6 × 36.8 × 65.6 mm`）**：2.0 寸 `320×240` `ST7789V` 4:3 IPS 彩屏、复古 3.5" 软驱位凯华 Choc V1 矮轴主按键、3 颗微动快捷按键（K2/K3/K4）、9 颗环绕式 `SK6812MINI-E` 彩虹灯珠 + `AO3401A` 硬件零漏电断电开关、右侧 ALPS 电源拨钮与内缩复位顶杆。
+- **经典麦金塔微缩机身（`71.6 × 42.3 × 65.6 mm`）**：2.0 寸 `320×240` `ST7789V` 4:3 IPS 彩屏（兼容标准 2.54–4.2 mm 排针与未剪焊脚大净空）、复古 3.5" 软驱位凯华 Choc V1 矮轴主按键、3 颗微动快捷按键（K2/K3/K4）、9 颗环绕式 `SK6812MINI-E` 彩虹灯珠 + `AO3401A` 硬件零漏电断电开关、右侧人体工学防脱拇指电源拨片与 `Φ5.6 mm` 防误触凹坑裸指直按复位键（免戳针双击进 UF2）。
 - **主机 6 颗隐藏磁铁 + 免拆双角度悬浮拱桥支架**：支持 `0°` 经典直立 / 竖直铁面壁挂、`-30°` 后仰桌面终端、`-25.2°` 顺手宏键盘三种使用形态；全部 6 处主机磁铁盲孔朝内开口，**零打印暂停**。
-- **独立防穿刺立放电池仓**：平印 `1.20 mm` 实心 PETG 隔板物理隔离主控 24 根排针与电芯，兼容 `603450`（1200 mAh）至 `804050`（2000 mAh）锂电池，全套 11 个可打印零件通过 **11/11 水密单实体检查** 与 **Blender BVH 80/80 静/动态零干涉复核**。
-- **FW 2.4.0 · 10 套麦金塔 / 像素宠物 / 复古动效主题 + 实时 Sofle 键位映射**：
-  - `Page 1`：支持 `MAC 1984`、`HELLO 1984`、`TOASTERS`、`BONGO v3`（内置向己方 180° 旋转的人体工学 Sofle 分体键盘）、`LUNA v2`、`WALK v2`、`EYES v2`、`RAINBOW EQ`、`MATRIX`、`SYNTHWAVE` 共 10 套像素舞台；
-  - `Page 2`：Sofle 实时键位映射矩阵 + 左右半手迷你 OLED 主题实时同步镜像；
-  - `Page 3`：Vibe Coding AI Agent 状态大屏（支持 `W25Q128JV` 16 MB 外置 Flash 烧录 16 px GB2312 中文字库，实时显示 Claude Code / Codex / Antigravity 任务进度与审批提醒）。
+- **独立防穿刺立放电池仓**：平印 `1.20 mm` 实心 PETG 隔板物理隔离主控 24 根排针（含 `3.8 mm` 未剪焊脚）与电芯，兼容 `603450`（1200 mAh）至 `804050`（2000 mAh）锂电池，全套 11 个可打印零件通过 **11/11 水密单实体检查**、**BambuStudio 流形复核** 与 **Blender BVH 90/90 静/动态零干涉复核**。
+- **FW 2.5.0 · 22 套高清像素舞台主题 + OLED 对等遥测三进度条 + 实时 Sofle 键位映射**：
+  - **开机/唤醒过场与 8 套全彩 7 秒里程碑彩蛋**：1984 经典麦金塔 `3.6 s` 开机 / `1.05 s` 浅睡唤醒过场，每千键自动触发全屏高清彩蛋；
+  - `Page 0 (DASH)`：大号 WPM、24 柱实时波形、NVS 累计按键、键盘 RGB 详情/功率档及休眠/主题/OLED 进度条；
+  - `Page 1 (PET)`：**22 套全彩高清主题**（含经典 10 套麦金塔/宠物/特效 + 11 套 OLED 同源高清升级 + **#22 RX-0 独角兽高达三机体变形与神圣结晶体**），支持全主题实时按键/修饰键反馈、`RAND / SEQ / LOCK` 轮播与底栏三进度条 HUD；
+  - `Page 2 (SOFLE MAP)`：4 行 Sofle 实时键位映射矩阵 + 左右半手迷你 OLED 实时镜像 + 键盘 RGB 与双进度条；
+  - `Page 3 (VIBE)`：Vibe Coding AI Agent 状态大屏（支持 `W25Q128JV` 16 MB 外置 Flash 烧录 16 px GB2312 中文字库，实时显示 Antigravity / Claude Code / Codex 任务进度与顶部不遮挡 Toast）；
+  - **机身 4 组双键组合**：`SW2+SW3` 切彩虹环效、`SW3+SW4` 切 USB/BLE、`SW2+SW4` 上一套主题、`SW1+SW4` 切换 `RAND / SEQ / LOCK` 轮播模式。
 - **USB / 电池双态智能电源与灯光策略**：插 USB 高刷流畅显示 + 全灯环彩虹氛围；纯电池供电 5–15 分钟阶梯浅休眠、1 小时深休眠（System OFF + 硬件按键唤醒），断开 USB 后默认仅单颗低亮状态灯并在按键/通知时短暂亮起。
 
 ![三姿态桌面实景：左 0° 直立，中 30° 桌面终端，右 25.2° 微宏键盘](./renders/04_mac_three_poses.png)
 
 ## 硬件与固件效果一览
 
-| PCBA Rev 2.2.1 双面真实渲染（37 元件 · 9× SK6812MINI-E） | FW 2.4.0 · 10 套屏幕主题与 Sofle 映射预览 |
+| PCBA Rev 2.2.1 哑光黑沉金双面真实渲染（37 元件 · 9× SK6812MINI-E） | FW 2.5.0 · 22 套高清屏幕主题与 RX-0 独角兽预览 |
 | :---: | :---: |
-| ![PCBA 双面渲染](./renders/10_pcb_dual_showcase.png) | ![FW 2.4.0 屏幕预览](./firmware/dongle_screen_preview.png) |
+| ![PCBA 双面渲染](./renders/10_pcb_dual_showcase.png) | ![FW 2.5.0 屏幕预览](./firmware/dongle_screen_preview.png) |
 
 ## Bambu Lab X2D 切片工程（两套开箱即打方案）
 
@@ -36,7 +39,7 @@
 | 阶段 | 推荐入口 | 说明 |
 | :--- | :--- | :--- |
 | **1. 端到端搭建手册** | [INSTALL_GUIDE.md](./INSTALL_GUIDE.md) · [交互式离线网页指南](./docs/dongle_install_guide.html) | 按物料清点 → 3D 打印 → 焊接冷检 → 1 拖 2 刷机 → 磁铁组装 → Vibe Bridge 联调全流程勾选推进 |
-| **2. 完整工程白皮书** | [DONGLE_GUIDE.md](./DONGLE_GUIDE.md) | 外观结构、电池仓净空、24 脚引脚映射、完整 BOM、80 项 BVH 干涉验证与续航测算 |
+| **2. 完整工程白皮书** | [DONGLE_GUIDE.md](./DONGLE_GUIDE.md) | 外观结构、电池仓净空、24 脚引脚映射、完整 BOM、90 项 BVH 干涉验证与续航测算 |
 | **3. PCB 与焊接工作台** | [pcb/DESIGN_SPEC.md](./pcb/DESIGN_SPEC.md) · [交互式焊接向导](./pcb/docs/soldering_guide.html) | Rev 2.2.1 原理图/走线真源、嘉立创采购 BOM/CPL、1:1 实板图层分步高亮焊接 |
 | **4. 1 拖 2 固件与编译** | [firmware/README.md](./firmware/README.md) · [firmware/out/](./firmware/out/) | 预编译 4 份 `.uf2`（接收器 + 左手从机 + 右手从机 + 配对重置）与本地 Docker 一键编译脚本（**老版 `0.6.0` Bootloader 需先升级至 `0.11.0`**） |
 | **5. macOS Vibe Bridge** | [host/vibe_bridge/README.md](./host/vibe_bridge/README.md) | USB/BLE 双通道 AI Agent 状态聚合守护进程 + W25Q128 GB2312 中文字库串口烧录工具 |
@@ -59,7 +62,7 @@ sofle-dongle/
 ├── out/
 │   ├── step/                          # 11 个水密单实体 STEP 模型（推荐优先导入切片）
 │   ├── stl/                           # 11 个水密单实体 STL 模型
-│   ├── dongle_interference_report.md  # Blender 80/80 静/动态 BVH 零干涉验证报告
+│   ├── dongle_interference_report.md  # Blender 90/90 静/动态 BVH 零干涉验证报告
 │   └── dongle_manifest.json           # 几何尺寸与零件清单真源
 ├── renders/                           # 13 张外观、剖面、X 光、PCBA 微距与排版总览图
 ├── pcb/
