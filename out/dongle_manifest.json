@@ -1,35 +1,35 @@
 {
   "style": "Mini Apple Macintosh 128K (Translucent Frosted PETG Edition)",
   "outer_dimensions_mm": {
-    "width": 71.6,
-    "depth": 42.3,
-    "height": 65.6
+    "width": 68.8,
+    "depth": 35.8,
+    "height": 67.5
   },
   "printable_parts": {
     "mac_front": {
       "step": "out/step/mac_front.step",
       "stl": "out/stl/mac_front.stl",
       "size_mm": [
-        71.6,
-        15.98,
-        65.8
+        68.8,
+        18.7,
+        67.5
       ]
     },
     "mac_back": {
       "step": "out/step/mac_back.step",
       "stl": "out/stl/mac_back.stl",
       "size_mm": [
-        71.6,
-        27.3,
-        65.8
+        68.8,
+        22.5,
+        67.5
       ]
     },
     "mac_battery_shield": {
       "step": "out/step/mac_battery_shield.step",
       "stl": "out/stl/mac_battery_shield.stl",
       "size_mm": [
-        66.2,
-        55.4,
+        63.4,
+        53.2,
         1.2
       ]
     },
@@ -39,25 +39,25 @@
       "size_mm": [
         17.0,
         8.6,
-        9.1
+        9.2
       ]
     },
     "mac_chin_k23": {
       "step": "out/step/mac_chin_k23.step",
       "stl": "out/stl/mac_chin_k23.stl",
       "size_mm": [
-        6.4,
-        4.8,
-        11.5
+        4.6,
+        4.6,
+        10.25
       ]
     },
     "mac_chin_k4": {
       "step": "out/step/mac_chin_k4.step",
       "stl": "out/stl/mac_chin_k4.stl",
       "size_mm": [
-        13.4,
-        4.8,
-        11.5
+        11.6,
+        4.6,
+        10.25
       ]
     },
     "mac_badge_inlay": {
@@ -73,18 +73,18 @@
       "step": "out/step/mac_power_slider.step",
       "stl": "out/stl/mac_power_slider.stl",
       "size_mm": [
-        7.6,
-        8.0,
-        4.6
+        6.5,
+        8.2,
+        3.6
       ]
     },
     "mac_reset_pin": {
       "step": "out/step/mac_reset_pin.step",
       "stl": "out/stl/mac_reset_pin.stl",
       "size_mm": [
-        7.6,
-        7.6,
-        5.1
+        5.8,
+        5.0,
+        4.1
       ]
     },
     "mac_mag_wedge": {
@@ -92,8 +92,8 @@
       "stl": "out/stl/mac_mag_wedge.stl",
       "size_mm": [
         62.0,
-        51.57,
-        14.34
+        51.13,
+        14.01
       ]
     },
     "mac_petg_lens_0p6mm": {

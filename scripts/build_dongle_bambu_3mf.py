@@ -138,21 +138,23 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
     """Generate mathematically flush, 100% watertight AMS multi-body sub-part meshes."""
     assemblies: dict[str, list[dict[str, Any]]] = {}
 
-    # 1. 3-color AMS Macintosh 3.5" Floppy Drive Choc Keycap (only first 3 layers / 0.48mm color swap!)
-    cap_solid = Box(cfg.floppy_cap_w, cfg.floppy_cap_h, 2.2, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    # 1. 3-color AMS Macintosh 3.5" Floppy Drive Choc Keycap (4.0mm thick cap, only first 3 layers / 0.48mm color swap!)
+    cap_t = cfg.floppy_cap_thick        # 4.00 mm
+    cap_solid = Box(cfg.floppy_cap_w, cfg.floppy_cap_h, cap_t, align=(Align.CENTER, Align.CENTER, Align.MIN))
     bot_edges = cap_solid.edges().filter_by(lambda e: abs(e.center().Z) < 0.05)
-    cap_solid = chamfer(bot_edges, length=0.40)
+    cap_solid = chamfer(bot_edges, length=0.45)
     inlay_h = 0.48  # Exact 3 layers @ 0.16mm flush on PEI bed
     eject_box = Box(2.6, 2.6, inlay_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((4.4, 0.0, 0.0))
     slot_box = Box(12.2, 1.25, inlay_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-0.4, 0.0, 0.0))
     slot_inlay = slot_box - eject_box
-    stem_len = (cfg.pcb_front_y - 5.40) - 0.90
+    stem_z0 = cap_t - 0.10              # 3.90 mm
+    stem_len = (cfg.pcb_front_y - 5.40) - (stem_z0 - cfg.floppy_cap_proud)
     bridge_h = max(0.0, stem_len - 3.80)
-    stem_l = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-2.85, 0.0, 2.1))
-    stem_r = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((2.85, 0.0, 2.1))
+    stem_l = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-2.85, 0.0, stem_z0))
+    stem_r = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((2.85, 0.0, stem_z0))
     cap_body = (cap_solid - slot_box - eject_box) + stem_l + stem_r
     if bridge_h > 0.40:
-        cap_body = cap_body + Box(8.20, 3.80, bridge_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, 2.1))
+        cap_body = cap_body + Box(8.20, 3.80, bridge_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, stem_z0))
     assemblies["mac_floppy_ams"] = [
         {"name": "floppy_body_ivory", "mesh": _shape_to_mesh(cap_body), "extruder": 2},
         {"name": "floppy_slot_slate", "mesh": _shape_to_mesh(slot_inlay), "extruder": 3},
@@ -192,14 +194,12 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
         {"name": "wedge_accent_orange", "mesh": _shape_to_mesh(wedge_accent), "extruder": 4},
     ]
 
-    # 4. 2-color AMS Optional Retro 1984 Front Shell (Platinum Ivory + 0.48mm Deep Slate chin accent pinstripe!)
-    #    Only first 3 layers (0.48mm) swap color!
+    # 4. 2-color AMS Optional Retro 1984 Front Shell (UPRIGHT Z=0 print: Platinum Ivory + horizontal Z=23.2..24.0 Slate pinstripe!)
+    #    Only 5 horizontal Z-layers swap color -> almost zero purge waste when printed upright!
     front_base = build_mac_front(cfg)
-    # Build a crisp 0.80mm-tall x 0.48mm-deep flush inlay along the classic Macintosh chin divider at Z=23.60
-    stripe_raw = Box(cfg.body_w - 5.6, 0.48, 0.80, align=(Align.CENTER, Align.MIN, Align.CENTER)).translate(
+    stripe_raw = Box(cfg.body_w - 5.6, 0.80, 0.80, align=(Align.CENTER, Align.MIN, Align.CENTER)).translate(
         (cfg.body_cx, 0.0, 23.60)
     )
-    # Clip cleanly to outer front profile so chamfered ends never protrude past front_chamfer!
     front_outer_clip = Box(cfg.body_w - 2.2, 2.0, 4.0, align=(Align.CENTER, Align.MIN, Align.CENTER)).translate(
         (cfg.body_cx, 0.0, 23.60)
     )
@@ -699,7 +699,7 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
         "   · 第1盘 11 件全齐，关闭擦料塔，采用同料 0.2mm 易拆树状支撑。",
         "   · 第2盘独立 0.6mm 透明护屏片，改用亚克力可直接跳过。",
         "",
-        "3. 全部零件已通过 11/11 水密单实体 + 90/90 BVH 零干涉复核，",
+        "3. 全部零件已通过 11/11 水密单实体 + 95/95 BVH 零干涉复核，",
         "   默认 Arachne 墙生成器 + 0.16mm 层高，可在 Bambu Studio 自由调参。",
     ]
     ty = ny + 62
@@ -731,12 +731,12 @@ def main() -> int:
                     "name": "mac_front",
                     "short": "前壳 mac_front",
                     "stl": STL_DIR / "mac_front.stl",
-                    "rot": (90.0, 0.0, 0.0),
+                    "rot": (0.0, 0.0, 0.0),
                     "pos": (84.0, 128.0),
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正面贴床｜4墙｜PLA异料支撑",
+                    "note": "正立同向｜45°底座+泪滴孔｜PLA支撑",
                 },
                 {
                     "name": "mac_back",
@@ -747,7 +747,7 @@ def main() -> int:
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正立打印｜6磁铁全免暂停｜PLA支撑",
+                    "note": "正立同向｜6磁铁全免暂停｜PLA支撑",
                 },
             ],
         },
@@ -847,7 +847,7 @@ def main() -> int:
                     "pos": (146.0, 64.0),
                     "extruder": 3,
                     "support": False,
-                    "note": "深岩灰｜Φ5.6指压直按｜45°防脱",
+                    "note": "深岩灰｜防旋转键槽+宽砧头｜0支撑",
                 },
             ],
         },
@@ -880,12 +880,12 @@ def main() -> int:
                     "name": "mac_front_retro_twotone",
                     "short": "复古双色前壳",
                     "subparts": ams_parts["mac_front_retro_ams"],
-                    "rot": (90.0, 0.0, 0.0),
+                    "rot": (0.0, 0.0, 0.0),
                     "pos": (84.0, 128.0),
                     "extruder": 2,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "米白+深灰下巴线(前3层)｜PLA支撑",
+                    "note": "正立同向｜米白+深灰横纹(仅5层换色)",
                 },
                 {
                     "name": "mac_back_retro_slate",
@@ -916,12 +916,12 @@ def main() -> int:
                     "name": "mac_front",
                     "short": "前壳 mac_front",
                     "stl": STL_DIR / "mac_front.stl",
-                    "rot": (90.0, 0.0, 0.0),
-                    "pos": (82.0, 174.0),
+                    "rot": (0.0, 0.0, 0.0),
+                    "pos": (82.0, 182.0),
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正面贴床｜4墙｜热床树状支撑",
+                    "note": "正立同向｜45°底座+泪滴孔｜树状支撑",
                 },
                 {
                     "name": "mac_back",
@@ -1023,7 +1023,7 @@ def main() -> int:
                     "pos": (218.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "Φ5.6指压帽贴床｜0支撑",
+                    "note": "防旋转键槽帽贴床｜0支撑",
                 },
             ],
         },

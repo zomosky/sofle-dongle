@@ -244,12 +244,13 @@ SVG_MAGNETS = """<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" c
 def build_html() -> str:
     imgs = {
         "hero": encode_render_webp("01_mac_front_hero.png", max_w=1280),
+        "rear": encode_render_webp("02_mac_rear_louvers.png", max_w=1080),
         "plates": encode_render_webp("13_bambu_x2d_plates.png", max_w=1200),
-        "pcb_dual": encode_render_webp("10_pcb_dual_showcase.png", max_w=1280),
         "pcb_front": encode_render_webp("11_pcb_front_detail.png", max_w=1080),
         "pcb_rear": encode_render_webp("12_pcb_rear_detail.png", max_w=1080),
         "exploded": encode_render_webp("03_mac_exploded.png", max_w=1280),
         "yz_cut": encode_render_webp("05_section_yz_stackup.png", max_w=1080),
+        "xy_cut": encode_render_webp("06_section_xy_usbc_battery.png", max_w=1080),
         "poses": encode_render_webp("04_mac_three_poses.png", max_w=1280),
     }
 
@@ -886,6 +887,8 @@ details.faq p {{
       <p>面向回板收件后的实操手册：严格遵循 <strong>「清点物料 → 3D 打印 → PCB 分步焊接 → 裸板亮机与 1 拖 2 刷机配对 → 磁铁与防穿刺合壳 → macOS Vibe Bridge 搭建与中文字库烧录」</strong> 顺序推进，勾选进度会自动保存在本地浏览器。</p>
       <div class="pill-row">
         <span class="pill hi">Rev 2.2.1 · 哑光黑沉金 PCBA</span>
+        <span class="pill hi">Rev 4 · 68.8 × 35.8 × 67.5 mm 正立同向打印</span>
+        <span class="pill hi">4× M2×6 KM + 2× M2×12 铜柱 (复用 Sofle)</span>
         <span class="pill hi">9× SK6812MINI-E + AO3401A</span>
         <span class="pill hi">300mA 快充 (短接 ▲ BOOST)</span>
         <span class="pill">捷兴泰 13P 主控 (B-/B+ 留空)</span>
@@ -894,7 +897,7 @@ details.faq p {{
       </div>
       <figure>
         <img src="{imgs['hero']}" alt="Sofle-Dongle v1 半透磨砂 PETG 整机实景" class="zoomable">
-        <figcaption>点击任意图片可全屏放大查看 · 整机三围 71.6 × 42.3 × 65.6 mm（Mini Macintosh 128K 大净空半透磨砂 PETG · 90/90 BVH 零干涉）</figcaption>
+        <figcaption>点击任意图片可全屏放大查看 · Rev 4 整机三围 68.8 × 35.8 × 67.5 mm（45° 无悬垂底座 · 加厚 4.0 mm 软驱帽 · 50/50 对剖 USB-C · 11/11 水密 · 95/95 BVH 零干涉）</figcaption>
       </figure>
     </section>
 
@@ -910,13 +913,14 @@ details.faq p {{
         <li class="check-item"><input type="checkbox" data-id="s1_flash"><span class="check-text"><strong>16 MB Flash</strong> <code>W25Q128JVSIQ</code>（SOIC-8 208mil）×1 + <strong>断电管</strong> <code>AO3401A</code>（SOT-23）×1</span></li>
         <li class="check-item"><input type="checkbox" data-id="s1_sw"><span class="check-text"><strong>凯华 Choc V1 热插拔轴座</strong>（<code>CPG135001S30</code>，与 Sofle MX 轴座不通用）×1 + <strong>Choc V1 矮轴</strong> ×1 + <strong>贴片微动</strong>（<code>3×4×2 mm</code>）×3 + <strong>侧按复位微动</strong>（<code>C136662 / HY-C-01</code>）×1</span></li>
         <li class="check-item"><input type="checkbox" data-id="s1_res"><span class="check-text"><strong>0603 电阻</strong>：<code>100 kΩ</code> ×2（<code>R_RGB_PU / R_BL2</code>）、<code>10 kΩ</code> ×1（<code>R_FL_CS</code>）、<code>100 Ω</code> ×1（<code>R_BL1</code>）</span></li>
-        <li class="check-item"><input type="checkbox" data-id="s1_bat"><span class="check-text"><strong>704050 锂电池（1800 mAh）</strong>×1，游标卡尺确认含保护板及折线后 <code>≤ 40.5 × 54.5 × 8.5 mm</code>；<strong>M2×6 / M2×8 螺丝</strong> ×2</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s1_bat"><span class="check-text"><strong>704050 锂电池（1800 mAh，亦兼容 603450 / 604050）</strong>×1，游标卡尺确认含保护板及折线后 <code>≤ 40.5 × 54.0 × 7.5 mm</code>（95/95 BVH 实模验证）</span></li>
       </ul>
 
       <h3>1.2 从 Sofle 备件直接复用</h3>
       <ul class="checklist" data-stage="s1">
         <li class="check-item"><input type="checkbox" data-id="s1_reuse_mcu"><span class="check-text"><strong>ProMicro nRF52840 主控</strong>（实购 <code>捷兴泰电子 · Promicro NRF52840</code>，<code>33.00 × 17.78 mm</code>，<strong>每侧 13 孔</strong>，附 2.54 mm 排针）×1：最靠 USB-C 的第 1 对孔 <code>B-/B+</code> 留空不焊排针，仅切 <code>2×12P</code> 焊第 2～13 孔；<strong>焊排针前先短接主控背面 <code>▲ BOOST</code> 开启 <code>300 mA</code> 快充</strong>（适配 <code>704050</code> + 原装 ALPS <code>C109335</code> 300 mA 开关；仅 <code>&lt;500 mAh</code> 小电芯或 50 mA 开关维持 100 mA）</span></li>
         <li class="check-item"><input type="checkbox" data-id="s1_reuse_parts"><span class="check-text"><strong>SK6812MINI-E 反贴灯珠</strong> ×9（建议备 12 颗）、<strong>ALPS SSSS811101</strong> 电源开关 ×1、<code>0603 330Ω</code> ×1、<code>0805 10µF</code> ×1、<code>0603 100nF</code> ×5、<strong>Φ6×2 mm N52 磁铁</strong> ×10（如用插头再备 <code>A1254WR-S-2P</code> ×1）</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s1_reuse_hw"><span class="check-text"><strong>M2 紧固五金（100% 复用 Sofle 备件！）</strong>：<strong><code>M2 × 6 mm</code> 90° KM 沉头螺丝</strong>（也兼容平头/盘头）×<strong>4 颗</strong> + <strong><code>M2 × 12 × Φ3.0 mm</code> 圆形双通铜柱</strong> ×<strong>2 颗</strong>（粘入前壳顶部两角 <code>Φ3.25 × 12.2 mm</code> 水滴导胶盲孔）</span></li>
         <li class="check-item"><input type="checkbox" data-id="s1_tools"><span class="check-text">备齐<strong>控温烙铁（280–300 °C）</strong>、斜口水口钳、万用表、<strong>Kapton 高温绝缘胶带</strong>、薄双面胶与 401 胶</span></li>
       </ul>
     </section>
@@ -924,7 +928,7 @@ details.faq p {{
     <!-- STAGE 2 -->
     <section class="stage" id="s2">
       <div class="stage-head"><span class="stage-num">STAGE 02</span><h2>3D 打印指南（Bambu X2D 全套 12 件）</h2></div>
-      <p>双击工程根目录 <code>sofle_dongle_v1_bambu_plated.3mf</code>（AMS 多色 + PLA 异料支撑 4 盘版，14/14 流形通过）或 <code>sofle_dongle_v1_bambu_mono.3mf</code>（单色同料 2 盘极速版，12/12 流形通过）即可开箱直打（全部零暂停嵌磁，已内置独立 <code>0.6 mm</code> 护屏片盘）。</p>
+      <p>双击工程根目录 <code>sofle_dongle_v1_bambu_plated.3mf</code>（AMS 多色 + PLA 异料支撑 4 盘版，14/14 流形通过）或 <code>sofle_dongle_v1_bambu_mono.3mf</code>（单色同料 2 盘极速版，12/12 流形通过）即可开箱直打（<strong>前/后壳均同向正立打印、<code>45°</code> 无悬垂底座、全水平孔水滴顶、零暂停嵌磁</strong>，已内置独立 <code>0.6 mm</code> 护屏片盘）。</p>
 
       <div class="variant-box" data-vgroup="lens" data-vval="petg">
         <span class="variant-tag">当前护屏方案：透明 PETG 打印片 0.6 mm</span>
@@ -943,12 +947,13 @@ details.faq p {{
       <table>
         <thead><tr><th>零件文件（out/step/）</th><th>数量</th><th>推荐耗材</th><th>摆放与关键参数</th></tr></thead>
         <tbody>
-          <tr><td><code>mac_front.step</code> / <code>mac_back.step</code></td><td>各 1</td><td>半透磨砂自然色 PETG</td><td><code>71.6×16.0/27.3×65.8 mm</code>；<code>0.16 mm</code> 层高、3 墙、<code>15% Gyroid</code> 填充、风扇 <code>20–30%</code>，零打印暂停</td></tr>
-          <tr><td><code>mac_battery_shield.step</code></td><td>1</td><td>亮橙/自然色 PETG</td><td><code>66.2×55.4×1.2 mm</code>；<strong>必须平躺贴床直打（零支撑）</strong>，确保贴向电池的一面光滑如镜无毛刺</td></tr>
-          <tr><td><code>mac_mag_wedge.step</code></td><td>1</td><td>同色半透 PETG / 米白</td><td><code>51.6 mm</code> 脊背贴床直打，零支撑，建议 4 层墙增强抗弯刚性</td></tr>
-          <tr><td><code>mac_floppy_choc_keycap.step</code></td><td>1</td><td>复古米白 PETG/PLA+</td><td><code>17.0×8.6×9.1 mm</code>；顶面朝下或斜 45° 打印，检查 Choc 双插脚平滑无拉丝</td></tr>
-          <tr><td><code>mac_chin_k23</code>(×2) / <code>k4</code> / <code>power_slider</code> / <code>reset_pin</code> / <code>badge_inlay</code></td><td>共 6</td><td>深灰 / 活力橙撞色</td><td>均零支撑直打；<code>power_slider</code> 为防脱 T 翼防滑拇指拨片；<code>reset_pin</code> 为 <code>Φ5.6 mm</code> 裸指直按防误触复位键（<code>0.80 mm</code> 防脱凸缘）</td></tr>
-          <tr><td><code>mac_petg_lens_0p6mm.step</code></td><td>1</td><td>高透自然色 PETG</td><td>光滑 PEI 板 + 关风扇 + 100% 同向直线慢打（首版免买亚克力）</td></tr>
+          <tr><td><code>mac_front.step</code> / <code>mac_back.step</code></td><td>各 1</td><td>半透磨砂自然色 PETG</td><td><code>68.80×18.70×67.50</code> / <code>68.80×22.50×67.50 mm</code>；<strong>两壳均正立同向打印（<code>Z=0</code>）</strong>，<code>45°</code> 无悬垂底座（<code>0.00 mm²</code>）+ 全水滴水平孔；<code>mac_front</code> 单片含屏/载板/双侧控 + 2 处 <code>Φ3.25×12.2 mm</code> 铜柱盲孔 + 5 企口；<code>mac_back</code> 含垂直隔板滑轨 + 四角 <code>Ø4.40 mm</code> KM 沉孔 + 6 处朝内磁槽零暂停；<code>0.16 mm</code>、4 墙、<code>15% Gyroid</code></td></tr>
+          <tr><td><code>mac_battery_shield.step</code></td><td>1</td><td>亮橙/自然色 PETG</td><td><code>63.40×53.20×1.20 mm</code>；<strong>必须平躺贴床直打（零支撑）</strong>，位于 <code>shield_y0 = 20.80 mm</code> 距实测排针尾留 <code>1.40 mm</code>，确保贴向电池面光滑如镜</td></tr>
+          <tr><td><code>mac_mag_wedge.step</code></td><td>1</td><td>同色半透 PETG / 米白</td><td><code>62.00×51.13×14.01 mm</code>；<code>51.1 mm</code> 脊背贴床直打，零支撑，建议 4 层墙增强抗弯刚性</td></tr>
+          <tr><td><code>mac_floppy_choc_keycap.step</code></td><td>1</td><td>复古米白 PETG/PLA+</td><td><code>17.00×8.60×9.20 mm</code>；<strong>加厚 <code>4.00 mm</code> 键帽</strong>，顶面朝下零支撑直打；静置凸出 <code>+3.00 mm</code>，满压 <code>2.80 mm</code> 触底仍凸出 <code>+0.20 mm</code> 不内陷</td></tr>
+          <tr><td><code>mac_chin_k23</code>(×2) / <code>k4</code> / <code>badge_inlay</code></td><td>共 4</td><td>深灰 / 活力橙 / 海蓝</td><td><code>4.60×4.60×10.25</code> / <code>11.60×4.60×10.25</code> / <code>3.95×4.75×0.60 mm</code>；零支撑直打；K2/K3/K4 凸出 <code>+1.00 mm</code>，深导向棱柱 + <code>3.60×2.80 mm</code> 宽平砧头零歪斜</td></tr>
+          <tr><td><code>mac_power_slider</code> / <code>mac_reset_pin</code></td><td>各 1</td><td>活力橙 / 深灰 PETG</td><td><code>6.50×8.20×3.60</code> / <code>5.80×5.00×4.10 mm</code>；零支撑直打；<strong>装载板前均从 <code>mac_front</code> 内侧先落入</strong>：<code>3.88 mm</code> 紧滑道拨片（<code>0.28 mm</code> 旷量 + 双载板止位）+ <code>4.6×3.8 mm</code> 防旋转键槽裸指复位键（<code>Ø7.0 mm</code> 防误触凹坑 + <code>3.20×2.00 mm</code> 宽平砧头）</td></tr>
+          <tr><td><code>mac_petg_lens_0p6mm.step</code></td><td>1</td><td>高透自然色 PETG</td><td><code>44.00×34.00×0.60 mm</code>；光滑 PEI 板 + 关风扇 + 100% 同向直线慢打（首版免买亚克力）</td></tr>
         </tbody>
       </table>
 
@@ -1052,13 +1057,19 @@ details.faq p {{
 
     <!-- STAGE 5 -->
     <section class="stage" id="s5">
-      <div class="stage-head"><span class="stage-num">STAGE 05</span><h2>10 颗磁铁极性粘装与防穿刺整机合壳</h2></div>
+      <div class="stage-head"><span class="stage-num">STAGE 05</span><h2>2 颗铜柱、10 颗磁铁极性粘装与防穿刺整机合壳</h2></div>
 
       {SVG_MAGNETS}
 
+      <div class="callout warn">
+        <strong>Rev 4 单片 <code>mac_front</code> 装配顺序（关键！）：</strong>前后壳分缝居中对剖 USB-C（<code>front_depth = 17.40 mm</code>，50/50 U 型口零薄桥），LCD、K2/K3/K4、Choc SW1、载板 PCB 与右侧电源/复位一体孔 <strong>100% 整体成型在 <code>mac_front</code> 内</strong>。请先粘装顶部 2 颗 <code>M2×12×Φ3.0</code> 圆铜柱（同 Sofle <code>Φ3.25 mm</code> 盲孔），再<strong>从 <code>mac_front</code> 内侧依次放入面板件、<code>K2/K3/K4</code>、<code>mac_power_slider</code> 与 <code>mac_reset_pin</code>，随后落入 PCBA+彩屏</strong>；最后在 <code>mac_back</code> 装电池与隔板，对准 5 处台阶企口合壳并锁入 <strong><code>4 颗 M2×6 mm</code> 90° KM 沉头螺丝</strong>！
+      </div>
+
       <div class="img-grid">
-        <figure><img src="{imgs['exploded']}" alt="Sofle-Dongle v1 10件爆炸装配图" class="zoomable"><figcaption>10 件完整机械爆炸装配图（前壳、护屏、微按键、PCBA、隔板、电池、后壳与拱桥支架）</figcaption></figure>
-        <figure><img src="{imgs['yz_cut']}" alt="Y-Z 纵剖面防穿刺电池隔板" class="zoomable"><figcaption>Y-Z 纵剖面：1.20 mm 平印实心 PETG 隔板将主控排针与 704050 锂电池彻底物理隔离</figcaption></figure>
+        <figure><img src="{imgs['exploded']}" alt="Sofle-Dongle v1 完整机械爆炸装配图" class="zoomable"><figcaption>Rev 4 爆炸装配图（单片前壳电子基准、4.0 mm 软驱帽、顶部双铜柱、后壳压紧套、隔板、704050 电池与拱桥支架）</figcaption></figure>
+        <figure><img src="{imgs['rear']}" alt="背部 3/4 视角：45°底座、四角水滴M2沉孔与50/50对剖USB-C" class="zoomable"><figcaption>背部视角：45° 无悬垂底座、4 处 Ø4.40 mm 水滴 M2 沉孔、50/50 对剖 USB-C 框与侧柱 4 颗隐藏磁铁</figcaption></figure>
+        <figure><img src="{imgs['yz_cut']}" alt="Y-Z 纵剖面防穿刺电池隔板与4mm软驱帽" class="zoomable"><figcaption>Y-Z 纵剖面：45° 自支撑底座、4.0 mm 加厚不内陷软驱帽、shield_y0 = 20.80 mm（距排针尾 1.40 mm）与 704050 电芯</figcaption></figure>
+        <figure><img src="{imgs['xy_cut']}" alt="X-Y 横剖面50/50对剖USB-C与M2x12铜柱" class="zoomable"><figcaption>X-Y 横剖面：50/50 对剖沉板中置 USB-C 插拔余量、顶部 M2×12×Φ3.0 铜柱盲孔与 5 处台阶企口</figcaption></figure>
       </div>
 
       <div class="variant-box" data-vgroup="bat" data-vval="wire">
@@ -1067,19 +1078,19 @@ details.faq p {{
       </div>
       <div class="variant-box" data-vgroup="bat" data-vval="cn1">
         <span class="variant-tag">备选电池接线：1.25mm CN1 插头</span>
-        电池线改压 <code>A1254H-2P</code> 超薄端子并核对红正黑负与 PCB 丝印完全一致后，经隔板右上 <code>7.6×6.5 mm</code> 过线槽插入 <code>CN1</code>。
+        电池线改压 <code>A1254H-2P</code> 超薄端子并核对红正黑负与 PCB 丝印完全一致后，经隔板右上 <code>7.6×5.0 mm</code> 过线槽插入 <code>CN1</code>。
       </div>
 
       <ul class="checklist" data-stage="s5">
-        <li class="check-item"><input type="checkbox" data-id="s5_mag"><span class="check-text"><strong>粘装 10 颗 Φ6×2 mm 磁铁</strong>：先装 <code>mac_back</code> 底脚 2 颗 + 背柱内侧 4 颗（全 N 极朝外）；再隔壳吸合标红点，将红点朝槽底压入 <code>mac_mag_wedge</code> 4 颗（全 S 极朝机身）</span></li>
-        <li class="check-item"><input type="checkbox" data-id="s5_front"><span class="check-text"><strong>装前壳面板件与 PCBA</strong>：粘左下铭牌 → 落入护屏片（光滑面朝外）→ 放 K2/K3/K4 微按键 → 插好 Choc 矮轴 → 放入完整 PCBA → 右侧卡入防脱拇指电源拨片（T 翼入槽）与 <code>Φ5.6 mm</code> 裸指复位键（入 <code>45°</code> 锥座）→ 扣上软驱键帽并测试 4 键与侧拨/侧按回弹</span></li>
-        <li class="check-item"><input type="checkbox" data-id="s5_bat"><span class="check-text"><strong>装防穿刺电池仓</strong>：确认 <code>SW_PWR</code> 拨至 <strong>OFF</strong> → 双面胶立贴 <code>704050</code> 电池于后壳居中位（出线朝右上）→ <strong>平印光滑面朝向电池</strong>插入 <code>mac_battery_shield</code> 推到底 → 经右上缺口穿线接好电池</span></li>
-        <li class="check-item"><input type="checkbox" data-id="s5_close"><span class="check-text"><strong>合壳锁紧并验证三姿态</strong>：理顺导线合壳，底部锁入 2 颗 <code>M2×6/8</code> 螺丝 → 拨 <code>SW_PWR</code> 至 <strong>ON</strong> 脱线开机 → 吸合拱桥支架实测 <strong>0° 直立 / 30° 后仰 / 25.2° 微宏键盘</strong> 稳固无晃动</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s5_standoff_mag"><span class="check-text"><strong>粘装 2 颗铜柱与 10 颗磁铁</strong>：用微量 401 胶将 2 颗 <code>M2×12×Φ3.0 mm</code> 圆铜柱压入 <code>mac_front</code> 顶部 <code>Φ3.25 mm</code> 水滴盲孔（与合缝面 <code>Y=17.40</code> 齐平、勿堵螺纹）；再粘 <code>mac_back</code> 底脚 2 颗 + 背柱 4 颗（全 N 极朝外）磁铁，隔壳标红点压入 <code>mac_mag_wedge</code> 4 颗（全 S 极朝机身）</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s5_front_all"><span class="check-text"><strong>在单片 <code>mac_front</code> 内侧装齐面板件、双侧控键与 PCBA</strong>：粘左下彩虹铭牌 → 内侧落入护屏片（光滑面朝外，留 <code>0.30 mm</code> 气隙）→ 面朝下放 <code>+1.0 mm</code> 深导向 <code>K2/K3</code>(×2) 与 <code>K4</code> → <strong>先从 <code>mac_front</code> 内侧放入 <code>mac_power_slider</code>（T 翼入 <code>3.88 mm</code> 紧滑道）与 <code>mac_reset_pin</code>（<code>4.6×3.8 mm</code> 键槽入孔）</strong> → 确认 <code>SW_PWR</code> 在 <strong>OFF</strong>、插稳 Choc 矮轴 → 落入完整 PCBA+彩屏（确认拨叉套 ALPS、USB-C 入左 U 口）→ 正面扣上加厚 <code>4.0 mm</code> 软驱键帽并测试 4 键与侧开关回弹</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s5_bat"><span class="check-text"><strong>在 <code>mac_back</code> 装防穿刺电池仓</strong>：双面胶立贴 <code>704050</code>（或 <code>603450 / 604050</code>）电池于 <code>mac_back</code> 居中位（出线朝右上）→ <strong>平印光滑面朝向电池</strong>插入 <code>mac_battery_shield</code> 推到底（距实测排针尾留 <code>1.40 mm</code>）→ 经右上 <code>7.6×5.0 mm</code> 缺口穿线接好电池</span></li>
+        <li class="check-item"><input type="checkbox" data-id="s5_close"><span class="check-text"><strong>企口合壳、锁四角 4 颗 M2×6 并验收三姿态</strong>：理顺导线沿 <strong>5 处台阶企口</strong>与 50/50 USB-C 开口合壳，从背部 4 处 <code>Ø4.40 mm</code> 水滴沉孔锁入 <strong><code>4 颗 M2×6 mm</code> 90° KM 螺丝</strong>（顶部 2 颗咬入铜柱 ~9.5 牙，底部 2 颗经压紧套穿 PCB 锁入前壳 ~6+ 牙）→ 拨 <code>SW_PWR</code> 至 <strong>ON</strong> 脱线开机 → 吸合拱桥实测 <strong>0° 直立 / 30° 后仰 / 23.7° 微宏键盘</strong> 稳固无晃动</span></li>
       </ul>
 
       <figure>
-        <img src="{imgs['poses']}" alt="0度、30度、25.2度三种磁吸姿态" class="zoomable">
-        <figcaption>一底座双倾角：无需拆翻底座，直接后仰即可在 30° 桌面小终端与 25.2° Stream-Deck 微宏键盘间切换</figcaption>
+        <img src="{imgs['poses']}" alt="0度、30度、23.7度三种磁吸姿态" class="zoomable">
+        <figcaption>一底座双倾角：无需拆翻底座，直接后仰即可在 30° 桌面小终端与 23.7° Stream-Deck 微宏键盘间切换</figcaption>
       </figure>
     </section>
 

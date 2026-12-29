@@ -537,9 +537,9 @@ def build_promicro_u1(mats: MatBank, parent: bpy.types.Object, spec_comp: dict) 
         cx, cz = px - 27.0, py + 6.0
         # Black molded plastic header spacer (Y = Y_BOT .. u1_y0)
         _add_box(bm, (cx, Y_BOT + 0.5 * U1_HDR_H, cz), (2.40, U1_HDR_H, 2.40), mat_idx=2, bevel=0.12)
-        # Square 0.64mm gold/tin pin running from front pin tail to rear untrimmed tip
-        pin_y0 = Y_TOP - 1.60
-        pin_y1 = u1_y1 + 2.60
+        # Square 0.64mm gold/tin pin running from trimmed front pin tail (1.15mm) to real rear pin tail (2.06mm)
+        pin_y0 = Y_TOP - 1.15
+        pin_y1 = u1_y1 + 2.06
         _add_box(bm, (cx, 0.5 * (pin_y0 + pin_y1), cz), (0.64, pin_y1 - pin_y0, 0.64), mat_idx=3)
         # Front-side solder fillet on Carrier PCB front (Y=Y_TOP, facing -Y)
         _add_solder_fillet(bm, px, py, Y_TOP, -1.0, r_base=0.66, h=0.52, mat_idx=4)
@@ -595,9 +595,9 @@ def build_promicro_u1(mats: MatBank, parent: bpy.types.Object, spec_comp: dict) 
         _add_box(bm, (dx_p - 27.0 - 0.45, y1 + 0.26, dz_p + 6.0), (0.25, 0.52, 0.62), mat_idx=4)
         _add_box(bm, (dx_p - 27.0 + 0.45, y1 + 0.26, dz_p + 6.0), (0.25, 0.52, 0.62), mat_idx=4)
 
-    # 5. Brushed Stainless USB-C Receptacle (x in [-0.6, 6.75], y=35.0 -> Z=41.0, Y in [u1_y1, u1_y1+3.20])
+    # 5. Photogrammetry-Calibrated Mid-Mount Brushed Stainless USB-C Receptacle (Y in [Y_BOT+2.60, Y_BOT+5.80], center Y_BOT+4.20!)
     uc_x = 3.08 - 27.0
-    uc_y = u1_y1 + 1.60
+    uc_y = Y_BOT + 4.20
     uc_z = 35.0 + 6.0
     # Outer metallic shell (7.35 long X, 3.20 tall Y, 8.94 wide Z)
     _add_box(bm, (uc_x, uc_y, uc_z), (7.35, 3.16, 8.94), mat_idx=7, bevel=0.55)

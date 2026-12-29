@@ -298,9 +298,11 @@ def main() -> None:
     ny, nz = dz_back / l_back, -dy_back / l_back
     w_by = cfg.mid_depth + cfg.wedge_ab_len * ty + 0.05 * ny
     w_bz = cfg.pivot_z + cfg.wedge_ab_len * tz + 0.05 * nz
-    plinth_y1 = cfg.bot_rear_depth - 0.60
+    plinth_y1 = cfg.bot_rear_depth - cfg.plinth_rear_inset
     w_c2y, w_c2z = plinth_y1 + math.sqrt(3.0) * 14.00, 14.00
     w_rot_x = math.degrees(math.atan2(w_c2z - w_bz, w_c2y - w_by))
+
+    mat_brass = make_material("BrassStandoff", (0.88, 0.72, 0.28, 1.0), roughness=0.22, metallic=0.94)
 
     objs = {
         "mac_front": import_stl("mac_front", STL_DIR / "mac_front.stl", mat_petg_front),
@@ -328,17 +330,18 @@ def main() -> None:
         "ref_battery_pcm_cable": import_stl("ref_battery_pcm_cable", COMP_DIR / "ref_battery_pcm_cable.stl", mat_bat_pcm),
         "ref_magnets": import_stl("ref_magnets", COMP_DIR / "ref_magnets.stl", mat_metal),
         "ref_rear_magnets": import_stl("ref_rear_magnets", COMP_DIR / "ref_rear_magnets.stl", mat_metal),
+        "ref_standoffs": import_stl("ref_standoffs", COMP_DIR / "ref_standoffs.stl", mat_brass),
         # Sculpted Hollow Floating-Arch Magnetic Stand mated coaxially (0.05mm gap) onto mac_back's 4 rear magnets!
         "mac_mag_wedge": import_stl("mac_mag_wedge", STL_DIR / "mac_mag_wedge.stl", mat_petg_back, (cfg.body_cx, w_by, w_bz), (w_rot_x, 0, 0)),
-        # Mounted front controls (rotated from Z-up print pose to face -Y front face!)
-        "mac_floppy_cap": import_stl("mac_floppy_cap", STL_DIR / "mac_floppy_choc_keycap.stl", mat_floppy_cap, (11.50, -1.20, 15.20), (-90, 0, 0)),
-        "mac_k2": import_stl("mac_k2", STL_DIR / "mac_chin_k23.stl", mat_btn_dark, (-11.50, -0.60, 18.00), (-90, 0, 0)),
-        "mac_k3": import_stl("mac_k3", STL_DIR / "mac_chin_k23.stl", mat_btn_accent, (-4.50, -0.60, 18.00), (-90, 0, 0)),
-        "mac_k4": import_stl("mac_k4", STL_DIR / "mac_chin_k4.stl", mat_btn_dark, (-8.00, -0.60, 11.80), (-90, 0, 0)),
+        # Mounted front controls (4.0mm Floppy cap +3.00mm proud -> +0.20mm proud even at FULL +2.8mm travel; K2/K3/K4 +1.00mm proud!)
+        "mac_floppy_cap": import_stl("mac_floppy_cap", STL_DIR / "mac_floppy_choc_keycap.stl", mat_floppy_cap, (11.50, -cfg.floppy_cap_proud, 15.20), (-90, 0, 0)),
+        "mac_k2": import_stl("mac_k2", STL_DIR / "mac_chin_k23.stl", mat_btn_dark, (-11.50, -cfg.chin_btn_proud, 18.00), (-90, 0, 0)),
+        "mac_k3": import_stl("mac_k3", STL_DIR / "mac_chin_k23.stl", mat_btn_accent, (-4.50, -cfg.chin_btn_proud, 18.00), (-90, 0, 0)),
+        "mac_k4": import_stl("mac_k4", STL_DIR / "mac_chin_k4.stl", mat_btn_dark, (-8.00, -cfg.chin_btn_proud, 11.80), (-90, 0, 0)),
         "mac_badge": import_stl("mac_badge", STL_DIR / "mac_badge_inlay.stl", mat_badge, (cfg.badge_x, 0.02, cfg.badge_z), (-90, 0, 0)),
-        # Mounted right-flank mechanical actuators (parametric on body_x1=+32.60, sw_pwr_y=15.60, rsw1_y=15.75)
-        "mac_power_slider": import_stl("mac_power_slider", STL_DIR / "mac_power_slider.stl", mat_btn_accent, (cfg.body_x1, cfg.sw_pwr_y + 1.80, cfg.sw_pwr_z), (90, 0, 0)),
-        "mac_reset_pin": import_stl("mac_reset_pin", STL_DIR / "mac_reset_pin.stl", mat_btn_dark, (cfg.body_x1 - 0.25, cfg.rsw1_y, cfg.rsw1_z), (0, -90, 0)),
+        # Mounted right-flank mechanical actuators (100% UNBROKEN inside monolithic mac_front!)
+        "mac_power_slider": import_stl("mac_power_slider", STL_DIR / "mac_power_slider.stl", mat_btn_accent, (cfg.body_x1, cfg.sw_pwr_track_y + 1.50, cfg.sw_pwr_z), (90, 0, 0)),
+        "mac_reset_pin": import_stl("mac_reset_pin", STL_DIR / "mac_reset_pin.stl", mat_btn_dark, (cfg.body_x1 - 0.25, cfg.rsw1_bore_y, cfg.rsw1_z), (0, -90, 0)),
     }
 
     geom = {k: build_bvh_and_verts(v) for k, v in objs.items()}
@@ -364,66 +367,66 @@ def main() -> None:
 
     objs["mac_reset_pin"].location.x -= 0.55
     geom["mac_reset_pin_pressed"] = build_bvh_and_verts(objs["mac_reset_pin"])
-    objs["mac_reset_pin"].rotation_mode = "ZYX"
-    objs["mac_reset_pin"].rotation_euler = (math.radians(90.0), math.radians(-90.0), 0.0)
-    geom["mac_reset_pin_pressed_rot90"] = build_bvh_and_verts(objs["mac_reset_pin"])
-    objs["mac_reset_pin"].rotation_mode = "XYZ"
-    objs["mac_reset_pin"].rotation_euler = (0.0, math.radians(-90.0), 0.0)
     objs["mac_reset_pin"].location.x += 0.55
 
     checks = [
-        # --- Shell-to-Shell Seam & M2 Clamp ---
-        check_pair(geom, "mac_front", "mac_back", "Front shell <-> Rear shell seam & extended M2 PCB clamping bosses"),
+        # --- Shell-to-Shell Seam, 4-Corner M2 Clamping (MH1..MH4), Brass Standoffs & 5-Segment Alignment Tongues ---
+        check_pair(geom, "mac_front", "mac_back", "Front shell <-> Rear shell 50/50 seam, forward MH1/MH2 sleeves, MH3/MH4 & alignment tongues"),
+        check_pair(geom, "mac_front", "ref_standoffs", "Front shell Φ3.25mm teardrop blind sockets clear 2x M2x12xΦ3.0mm brass standoffs"),
+        check_pair(geom, "mac_back", "ref_standoffs", "Rear shell upper MH3/MH4 clamping faces clear 2x M2x12xΦ3.0mm brass standoffs"),
+        check_pair(geom, "ref_pcb", "ref_standoffs", "Carrier PCB top edge clears 2x upper M2x12xΦ3.0mm brass standoffs"),
+        check_pair(geom, "ref_oled_pcb", "ref_standoffs", "2.0in LCD PCB clears 2x upper M2x12xΦ3.0mm brass standoffs"),
         # --- 2.0" ST7789V 320x240 4:3 IPS Screen Real Stackup Checks ---
-        check_pair(geom, "mac_front", "ref_oled_pcb", "Front shell clears 62.0x37.1mm GMT020-02-8P PCB + J_LCD front/rear pins"),
+        check_pair(geom, "mac_front", "ref_oled_pcb", "Front shell & upper M2 bosses clear 62.0x37.1mm GMT020-02-8P PCB + J_LCD front/rear pins"),
         check_pair(geom, "mac_back", "ref_oled_pcb", "Rear shell clears J_LCD 2.5mm rear solder tails behind Carrier PCB"),
         check_pair(geom, "mac_front", "ref_oled_glass", "Front shell clears 51.2x35.7mm 2.0in IPS LCD glass & metal frame"),
         check_pair(geom, "mac_front", "ref_oled_acrylic", "Front CRT pocket clears 44x34x1.5mm (R2) acrylic lens"),
         check_pair(geom, "ref_oled_acrylic", "ref_oled_glass", "Acrylic lens <-> 2.0in IPS glass air gap"),
-        check_pair(geom, "ref_oled_pcb", "ref_u1_headers", "2.0in LCD rear SMD <-> ProMicro front 24P solder pin tails (2.2mm)"),
+        check_pair(geom, "ref_oled_pcb", "ref_u1_headers", "2.0in LCD rear SMD <-> ProMicro front 24P trimmed solder pin tails (1.2mm)"),
         check_pair(geom, "ref_oled_pcb", "ref_pcb", "2.0in LCD PCB + 8P header + rear SMD/tails <-> Carrier PCB"),
         check_pair(geom, "ref_oled_pcb", "ref_sw1_choc", "35.7mm 2.0in LCD PCB <-> SW1 Choc V1 switch"),
         check_pair(geom, "ref_oled_pcb", "ref_sw2", "35.7mm 2.0in LCD PCB <-> SW2 C26638 switch"),
         check_pair(geom, "ref_oled_pcb", "ref_sw3", "35.7mm 2.0in LCD PCB <-> SW3 C26638 switch"),
-        # --- ProMicro nRF52840 + Extended Headers & Pin Tails + USB-C Real Stackup Checks ---
+        # --- Photogrammetry-Calibrated Mid-Mount ProMicro nRF52840 + USB-C Real Stackup Checks ---
         check_pair(geom, "mac_back", "ref_u1_promicro_pcb", "Rear shell clears ProMicro PCB + nRF52840 IC"),
-        check_pair(geom, "mac_back", "ref_u1_headers", "Rear shell clears extended headers + 3.8mm rear pin tails"),
-        check_pair(geom, "mac_back", "ref_u1_usbc", "Rear shell USB-C bay clears metal USB-C receptacle"),
-        check_pair(geom, "mac_back", "ref_usbc_plug_inserted", "Rear shell left bay clears inserted USB-C plug boot"),
-        check_pair(geom, "mac_front", "ref_usbc_plug_inserted", "Front shell clears inserted USB-C plug boot"),
+        check_pair(geom, "mac_back", "ref_u1_headers", "Rear shell clears 2.54mm headers + real rear pin tails (pcb_back_y+6.2mm)"),
+        check_pair(geom, "mac_front", "ref_u1_usbc", "Front shell 50/50 USB-C U-notch clears mid-mount metal USB-C receptacle"),
+        check_pair(geom, "mac_back", "ref_u1_usbc", "Rear shell 50/50 USB-C U-notch clears mid-mount metal USB-C receptacle"),
+        check_pair(geom, "mac_back", "ref_usbc_plug_inserted", "Rear shell 50/50 USB-C U-notch clears chunky 7.0x12.2mm inserted USB-C plug boot"),
+        check_pair(geom, "mac_front", "ref_usbc_plug_inserted", "Front shell 50/50 USB-C U-notch clears chunky 7.0x12.2mm inserted USB-C plug boot"),
         check_pair(geom, "ref_u1_promicro_pcb", "ref_sw1_choc", "ProMicro <-> SW1 Choc rear hot-swap socket"),
         check_pair(geom, "ref_u1_headers", "ref_pcb", "ProMicro headers & solder tails clear carrier PCB body"),
-        # --- Dedicated Anti-Puncture Battery Shield & Vertical LiPo Checks ---
-        check_pair(geom, "mac_back", "mac_battery_shield", "Rear shell slide-in grooves clear 1.2mm anti-puncture shield"),
-        check_pair(geom, "ref_u1_headers", "mac_battery_shield", "24 sharp untrimmed rear ProMicro pin tails (3.8mm) <-> anti-puncture shield"),
-        check_pair(geom, "ref_u1_usbc", "mac_battery_shield", "ProMicro USB-C metal shell <-> anti-puncture shield"),
+        # --- Dedicated Anti-Puncture Battery Shield & Vertical 704050 LiPo Checks ---
+        check_pair(geom, "mac_back", "mac_battery_shield", "Rear shell slide-in grooves & upper M2 tubes clear 1.2mm anti-puncture shield"),
+        check_pair(geom, "ref_u1_headers", "mac_battery_shield", "24 rear ProMicro pin tails (pcb_back_y+6.2mm) <-> anti-puncture shield"),
+        check_pair(geom, "ref_u1_usbc", "mac_battery_shield", "ProMicro mid-mount USB-C metal shell <-> anti-puncture shield"),
         check_pair(geom, "ref_u1_promicro_pcb", "mac_battery_shield", "ProMicro nRF52840 <-> anti-puncture shield"),
         check_pair(geom, "ref_u2_w25q128", "mac_battery_shield", "W25Q128JVSIQ 16MB SOIC-8 Flash <-> anti-puncture shield"),
         check_pair(geom, "ref_u2_w25q128", "ref_u1_promicro_pcb", "W25Q128JVSIQ 16MB Flash <-> ProMicro nRF52840 PCB"),
         check_pair(geom, "ref_usbc_plug_inserted", "mac_battery_shield", "Inserted USB-C plug <-> anti-puncture shield"),
-        check_pair(geom, "mac_battery_shield", "ref_battery_603450_cell", "Anti-puncture shield smooth face <-> vertical battery cell"),
+        check_pair(geom, "mac_battery_shield", "ref_battery_603450_cell", "Anti-puncture shield smooth face <-> vertical 704050 battery cell"),
         check_pair(geom, "mac_battery_shield", "ref_battery_pcm_cable", "Anti-puncture shield upper-right notch <-> PCM & JST lead"),
-        check_pair(geom, "ref_u1_usbc", "ref_battery_603450_cell", "ProMicro USB-C <-> vertical battery cell (incl. shield barrier)"),
-        check_pair(geom, "ref_u1_promicro_pcb", "ref_battery_603450_cell", "ProMicro nRF52840 <-> vertical battery cell"),
+        check_pair(geom, "ref_u1_usbc", "ref_battery_603450_cell", "ProMicro USB-C <-> vertical 704050 battery cell (incl. shield barrier)"),
+        check_pair(geom, "ref_u1_promicro_pcb", "ref_battery_603450_cell", "ProMicro nRF52840 <-> vertical 704050 battery cell"),
         check_pair(geom, "ref_u1_promicro_pcb", "ref_battery_pcm_cable", "ProMicro <-> top PCM & routed JST cable"),
-        check_pair(geom, "mac_back", "ref_battery_603450_cell", "Rear shell & M2 bosses clear vertical battery up to 804050 (40x50x8.2mm, 2000mAh)"),
-        check_pair(geom, "mac_back", "ref_battery_pcm_cable", "Rear CRT shell & top handle clear 3mm PCM + CN1 wire"),
-        check_pair(geom, "ref_sw1_choc", "ref_battery_603450_cell", "SW1 Choc hot-swap <-> vertical LiPo"),
-        # --- Controls, PCB & M2 Bosses ---
-        check_pair(geom, "mac_front", "ref_pcb", "Front shell clears 54x56mm vertical PCB"),
-        check_pair(geom, "mac_back", "ref_pcb", "Rear shell & M2 bosses clear 54x56mm PCB (MH1/MH2)"),
+        check_pair(geom, "mac_back", "ref_battery_603450_cell", "Rear shell & 4x M2 tunnels clear vertical 704050 battery (40x50x7.4mm, 1800mAh)"),
+        check_pair(geom, "mac_back", "ref_battery_pcm_cable", "Rear CRT shell, upper M2 tubes & top handle clear 3mm PCM + CN1 wire"),
+        check_pair(geom, "ref_sw1_choc", "ref_battery_603450_cell", "SW1 Choc hot-swap <-> vertical 704050 LiPo"),
+        # --- Controls, PCB & 4-Corner M2 Bosses ---
+        check_pair(geom, "mac_front", "ref_pcb", "Front shell monolithic PCB pocket & bottom M2 bosses clear 54x56mm vertical PCB"),
+        check_pair(geom, "mac_back", "ref_pcb", "Rear shell forward MH1/MH2 clamping sleeves & upper MH3/MH4 tunnels clear 54x56mm PCB"),
         check_pair(geom, "mac_back", "ref_sw1_choc", "Rear shell & M2 bosses clear SW1 bottom hot-swap"),
         check_pair(geom, "mac_front", "ref_sw1_choc", "Front chin clears real 5.0mm Kailh Choc V1 switch"),
         check_pair(geom, "mac_front", "mac_floppy_cap", "Front floppy slot clears Choc floppy keycap"),
-        check_pair(geom, "mac_front", "mac_k2", "Front chin clears mini pill K2"),
-        check_pair(geom, "mac_front", "mac_k3", "Front chin clears mini pill K3"),
-        check_pair(geom, "mac_front", "mac_k4", "Front chin clears mini pill K4"),
-        check_pair(geom, "mac_k2", "ref_sw2", "K2 actuator stem <-> C26638 2.0mm switch"),
-        check_pair(geom, "mac_k3", "ref_sw3", "K3 actuator stem <-> C26638 2.0mm switch"),
-        check_pair(geom, "mac_k4", "ref_sw4", "K4 actuator stem <-> C26638 2.0mm switch"),
+        check_pair(geom, "mac_front", "mac_k2", "Front integral guide block clears guided pill K2 at rest"),
+        check_pair(geom, "mac_front", "mac_k3", "Front integral guide block clears guided pill K3 at rest"),
+        check_pair(geom, "mac_front", "mac_k4", "Front integral guide block clears guided pill K4 at rest"),
+        check_pair(geom, "mac_k2", "ref_sw2", "K2 wide flat anvil <-> C26638 2.0mm switch at rest"),
+        check_pair(geom, "mac_k3", "ref_sw3", "K3 wide flat anvil <-> C26638 2.0mm switch at rest"),
+        check_pair(geom, "mac_k4", "ref_sw4", "K4 wide flat anvil <-> C26638 2.0mm switch at rest"),
         check_pair(geom, "mac_back", "ref_magnets", "Plinth magnet pockets clear Φ6x2mm magnets"),
         check_pair(geom, "mac_back", "ref_rear_magnets", "Rear side-column blind pockets clear 4x Φ6x2mm magnets"),
-        check_pair(geom, "ref_battery_603450_cell", "ref_rear_magnets", "Vertical battery clears 4x rear magnets & bosses"),
+        check_pair(geom, "ref_battery_603450_cell", "ref_rear_magnets", "Vertical 704050 battery clears 4x rear magnets & bosses"),
         check_pair(geom, "ref_battery_pcm_cable", "ref_rear_magnets", "Top PCM & JST cable clear 4x rear magnets"),
         check_pair(geom, "mac_battery_shield", "ref_rear_magnets", "Anti-puncture shield clears 4x rear magnets"),
         check_pair(geom, "mac_back", "mac_mag_wedge", "Dual-angle magnetic wedge mates flush on rear CRT plane"),
@@ -433,41 +436,41 @@ def main() -> None:
         check_pair(geom, "mac_back", "ref_sw_pwr", "Rear shell right-flank relief clears ALPS power switch"),
         check_pair(geom, "mac_front", "ref_rsw1", "Front shell clears C136662 side-actuated reset switch"),
         check_pair(geom, "mac_back", "ref_rsw1", "Rear shell right-flank relief clears C136662 side-actuated reset switch"),
-        check_pair(geom, "ref_rsw1", "mac_reset_pin", "C136662 side reset plunger <-> finger reset button at rest (must NOT pre-load)"),
-        check_pair(geom, "ref_sw_pwr", "mac_power_slider", "ALPS power switch nub <-> captive thumb slider fork at rest"),
-        check_pair(geom, "ref_sw_pwr", "mac_power_slider_pushed", "ALPS power switch <-> thumb slider pushed -0.19mm inward (must bottom on shell first!)"),
-        check_pair(geom, "ref_pcb", "mac_power_slider", "Carrier PCB right edge <-> captive power slider fork (must stay clear!)"),
-        check_pair(geom, "ref_pcb", "mac_reset_pin_pressed", "Carrier PCB right edge <-> finger reset plunger at FULL -0.55mm press"),
-        check_pair(geom, "ref_pcb", "mac_reset_pin_pressed_rot90", "Carrier PCB right edge <-> 90-deg rotated finger reset plunger at FULL -0.55mm press"),
-        check_pair(geom, "mac_front", "ref_front_leds", "Front shell clears all 9x SK6812MINI-E perimeter LEDs (incl. TOP brow/flank bases)"),
-        check_pair(geom, "mac_back", "ref_front_leds", "Rear shell clears all 9x SK6812MINI-E LEDs + Q_RGB AO3401A"),
+        check_pair(geom, "ref_rsw1", "mac_reset_pin", "C136662 side reset plunger <-> keyed reset anvil at rest (must NOT pre-load)"),
+        check_pair(geom, "ref_sw_pwr", "mac_power_slider", "ALPS power switch nub <-> tight drop-in slider fork at rest"),
+        check_pair(geom, "ref_sw_pwr", "mac_power_slider_pushed", "ALPS power switch <-> thumb slider pushed -0.19mm inward (must bottom on PCB stop first!)"),
+        check_pair(geom, "ref_pcb", "mac_power_slider", "Carrier PCB right edge <-> tight power slider fork & stops at rest"),
+        check_pair(geom, "ref_pcb", "mac_power_slider_pushed", "Carrier PCB right edge <-> thumb slider pushed -0.19mm inward (just before -0.20mm hard stop)"),
+        check_pair(geom, "ref_pcb", "mac_reset_pin_pressed", "Carrier PCB right edge <-> keyed reset collar & offset anvil at FULL -0.55mm press"),
+        check_pair(geom, "mac_front", "ref_front_leds", "Front shell & button guide block clear all 9x SK6812MINI-E perimeter LEDs"),
+        check_pair(geom, "mac_back", "ref_front_leds", "Rear shell & PCB locating rails clear all 9x SK6812MINI-E LEDs + Q_RGB AO3401A"),
         check_pair(geom, "mac_battery_shield", "ref_front_leds", "Anti-puncture battery shield clears all 9x SK6812MINI-E + Q_RGB"),
         check_pair(geom, "ref_oled_pcb", "ref_front_leds", "2.0in LCD PCB & rear SMD clear all 9x SK6812MINI-E LEDs (LED1/2/7/8/9)"),
         check_pair(geom, "ref_u1_promicro_pcb", "ref_front_leds", "ProMicro nRF52840 clears all 9x SK6812MINI-E + Q_RGB"),
-        check_pair(geom, "ref_u1_headers", "ref_front_leds", "ProMicro 24P headers & front pin tails clear all 9x SK6812MINI-E + Q_RGB"),
+        check_pair(geom, "ref_u1_headers", "ref_front_leds", "ProMicro 24P headers & trimmed front pin tails clear all 9x SK6812MINI-E + Q_RGB"),
         check_pair(geom, "ref_sw1_choc", "ref_front_leds", "SW1 Choc V1 switch & rear socket clear LED3/LED4 chin LEDs"),
         check_pair(geom, "ref_sw_pwr", "ref_front_leds", "ALPS SW_PWR clears LED2/LED3 right-flank LEDs"),
         check_pair(geom, "mac_floppy_cap_pressed", "ref_front_leds", "SW1 floppy keycap at FULL +2.8mm travel clears 9x SK6812MINI-E"),
-        check_pair(geom, "mac_k2_pressed", "ref_front_leds", "K2 pill button at pressed travel clears chin LEDs"),
-        check_pair(geom, "mac_k3_pressed", "ref_front_leds", "K3 pill button at pressed travel clears chin LEDs"),
-        check_pair(geom, "mac_k4_pressed", "ref_front_leds", "K4 pill button at pressed travel clears chin LEDs"),
+        check_pair(geom, "mac_k2_pressed", "ref_front_leds", "K2 guided pill button at pressed travel clears chin LEDs"),
+        check_pair(geom, "mac_k3_pressed", "ref_front_leds", "K3 guided pill button at pressed travel clears chin LEDs"),
+        check_pair(geom, "mac_k4_pressed", "ref_front_leds", "K4 guided pill button at pressed travel clears chin LEDs"),
         check_pair(geom, "ref_u1_promicro_pcb", "ref_j_exp", "ProMicro nRF52840 clears relocated internal J_EXP header"),
-        check_pair(geom, "mac_front", "mac_power_slider", "Front shell thumb scallop & slot clear captive power slider at rest"),
-        check_pair(geom, "mac_back", "mac_power_slider", "Rear shell thumb scallop & slot clear captive power slider at rest"),
-        check_pair(geom, "mac_front", "mac_power_slider_up", "Power slider full +0.75mm UP travel clears front shell"),
+        check_pair(geom, "mac_front", "mac_power_slider", "Front shell unbroken scallop, slot & tight 3.88mm raceway clear power slider at rest"),
+        check_pair(geom, "mac_back", "mac_power_slider", "Rear shell clears monolithic mac_front power slider at rest"),
+        check_pair(geom, "mac_front", "mac_power_slider_up", "Power slider full +0.75mm UP travel clears unbroken mac_front slot & raceway"),
         check_pair(geom, "mac_back", "mac_power_slider_up", "Power slider full +0.75mm UP travel clears rear shell"),
-        check_pair(geom, "mac_front", "mac_power_slider_dn", "Power slider full -0.75mm DOWN travel clears front shell"),
+        check_pair(geom, "mac_front", "mac_power_slider_dn", "Power slider full -0.75mm DOWN travel clears unbroken mac_front slot & raceway"),
         check_pair(geom, "mac_back", "mac_power_slider_dn", "Power slider full -0.75mm DOWN travel clears rear shell"),
-        check_pair(geom, "mac_front", "mac_reset_pin", "Front shell crater & 45-deg seat clear finger reset button at rest"),
-        check_pair(geom, "mac_back", "mac_reset_pin", "Rear shell crater & 45-deg seat clear finger reset button at rest"),
-        check_pair(geom, "mac_front", "mac_reset_pin_pressed", "Front shell crater & bore clear finger reset button at FULL -0.55mm press"),
-        check_pair(geom, "mac_back", "mac_reset_pin_pressed", "Rear shell crater & bore clear finger reset button at FULL -0.55mm press"),
+        check_pair(geom, "mac_front", "mac_reset_pin", "Front shell unbroken crater, keyed bore & 45-deg seat clear keyed reset button at rest"),
+        check_pair(geom, "mac_back", "mac_reset_pin", "Rear shell clears monolithic mac_front keyed reset button at rest"),
+        check_pair(geom, "mac_front", "mac_reset_pin_pressed", "Front shell unbroken crater & keyed bore clear keyed reset button at FULL -0.55mm press"),
+        check_pair(geom, "mac_back", "mac_reset_pin_pressed", "Rear shell clears keyed reset button at FULL -0.55mm press"),
         check_pair(geom, "mac_back", "ref_j_exp", "Sealed rear shell clears internal 8P J_EXP header"),
         check_pair(geom, "mac_battery_shield", "ref_j_exp", "Anti-puncture shield clears internal 8P J_EXP header"),
         check_pair(geom, "mac_front", "mac_floppy_cap_pressed", "Choc floppy keycap at FULL +2.8mm bottom-out clears front shell"),
-        check_pair(geom, "mac_front", "mac_k2_pressed", "Mini pill K2 at +0.30mm pressed travel clears front shell"),
-        check_pair(geom, "mac_front", "mac_k3_pressed", "Mini pill K3 at +0.30mm pressed travel clears front shell"),
-        check_pair(geom, "mac_front", "mac_k4_pressed", "Mini pill K4 at +0.30mm pressed travel clears front shell"),
+        check_pair(geom, "mac_front", "mac_k2_pressed", "Deep-guided pill K2 at +0.30mm pressed travel clears front guide block"),
+        check_pair(geom, "mac_front", "mac_k3_pressed", "Deep-guided pill K3 at +0.30mm pressed travel clears front guide block"),
+        check_pair(geom, "mac_front", "mac_k4_pressed", "Deep-guided pill K4 at +0.30mm pressed travel clears front guide block"),
     ]
     failed = [c for c in checks if c["status"] != "PASS"]
 
@@ -540,6 +543,7 @@ def main() -> None:
             objs["mac_back"].hide_render = True
             objs["ref_usbc_plug_inserted"].hide_render = False
             objs["mac_battery_shield"].hide_render = True
+            objs["ref_standoffs"].hide_render = True
             sec_front_yz = add_section_cut_mesh(objs["mac_front"], "SecFrontYZ", (0.5, 0.0, 0.0), (1.0, 0.0, 0.0), mat_section_shell)
             sec_back_yz = add_section_cut_mesh(objs["mac_back"], "SecBackYZ", (0.5, 0.0, 0.0), (1.0, 0.0, 0.0), mat_section_shell)
             sec_shield_yz = add_section_cut_mesh(objs["mac_battery_shield"], "SecShieldYZ", (0.5, 0.0, 0.0), (1.0, 0.0, 0.0), mat_shield)
@@ -547,6 +551,7 @@ def main() -> None:
             bpy.data.objects.remove(sec_front_yz, do_unlink=True)
             bpy.data.objects.remove(sec_back_yz, do_unlink=True)
             bpy.data.objects.remove(sec_shield_yz, do_unlink=True)
+            objs["ref_standoffs"].hide_render = False
 
             # 4. Real-Hardware X-Y Horizontal Cross-Section at Z = 42.0 mm
             sec_front_xy = add_section_cut_mesh(objs["mac_front"], "SecFrontXY", (0.0, 0.0, 42.0), (0.0, 0.0, 1.0), mat_section_shell)
@@ -647,6 +652,7 @@ def main() -> None:
     # 8. Exploded Assembly View (all 10 printable parts + FULL 30-component real PCBA + battery + wedge!)
     objs["mac_mag_wedge"].hide_render = False
     objs["mac_front"].location.y -= 28.0
+    objs["ref_standoffs"].location.y -= 28.0
     for k in ("mac_floppy_cap", "mac_k2", "mac_k3", "mac_k4", "mac_badge"):
         objs[k].location.y -= 42.0
     objs["ref_oled_acrylic"].location.y -= 18.0
