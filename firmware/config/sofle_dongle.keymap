@@ -2,24 +2,25 @@
  * Copyright (c) 2026 Sofle RGB v2.1 Improved — Sofle-Dongle v1 (FW 2.5)
  * SPDX-License-Identifier: MIT
  *
- * 64 键键位映射：完整继承主分支最新 60 键 Sofle 布局 + 4 颗 Dongle 机身 Vibe Coding 8 动作
- *   - 0 层 BASE：左旋钮按压=切左屏 OLED、右旋钮按压=切右屏 OLED（静音在 RAISE 层按左旋钮）
+ * 68 键键位映射：60 键 Sofle 分体布局 + 4 颗 Dongle 机身键(pos 60..63) + 4 组虚拟组合键槽(pos 64..67)
+ *   - 0 层 BASE（正常模式 — 常用控制放单键，危险操作放双键组合更安全）：
+ *       * 左旋钮按压=切左屏 OLED、右旋钮按压=切右屏 OLED（静音在 RAISE 层按左旋钮）
+ *       * Dongle K1 (Choc 矮轴): 短按 回车(RET，机械回车手感，与 Coding 模式统一) / 长按 320ms 切彩屏主题(THM+)
+ *       * Dongle K2 (左上微动):  短按 切键盘双屏 OLED(OLED+) / 长按 320ms 切主题轮播模式(AUTO)
+ *       * Dongle K3 (右上微动):  短按 切 9 灯环效(RING) / 长按 320ms 开关键盘 RGB(RGB)
+ *       * Dongle K4 (主微动):    短按 切彩屏页(PAGE+) / 长按 450ms 进入或退出 Vibe Coding 模式（Layer 4 CODE）
+ *       * 正常模式 4 组安全组合键槽 (pos 64..67，双键防误触且全部 Studio 可改)：
+ *           C1(K2+K3)=切USB/BLE、C2(K2+K4)=立即休眠熄屏、C3(K3+K4)=左右键盘软关机、C4(K1+K4)=Dongle软重启
+ *   - 4 层 CODE（长按 K4 微动进入专属 Vibe Coding 模式）：
+ *       * 60 键默认 &trans 透传正常敲代码（Studio 中同样全部可改）
+ *       * Dongle 4 键自动切换为 Coding 键：K1=确认/全接受、K2=取消/强停^C、K3=语音/切模式⇧TAB、K4=聚焦AI/长按退出
+ *       * 4 组组合键自动切换为 Coding 组合：C1(K2+K3)=下一位看板娘(Gemini/Codex/Claude/Grok/DeepSeek)、
+ *           C2(K2+K4)=上一位看板娘、C3(K3+K4)=命令面板(⌘⇧P)、C4(K1+K4)=巡检切页
+ *       * 屏幕 Coding 显示器实时读取 ZMK 键表，在 ZMK Studio 改完按键或组合键后界面提示即时同步更新！
  *   - 0 层秘密组合键：双旋钮同按=随机彩蛋、1+2+3=烟花、2+3+4=龙卷风、3+4+5=外星龙、5+6+7=巨鲸、
  *                    6+7+8=UFO、7+8+9=流星雨、8+9+0=火箭、ESC+BSPC=黑洞超新星（全 8 套 7 秒双屏彩蛋）
- *   - 1 层 FUNC：F1-F12 + ESDF 方向键 + ⌃SPC 切输入法 + 对称编程符号 [](){}_+~|
- *   - 2 层 RAISE：双手方向键 + macOS 高频快捷键（截图/Spotlight/切桌面/编辑/亮度/锁屏）
- *   - 3 层 ADJUST（FUNC + RAISE）：
- *       * BT1..5 短按切设备 / 长按 1.5s 清该槽；ESC 长按 1.5s 清当前槽
- *       * 键盘左右对称刷机/重启（长按 1.5s）：V=BOOT_L*、B=RST_L* ｜ N=RST_R*、M=BOOT_R*
- *       * Dongle 专属防误触刷机/重启（长按 1.5s，Central locality）：0=RST_D*、BSPC=BOOT_D*
- *       * Dongle 9 灯彩虹环：7=RING_TOG、8=RING_MODE；\|=长按 1s 软关机左右键盘半边（SOFTOF*，Dongle 保持运行）
- *       * 20 套 OLED 控制：OLED_PR / OLED_NX / OLED_L / OLED_R / O_EGG / O_AUTO / O_SPD-/+ / O_RAND
- *   - Dongle 机身 4 键 (pos 60..63，320 ms tap-preferred Hold-Tap)：
- *       * K1 (SW1 Choc): BASE=短按 RET+ACCEPT / 长按 Cmd+RET+ACCEPT_ALL
- *       * K2 (SW2):      BASE=短按 ESC+ABORT  / 长按 Ctrl+C+KILL
- *       * K3 (SW3):      BASE=短按 VOICE      / 长按 Shift+Tab+MODE
- *       * K4 (SW4):      BASE=短按 切彩屏页   / 长按 聚焦AI窗口(或切彩屏主题/USB-BLE)
- *   - 全部 64 键与自定义行为均已注册 ZMK Studio 元数据，连 Dongle USB 即可免解锁实时改键！
+ *   - 1 层 FUNC / 2 层 RAISE / 3 层 ADJUST（FUNC + RAISE）：完整保留原版全部功能与安全长按刷机/重启
+ *   - 全部 68 键（含 4 组虚拟组合键槽）与自定义行为均已注册 ZMK Studio 元数据，连 Dongle USB 即可免解锁实时改键！
  */
 
 #include <behaviors.dtsi>
@@ -33,6 +34,7 @@
 #define FUNC   1
 #define RAISE  2
 #define ADJUST 3
+#define CODING 4
 
 / {
     /* 同时按住 FUNC + RAISE 自动激活 ADJUST 控制台层 */
@@ -119,34 +121,32 @@
             layers = <BASE>;
             bindings = <&sofle_oled OLED_EGG_NOVA>;
         };
-        /* Dongle 机身双键组合：SW2+SW3 切 9 灯彩虹环效，SW3+SW4 切 USB/BLE，SW2+SW4 上一套主题，SW1+SW4 切自动轮播模式(随机/顺序/锁定) */
-        combo_dongle_ring {
+        /* Dongle 机身 4 组双键组合：自动路由到 ZMK Studio 可改键的虚拟组合槽 (pos 64..67)！
+         *   BASE 层默认：C1(K2+K3)=USB/BLE   C2(K2+K4)=立即休眠   C3(K3+K4)=键盘软关机  C4(K1+K4)=Dongle重启
+         *   CODE 层默认：C1(K2+K3)=下位看板娘 C2(K2+K4)=上位看板娘 C3(K3+K4)=⌘⇧P命令    C4(K1+K4)=巡检切页 */
+        combo_dongle_c1 {
             timeout-ms = <75>;
             key-positions = <61 62>;
-            layers = <BASE>;
-            bindings = <&sofle_vibe VIBE_RING_MODE>;
+            bindings = <&sofle_vibe VIBE_COMBO_1>;
         };
-        combo_dongle_out {
-            timeout-ms = <75>;
-            key-positions = <62 63>;
-            layers = <BASE>;
-            bindings = <&sofle_vibe VIBE_OUT_TOG>;
-        };
-        combo_dongle_theme_prev {
+        combo_dongle_c2 {
             timeout-ms = <75>;
             key-positions = <61 63>;
-            layers = <BASE>;
-            bindings = <&sofle_vibe VIBE_THEME_PREV>;
+            bindings = <&sofle_vibe VIBE_COMBO_2>;
         };
-        combo_dongle_theme_auto {
+        combo_dongle_c3 {
+            timeout-ms = <75>;
+            key-positions = <62 63>;
+            bindings = <&sofle_vibe VIBE_COMBO_3>;
+        };
+        combo_dongle_c4 {
             timeout-ms = <75>;
             key-positions = <60 63>;
-            layers = <BASE>;
-            bindings = <&sofle_vibe VIBE_THEME_AUTO>;
+            bindings = <&sofle_vibe VIBE_COMBO_4>;
         };
     };
 
-    /* 宏定义：用于安全长按（BT 切槽/清槽、Dongle 重启/刷机、双半手软关机） */
+    /* 宏定义：用于安全长按（BT 切槽/清槽、Dongle 重启/刷机） */
     macros {
         bt_sel_slot: bt_sel_slot {
             compatible = "zmk,behavior-macro-one-param";
@@ -189,14 +189,6 @@
             tap-ms = <0>;
             bindings = <&macro_tap &sofle_vibe VIBE_DONGLE_BOOT>;
         };
-
-        m_soft_off: m_soft_off {
-            compatible = "zmk,behavior-macro";
-            #binding-cells = <0>;
-            wait-ms = <0>;
-            tap-ms = <0>;
-            bindings = <&macro_tap &sofle_vibe VIBE_SOFT_OFF_HALVES>;
-        };
     };
 
     behaviors {
@@ -215,11 +207,56 @@
         /* 4-key -> 8-action Vibe Coding Hold-Tap (Hold=param1, Tap=param2, 320 ms tap-preferred) */
         vibe_ht: vibe_ht {
             compatible = "zmk,behavior-hold-tap";
+            display-name = "Vibe Hold-Tap (320ms)";
             #binding-cells = <2>;
             flavor = "tap-preferred";
             tapping-term-ms = <320>;
             quick-tap-ms = <175>;
             bindings = <&sofle_vibe>, <&sofle_vibe>;
+        };
+
+        /* 正常模式矮轴大键 K1 (320ms)：短按正常键盘键(默认 RET 回车手感)，长按切彩屏主题 */
+        ht_theme_ret: ht_theme_ret {
+            compatible = "zmk,behavior-hold-tap";
+            display-name = "Vibe Action / Key (320ms)";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <320>;
+            quick-tap-ms = <175>;
+            bindings = <&sofle_vibe>, <&kp>;
+        };
+
+        /* 通用主微动 K4 (450ms)：短按切彩屏页/聚焦，长按 450 ms 进/出 Vibe Coding 模式 */
+        vibe_exit_ht: vibe_exit_ht {
+            compatible = "zmk,behavior-hold-tap";
+            display-name = "Vibe Mode / Action (450ms)";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <450>;
+            quick-tap-ms = <175>;
+            bindings = <&sofle_vibe>, <&sofle_vibe>;
+        };
+
+        /* 正常模式 K2 (320ms)：短按切键盘双屏 OLED，长按切自动轮播模式 (RAND/SEQ/LOCK) */
+        ht_oled_auto: ht_oled_auto {
+            compatible = "zmk,behavior-hold-tap";
+            display-name = "Theme Auto / Kbd OLED (320ms)";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <320>;
+            quick-tap-ms = <175>;
+            bindings = <&sofle_vibe>, <&sofle_oled>;
+        };
+
+        /* 正常模式 K3 (320ms)：短按切 9 灯环效，长按开关键盘 RGB 灯效 */
+        ht_rgb_ring: ht_rgb_ring {
+            compatible = "zmk,behavior-hold-tap";
+            display-name = "Kbd RGB / Ring Mode (320ms)";
+            #binding-cells = <2>;
+            flavor = "tap-preferred";
+            tapping-term-ms = <320>;
+            quick-tap-ms = <175>;
+            bindings = <&sofle_rgb>, <&sofle_vibe>;
         };
 
         /* 1–5 键：短按切蓝牙设备，长按 1.5s 清除该槽位配对 */
@@ -240,22 +277,24 @@
             bindings = <&m_bt_clr>, <&none>;
         };
 
-        /* B / N 键（ADJUST 层）：长按 1.5s 软重启所在键盘半手（Left/Right） */
-        ht_reset: ht_reset {
+        /* 长按 1.0s 触发可靠双半原子系统指令（\| / K4 软关机：3x 重发 + 断联确认，短按无动作防误触） */
+        ht_sys_1s: ht_sys_1s {
             compatible = "zmk,behavior-hold-tap";
+            display-name = "Split System Hold (1.0s)";
             #binding-cells = <2>;
             flavor = "tap-preferred";
-            tapping-term-ms = <1500>;
-            bindings = <&sys_reset>, <&none>;
+            tapping-term-ms = <1000>;
+            bindings = <&sofle_rgb>, <&none>;
         };
 
-        /* V / M 键（ADJUST 层）：长按 1.5s 进所在键盘半手 UF2 刷机模式（Left/Right） */
-        ht_boot: ht_boot {
+        /* 长按 1.5s 触发可靠分体系统指令（C 双半齐进刷机 / V,B,N,M 左右独立刷机重启，短按无动作防误触） */
+        ht_sys_1500: ht_sys_1500 {
             compatible = "zmk,behavior-hold-tap";
+            display-name = "Split System Hold (1.5s)";
             #binding-cells = <2>;
             flavor = "tap-preferred";
             tapping-term-ms = <1500>;
-            bindings = <&bootloader>, <&none>;
+            bindings = <&sofle_rgb>, <&none>;
         };
 
         /* 0 键（ADJUST 层）：长按 1.5s 软重启 Dongle 接收器本体（短按无动作防误触） */
@@ -275,21 +314,12 @@
             tapping-term-ms = <1500>;
             bindings = <&m_d_boot>, <&none>;
         };
-
-        /* \| 键（ADJUST 层）：长按 1.0s 广播软关机左右键盘半边（Dongle 保持运行） */
-        ht_soft_off: ht_soft_off {
-            compatible = "zmk,behavior-hold-tap";
-            #binding-cells = <2>;
-            flavor = "tap-preferred";
-            tapping-term-ms = <1000>;
-            bindings = <&m_soft_off>, <&none>;
-        };
     };
 
     keymap {
         compatible = "zmk,keymap";
 
-        /* Layer 0: BASE (60 键与主分支 100% 一致 + 4 颗 Dongle Vibe 机身键) */
+        /* Layer 0: BASE (60 键 Sofle + 4 颗正常模式 Dongle 键 + 4 组正常模式虚拟组合键槽) */
         default_layer {
             display-name = "BASE";
             bindings = <
@@ -298,13 +328,14 @@
 &kp CAPS  &kp A  &kp S     &kp D    &kp F    &kp G                                               &kp H     &kp J    &kp K     &kp L    &kp SEMI &kp SQT
 &kp LSHFT &kp Z  &kp X     &kp C    &kp V    &kp B    &sofle_oled OLED_L_NEXT &sofle_oled OLED_R_NEXT &kp N &kp M   &kp COMMA &kp DOT  &kp FSLH &kp RET
                  &kp LCTRL &kp LALT &kp LGUI &mo FUNC &kp SPACE               &kp RET            &mo RAISE &kp RGUI &kp RALT  &kp RSHFT
-                                             &vibe_ht VIBE_ACCEPT_ALL VIBE_ACCEPT &vibe_ht VIBE_KILL VIBE_ABORT &vibe_ht VIBE_MODE_CYCLE VIBE_DICTATION &vibe_ht VIBE_FOCUS_WAIT VIBE_PAGE_NEXT
+                                             &ht_theme_ret VIBE_THEME_NEXT RET &ht_oled_auto VIBE_THEME_AUTO OLED_NEXT &ht_rgb_ring SRGB_TOG VIBE_RING_MODE &vibe_exit_ht VIBE_MODE_TOG VIBE_PAGE_NEXT
+                                             &sofle_vibe VIBE_OUT_TOG &sofle_vibe VIBE_SLEEP_NOW &sofle_vibe VIBE_SOFT_OFF_HALVES &sofle_vibe VIBE_DONGLE_RESET
             >;
 
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp PG_UP PG_DN>;
         };
 
-        /* Layer 1: FUNC (60 键与主分支 100% 一致 + 4 颗 Dongle 键) */
+        /* Layer 1: FUNC (60 键与主分支 100% 一致 + 4 颗 Dongle 键 + 4 组组合槽透传) */
         func_layer {
             display-name = "FUNC";
             bindings = <
@@ -314,12 +345,13 @@
 &kp RET       &kp END  &kp PG_DN &kp LBKT &kp LBRC  &kp LBKT  &kp C_PP &sofle_oled OLED_PREV &kp RBKT &kp RBRC &kp LT  &kp GT   &kp QMARK &kp TILDE
                    &kp LCTRL &kp LALT &kp LGUI  &trans    &kp RET  &kp SPACE          &trans    &kp RGUI  &kp RALT &kp RSHFT
                                                 &kp LG(RET) &kp LC(C) &kp LG(SPACE)   &sofle_vibe VIBE_PAGE_PREV
+                                                &trans      &trans    &trans          &trans
             >;
 
             sensor-bindings = <&inc_dec_kp C_BRI_UP C_BRI_DN &inc_dec_kp C_NEXT C_PREV>;
         };
 
-        /* Layer 2: RAISE (60 键与主分支 100% 一致 + 4 颗 Dongle 键) */
+        /* Layer 2: RAISE (60 键与主分支 100% 一致 + 4 颗 Dongle 键 + 4 组组合槽透传) */
         raise_layer {
             display-name = "RAIS";
             bindings = <
@@ -329,6 +361,7 @@
 &kp LSHFT     &kp LG(Z)      &kp LG(X)      &kp LG(C)      &kp LG(V)     &kp LG(LS(Z)) &kp C_MUTE &trans       &kp C_BRI_DN &kp C_BRI_UP &kp C_PREV    &kp C_PP  &kp C_NEXT &kp LG(LC(Q))
                              &kp LCTRL      &kp LALT       &kp LGUI      &trans        &kp RET    &kp SPACE    &trans       &kp RGUI     &kp RALT      &kp RSHFT
                                                                          &kp C_PP      &kp C_MUTE &kp LG(LS(N4)) &sofle_vibe VIBE_OUT_TOG
+                                                                         &trans        &trans     &trans         &trans
             >;
 
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp RIGHT LEFT>;
@@ -336,26 +369,46 @@
 
         /* =====================================================================
          * Layer 3: ADJUST (FUNC + RAISE 同时按住进入控制台)
-         * ---------------------------------------------------------------------
-         * |BTCLR*| BT1* | BT2* | BT3* | BT4*  | BT5*  |               |OUT_TOG|RING_TG|RING_MD|       |RST_D* |BOOT_D*|
-         * |RGB_TOG| EFF+| HUI+| SAI+ | BRI+  | SPD+  |               |OLED_PR|OLED_NX|OLED_L |OLED_R |O_EGG  |SOFTOF*|
-         * |RGB_BST| EFF-| HUD-| SAD- | BRD-  | SPD-  |               |O_AUTO |O_SPD- |O_SPD+ |O_RAND |       |       |
-         * |RGB_IND|DECAY|BATT |      |BOOT_L*|RST_L* |RGBTOG| |OLEDNX|RST_R* |BOOT_R*|       |       |       |       |
-         *               |     |      |       |       |      | |      |       |       |       |       |       |
-         * Dongle 4 键:                                |OUT_TG| |BT1   |BT2    |SOFTOF*|
+         *   - 9 键: 切换当前通道主机 OS 标签 (MAC/WIN/IOS/LNX)
+         *   - 可靠分体系统指令：\| / K4 (1.0s)=双半软关机、C (1.5s)=双半齐刷 UF2、
+         *                       V/B (1.5s)=左刷机/左重启、N/M (1.5s)=右重启/右刷机
+         *   - 右半区 Dongle 9-LED 环灯 Sofle 同款细调：
+         *       7=环灯开关, 8=环灯模式(7档), ;/'=环灯亮度-/+, ,/.=环灯色相-/+, //RET=环灯速度-/+
          * ===================================================================== */
         adjust_layer {
             display-name = "ADJ";
             bindings = <
-&ht_bt_clr 0 0        &bt_ht 0 0          &bt_ht 1 1          &bt_ht 2 2          &bt_ht 3 3          &bt_ht 4 4                                                  &out OUT_TOG          &sofle_vibe VIBE_RING_TOG &sofle_vibe VIBE_RING_MODE &none             &ht_d_rst 0 0  &ht_d_boot 0 0
-&sofle_rgb SRGB_TOG   &sofle_rgb SRGB_EFF &sofle_rgb SRGB_HUI &sofle_rgb SRGB_SAI &sofle_rgb SRGB_BRI &sofle_rgb SRGB_SPI         &sofle_oled OLED_PREV &sofle_oled OLED_NEXT &sofle_oled OLED_L_NEXT &sofle_oled OLED_R_NEXT &sofle_oled OLED_EGG &ht_soft_off 0 0
-&sofle_rgb SRGB_BOOST &sofle_rgb SRGB_EFR &sofle_rgb SRGB_HUD &sofle_rgb SRGB_SAD &sofle_rgb SRGB_BRD &sofle_rgb SRGB_SPD         &sofle_oled OLED_AUTO &sofle_oled OLED_SPD  &sofle_oled OLED_SPI    &sofle_oled OLED_RAND   &none                &none
-&sofle_rgb SRGB_IND   &sofle_rgb SRGB_DEC &sofle_rgb SRGB_BATT &none              &ht_boot 0 0        &ht_reset 0 0       &sofle_rgb SRGB_TOG &sofle_oled OLED_NEXT &ht_reset 0 0  &ht_boot 0 0         &none                   &none                &none         &none
-                                          &none               &none               &none               &trans              &none               &none                 &trans         &none                &none                   &none
-                                                                                                      &sofle_vibe VIBE_OUT_TOG &bt BT_SEL 0   &bt BT_SEL 1          &ht_soft_off 0 0
+&ht_bt_clr 0 0        &bt_ht 0 0          &bt_ht 1 1          &bt_ht 2 2          &bt_ht 3 3          &bt_ht 4 4                                                  &out OUT_TOG          &sofle_vibe VIBE_RING_TOG &sofle_vibe VIBE_RING_MODE &sofle_oled OLED_OS       &ht_d_rst 0 0           &ht_d_boot 0 0
+&sofle_rgb SRGB_TOG   &sofle_rgb SRGB_EFF &sofle_rgb SRGB_HUI &sofle_rgb SRGB_SAI &sofle_rgb SRGB_BRI &sofle_rgb SRGB_SPI         &sofle_oled OLED_PREV &sofle_oled OLED_NEXT &sofle_oled OLED_L_NEXT &sofle_oled OLED_R_NEXT &sofle_oled OLED_EGG     &ht_sys_1s SRGB_SYS_OFF 0
+&sofle_rgb SRGB_BOOST &sofle_rgb SRGB_EFR &sofle_rgb SRGB_HUD &sofle_rgb SRGB_SAD &sofle_rgb SRGB_BRD &sofle_rgb SRGB_SPD         &sofle_oled OLED_AUTO &sofle_oled OLED_SPD  &sofle_oled OLED_SPI    &sofle_oled OLED_RAND   &sofle_vibe VIBE_RING_BRD &sofle_vibe VIBE_RING_BRI
+&sofle_rgb SRGB_IND   &sofle_rgb SRGB_DEC &sofle_rgb SRGB_BATT &ht_sys_1500 SRGB_SYS_BOOT_ALL 0 &ht_sys_1500 SRGB_SYS_BOOT_L 0 &ht_sys_1500 SRGB_SYS_RST_L 0 &sofle_rgb SRGB_TOG &sofle_oled OLED_NEXT &ht_sys_1500 SRGB_SYS_RST_R 0 &ht_sys_1500 SRGB_SYS_BOOT_R 0 &sofle_vibe VIBE_RING_HUD &sofle_vibe VIBE_RING_HUI &sofle_vibe VIBE_RING_SPD &sofle_vibe VIBE_RING_SPI
+                                          &none               &none               &none               &trans              &none               &none                 &trans         &none                &none                     &none
+                                                                                                      &sofle_vibe VIBE_OUT_TOG &bt BT_SEL 0   &bt BT_SEL 1          &ht_sys_1s SRGB_SYS_OFF 0
+                                                                                                      &trans                   &trans         &trans                &trans
             >;
 
             sensor-bindings = <&enc_rgb_brt &enc_rgb_hue>;
+        };
+
+        /* =====================================================================
+         * Layer 4: CODE (Vibe Coding 模式 — 长按 K4 微动进/出，全部支持 ZMK Studio 改键)
+         *   - 60 键默认 &trans 透传，保持正常打字与 FUNC/RAISE/ADJUST 全部可用
+         *   - K1..K4 (pos 60..63): OK/ALL, ESC/^C, MIC/MODE, FOCUS/EXIT
+         *   - C1..C4 (pos 64..67): 2+3=下位看板娘, 2+4=上位看板娘, 3+4=⌘⇧P, 1+4=巡检切页
+         * ===================================================================== */
+        coding_layer {
+            display-name = "CODE";
+            bindings = <
+&trans &trans &trans &trans &trans &trans               &trans &trans &trans &trans &trans &trans
+&trans &trans &trans &trans &trans &trans               &trans &trans &trans &trans &trans &trans
+&trans &trans &trans &trans &trans &trans               &trans &trans &trans &trans &trans &trans
+&trans &trans &trans &trans &trans &trans &trans &trans &trans &trans &trans &trans &trans &trans
+              &trans &trans &trans &trans &trans &trans &trans &trans &trans &trans
+                                   &vibe_ht VIBE_ACCEPT_ALL VIBE_ACCEPT &vibe_ht VIBE_KILL VIBE_ABORT &vibe_ht VIBE_MODE_CYCLE VIBE_DICTATION &vibe_exit_ht VIBE_MODE_TOG VIBE_FOCUS_WAIT
+                                   &sofle_vibe VIBE_AGENT_NEXT &sofle_vibe VIBE_AGENT_PREV &kp LG(LS(P)) &sofle_vibe VIBE_PAGE_NEXT
+            >;
+
+            sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp PG_UP PG_DN>;
         };
     };
 };

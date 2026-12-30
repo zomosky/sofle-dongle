@@ -28,7 +28,16 @@
 #define SRGB_SYNC_STATE 17
 #define SRGB_SYNC_LAYER 18
 #define SRGB_SYNC_WAKE  19
-#define SRGB_SOFT_OFF   20 /* Broadcast soft-off to keyboard peripherals (Dongle stays awake) */
+
+/* Reliable split-aware system power / bootloader / reset commands (&sofle_rgb <cmd>) */
+#define SRGB_SYS_OFF      20 /* Atomic Dual-Half Soft-Off (3x retry + disconnect confirm) */
+#define SRGB_SOFT_OFF     20 /* Legacy alias for SRGB_SYS_OFF */
+#define SRGB_SYS_BOOT_ALL 21 /* Atomic Dual-Half UF2 Bootloader (L+R synced NICENANO) */
+#define SRGB_SYS_BOOT_L   22 /* Left half UF2 Bootloader only */
+#define SRGB_SYS_BOOT_R   23 /* Right half UF2 Bootloader only */
+#define SRGB_SYS_RST_L    24 /* Left half warm reboot only */
+#define SRGB_SYS_RST_R    25 /* Right half warm reboot only */
+#define SRGB_SYS_RST_ALL  26 /* Atomic Dual-Half warm reboot (L+R synced) */
 
 /* Dongle Vibe Coding & control commands (&sofle_vibe <cmd>) */
 #define VIBE_DICTATION       0  /* Toggle Vibe/Voice dictation state on 9-LED ring + emit host event */
@@ -37,7 +46,7 @@
 #define VIBE_OUT_TOG         3  /* Toggle Dongle USB/BLE output channel */
 #define VIBE_SOFT_OFF_HALVES 4  /* Broadcast soft-off to Left & Right keyboard halves */
 #define VIBE_RING_TOG        5  /* Toggle Dongle 9x SK6812MINI-E ring on/off (AO3401A 0.000 mA cutoff) */
-#define VIBE_RING_MODE       6  /* Cycle Dongle 9-LED ring effect (RAINBOW/MAC84/COMET/BREATHE/OFF) */
+#define VIBE_RING_MODE       6  /* Cycle Dongle 9-LED ring effect (RAINBOW/MAC84/COMET/BREATHE/THEME/SOLID/OFF) */
 #define VIBE_ACCEPT          7  /* Emit ACCEPT event + clear local WAIT alert flash (paired w/ RET) */
 #define VIBE_ACCEPT_ALL      8  /* Emit ACCEPT_ALL event (paired w/ Cmd+RET) */
 #define VIBE_ABORT           9  /* Emit ABORT event (paired w/ ESC) */
@@ -49,6 +58,27 @@
 #define VIBE_THEME_PREV      15 /* Previous HD theme & jump to Page 1 stage from any page */
 #define VIBE_THEME_NEXT      16 /* Next HD theme & jump to Page 1 stage from any page */
 #define VIBE_THEME_AUTO      17 /* Cycle Dongle theme auto-mode: RAND -> SEQ -> LOCK */
+#define VIBE_MODE_TOG        18 /* Toggle Vibe Coding Mode (Layer 4 CODE + AI Companion Monitor) */
+#define VIBE_AGENT_NEXT      19 /* Next AI Companion theme (Gemini -> Codex -> Claude -> Grok -> DeepSeek) */
+#define VIBE_AGENT_PREV      20 /* Previous AI Companion theme */
+#define VIBE_AGENT_GEMINI    21 /* Switch AI Companion directly to Gemini */
+#define VIBE_AGENT_CODEX     22 /* Switch AI Companion directly to Codex */
+#define VIBE_AGENT_CLAUDE    23 /* Switch AI Companion directly to Claude */
+#define VIBE_AGENT_GROK      24 /* Switch AI Companion directly to Grok */
+#define VIBE_SLEEP_NOW       25 /* Immediate safe sleep (Battery: blank LCD+0mA LEDs; USB: saver) */
+/* Internal virtual combo routers (route physical Dongle combos to Studio-editable slots 64..67) */
+#define VIBE_COMBO_1         26 /* Virtual Combo Slot 1 (K2+K3 -> keymap pos 64) */
+#define VIBE_COMBO_2         27 /* Virtual Combo Slot 2 (K2+K4 -> keymap pos 65) */
+#define VIBE_COMBO_3         28 /* Virtual Combo Slot 3 (K3+K4 -> keymap pos 66) */
+#define VIBE_COMBO_4         29 /* Virtual Combo Slot 4 (K1+K4 -> keymap pos 67) */
+/* 5th AI Companion & Sofle-parity Dongle 9-LED ring fine controls (Studio-remappable) */
+#define VIBE_AGENT_DEEPSEEK  30 /* Switch AI Companion directly to DeepSeek Whale Girl */
+#define VIBE_RING_BRI        31 /* Dongle 9-LED ring brightness up (+5%, 5..100%) */
+#define VIBE_RING_BRD        32 /* Dongle 9-LED ring brightness down (-5%, 5..100%) */
+#define VIBE_RING_HUI        33 /* Dongle 9-LED ring hue up (+15 deg, BREATHE/COMET/SOLID) */
+#define VIBE_RING_HUD        34 /* Dongle 9-LED ring hue down (-15 deg) */
+#define VIBE_RING_SPI        35 /* Dongle 9-LED ring animation speed up (1..5) */
+#define VIBE_RING_SPD        36 /* Dongle 9-LED ring animation speed down (1..5) */
 
 /* OLED page switching commands (&sofle_oled <cmd>) */
 #define OLED_NEXT      0  /* Cycle both halves to next page (keeps L/R complementary) */

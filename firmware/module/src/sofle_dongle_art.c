@@ -31,12 +31,15 @@
 
 #include <lvgl.h>
 #include <sofle_features.h>
+#include "sofle_vibe_companions.h"
 
 #define STAGE_W  ((int32_t)SOFLE_ART_STAGE_W)
 #define STAGE_H  ((int32_t)SOFLE_ART_STAGE_H)
 #define SOFLE_H  ((int32_t)SOFLE_ART_SOFLE_H)
 #define SPLASH_W ((int32_t)SOFLE_ART_SPLASH_W)
 #define SPLASH_H ((int32_t)SOFLE_ART_SPLASH_H)
+#define COMP_W   ((int32_t)SOFLE_ART_COMP_W)
+#define COMP_H   ((int32_t)SOFLE_ART_COMP_H)
 
 #define RGB565(r, g, b)                                                                            \
     ((uint16_t)((((uint16_t)(r) & 0xF8U) << 8) | (((uint16_t)(g) & 0xFCU) << 3) |                  \
@@ -83,6 +86,19 @@ static const lv_image_dsc_t splash_img_dsc = {
     .data = (const uint8_t *)stage_fb,
 };
 
+static const lv_image_dsc_t comp_img_dsc = {
+    .header = {
+        .magic = LV_IMAGE_HEADER_MAGIC,
+        .cf = LV_COLOR_FORMAT_RGB565,
+        .flags = 0,
+        .w = SOFLE_ART_COMP_W,
+        .h = SOFLE_ART_COMP_H,
+        .stride = SOFLE_ART_COMP_W * 2U,
+    },
+    .data_size = SOFLE_ART_COMP_W * SOFLE_ART_COMP_H * 2U,
+    .data = (const uint8_t *)stage_fb,
+};
+
 static int32_t fb_w = STAGE_W;
 static int32_t fb_clip_h = STAGE_H;
 
@@ -96,6 +112,10 @@ const lv_image_dsc_t *sofle_art_get_sofle_dsc(void) {
 
 const lv_image_dsc_t *sofle_art_get_splash_dsc(void) {
     return &splash_img_dsc;
+}
+
+const lv_image_dsc_t *sofle_art_get_companion_dsc(void) {
+    return &comp_img_dsc;
 }
 
 static const char *const theme_names[SOFLE_ART_THEME_COUNT] = {
@@ -977,9 +997,9 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     px_blit(5, 1, SPR_APPLE_8X8, ARRAY_SIZE(SPR_APPLE_8X8), cm, false);
 
     if (caps_alert) {
-        px_rect(17, 1, 46, 8, c_ink);
-        px_text(19, 3, "CAPS ALERT!", c_wht);
-        px_text(67, 3, "VIEW  SPEC", c_ink);
+        px_rect(17, 1, 24, 8, c_ink);
+        px_text(19, 3, "CAPS!", c_wht);
+        px_text(45, 3, "EDIT  VIEW  SPEC", c_ink);
     } else {
         px_text(17, 3, "FILE  EDIT  VIEW  SPEC", c_ink);
     }
@@ -996,13 +1016,13 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     px_rect(wx, wy, ww, wh, c_wht);
     px_rect_outline(wx, wy, ww, wh, c_ink);
 
-    /* Pinstripe title bar + close box + centered "SOFLE MAC" */
+    /* Pinstripe title bar + close box + centered "SOFLE" */
     for (int32_t py = wy + 2; py <= wy + 8; py += 2) {
         px_hline(wx + 2, py, ww - 4, c_ink);
     }
     px_rect(wx + 4, wy + 2, 7, 7, c_wht);
     px_rect_outline(wx + 5, wy + 3, 5, 5, c_ink);
-    const char *title = ent_chime ? "CHIME! OK" : "SOFLE MAC";
+    const char *title = ent_chime ? "OK!" : "SOFLE";
     int32_t tw = px_text_w(title);
     int32_t tx = wx + (ww - tw) / 2;
     px_rect(tx - 3, wy + 1, tw + 6, 9, ent_chime && ctx->key_fx_prog < 6 ? c_ink : c_wht);
@@ -1010,8 +1030,8 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     px_hline(wx, wy + 10, ww, c_ink);
 
     /* Info bar */
-    px_text(wx + 5, wy + 12, "3 ITEMS", c_ink);
-    px_text(wx + 66, wy + 12, shf_marq ? "SELECTED!" : "640K FREE", c_ink);
+    px_text(wx + 5, wy + 12, "3", c_ink);
+    px_text(wx + 82, wy + 12, shf_marq ? "SEL" : "640K", c_ink);
     px_hline(wx, wy + 18, ww, c_ink);
     px_hline(wx, wy + 20, ww, c_ink);
 
@@ -1036,10 +1056,10 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     px_blit(wx + 9, wy + 24, blink ? SPR_HAPPY_MAC_BLINK : SPR_HAPPY_MAC,
             ARRAY_SIZE(SPR_HAPPY_MAC), cm, false);
     if (shf_marq || (tab_sel && ((ctx->key_fx_prog / 5) % 3 == 0))) {
-        px_rect(wx + 5, wy + 43, 25, 7, c_ink);
-        px_text(wx + 6, wy + 44, "SYSTEM", c_wht);
+        px_rect(wx + 10, wy + 43, 14, 7, c_ink);
+        px_text(wx + 11, wy + 44, "SYS", c_wht);
     } else {
-        px_text(wx + 6, wy + 44, "SYSTEM", c_ink);
+        px_text(wx + 11, wy + 44, "SYS", c_ink);
     }
 
     int32_t flop_dy = 0;
@@ -1065,9 +1085,9 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     px_rect_outline(nx, ny, 29, 19, c_ink);
     px_hline(nx + 2, ny + 3, 25, c_shd);
     char nbuf[8];
-    snprintf(nbuf, sizeof(nbuf), "%uWPM", (unsigned)ctx->wpm);
+    snprintf(nbuf, sizeof(nbuf), "%uW", (unsigned)ctx->wpm);
     px_text(nx + 4, ny + 5, nbuf, c_ink);
-    px_text(nx + 4, ny + 12, ctx->wpm >= 50U ? "TURBO" : "READY", c_ink);
+    px_text(nx + 4, ny + 12, ctx->wpm >= 50U ? "MAX" : "OK", c_ink);
     if (tab_sel && ((ctx->key_fx_prog / 5) % 3 == 2)) {
         px_rect(wx + 70, wy + 43, 17, 7, c_ink);
         px_text(wx + 71, wy + 44, "NOTE", c_wht);
@@ -1099,11 +1119,10 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
         px_rect(dx, dy, 56, 24, c_wht);
         px_rect_outline(dx, dy, 56, 24, c_ink);
         px_rect_outline(dx + 2, dy + 2, 52, 20, c_ink);
-        px_text(dx + 18, dy + 5, "BING!", c_ink);
         bool flash = (ctx->key_fx_prog < 5) && ((ctx->key_fx_prog & 1) == 0);
-        px_rrect(dx + 18, dy + 13, 20, 7, flash ? c_ink : c_wht, 1);
-        px_rect_outline(dx + 18, dy + 13, 20, 7, c_ink);
-        px_text(dx + 24, dy + 14, "OK", flash ? c_wht : c_ink);
+        px_rrect(dx + 16, dy + 8, 24, 9, flash ? c_ink : c_wht, 1);
+        px_rect_outline(dx + 16, dy + 8, 24, 9, c_ink);
+        px_text(dx + 24, dy + 10, "OK", flash ? c_wht : c_ink);
         int32_t cr = 2 + (int32_t)ctx->key_fx_prog;
         px_circle_ring(wx + 16, wy + 31, MIN(12, cr), c_blu);
     }
@@ -1111,8 +1130,8 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     /* Desktop right column: Startup Floppy (also hops on SPACE!) & Trash Can (rattles on BSPC!) */
     cm['S'] = c_blu; cm['P'] = c_wht; cm['W'] = c_wht;
     px_blit(126, 15 + flop_dy, SPR_FLOPPY, ARRAY_SIZE(SPR_FLOPPY), cm, false);
-    px_rect(120, 31, 26, 7, c_wht);
-    px_text(121, 32, "DONGLE", c_ink);
+    px_rect(125, 31, 16, 7, c_wht);
+    px_text(127, 32, "MAC", c_ink);
 
     int32_t tr_dx = (trsh_rat && ctx->key_fx_prog < 10) ? ((ctx->key_fx_prog & 1) ? 2 : -2) : 0;
     px_blit(127 + tr_dx, 47, SPR_TRASH, ARRAY_SIZE(SPR_TRASH), cm, false);
@@ -1130,8 +1149,8 @@ static void draw_theme_mac84(const struct sofle_art_ctx *ctx, char *fl, size_t f
     int32_t cur_y = 46 + (sin32_lut[((ctx->frame / 3U) + 8U) & 31U] / 26);
     px_blit(cur_x, cur_y, SPR_MAC_CURSOR, ARRAY_SIZE(SPR_MAC_CURSOR), cm, false);
 
-    snprintf(fl, fl_sz, "MAC 1984 // FINDER");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "MAC84");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0xF1ECDCU;
     *bcol = 0x767266U;
 }
@@ -1173,7 +1192,7 @@ static void draw_theme_hello84(const struct sofle_art_ctx *ctx, char *fl, size_t
     cm['G'] = rb[0]; cm['Y'] = rb[1]; cm['O'] = rb[2];
     cm['R'] = rb[3]; cm['P'] = rb[4]; cm['B'] = rb[5];
     px_blit(6, 4, SPR_APPLE_8X8, ARRAY_SIZE(SPR_APPLE_8X8), cm, false);
-    px_text(18, 6, "MACINTOSH  1984", c_gry);
+    px_text(18, 6, "84", c_gry);
 
     uint32_t sec = (uint32_t)((ctx->now_ms / 1000LL) % 3600LL);
     char clk[16];
@@ -1226,19 +1245,22 @@ static void draw_theme_hello84(const struct sofle_art_ctx *ctx, char *fl, size_t
         px_sparkle4(MIN(138, sx), 47, 3, rb[5], c_hi);
     }
 
-    /* Happy Mac + greeting */
+    /* Happy Mac + compact visual WPM meter (no verbose sentence overlay!) */
     cmap_init(cm);
     cm['K'] = c_ink; cm['W'] = c_hi; cm['P'] = c_crt; cm['S'] = c_gry;
     bool blink = ((ctx->frame % 42U) == 0U) || fx_recoil(ctx);
     px_blit(10, 54, blink ? SPR_HAPPY_MAC_BLINK : SPR_HAPPY_MAC,
             ARRAY_SIZE(SPR_HAPPY_MAC), cm, false);
-    px_text(31, 57, ctx->caps_on ? "HELLO! CAPS LOCK!" : "WELCOME TO MACINTOSH.",
-            ctx->caps_on ? rb[3] : c_ink);
-    char sub[28];
-    snprintf(sub, sizeof(sub), "SOFLE OS // %u WPM", (unsigned)ctx->wpm);
-    px_text(31, 65, sub, c_gry);
+    int32_t wbar = CLAMP((int32_t)ctx->wpm, 0, 80);
+    px_rect_outline(32, 60, 84, 5, c_gry);
+    if (wbar > 0) {
+        px_rect(34, 62, wbar, 1, ctx->caps_on ? rb[3] : rb[5]);
+    }
+    char sub[12];
+    snprintf(sub, sizeof(sub), "%uW", (unsigned)ctx->wpm);
+    px_text(122, 60, sub, ctx->caps_on ? rb[3] : c_ink);
 
-    snprintf(fl, fl_sz, "HELLO 1984 // RETRO");
+    snprintf(fl, fl_sz, "HELLO84");
     snprintf(fr, fr_sz, "%s", clk);
     *fcol = 0xFBBF24U;
     *bcol = 0x767266U;
@@ -1292,12 +1314,6 @@ static void draw_theme_toasters(const struct sofle_art_ctx *ctx, char *fl, size_
             px_blend_line(sx, sy, sx + 14, sy - 7, (i & 1) ? c_cyn : c_wht, 5);
         }
     }
-
-    px_text(4, 3, ent_gld ? "GOLDEN FLOCK!" : (ctx->caps_on ? "AFTER DARK // MAX" : "AFTER DARK // 1989"),
-            ent_gld ? c_but : c_mid);
-    char flp[12];
-    snprintf(flp, sizeof(flp), shf_spd ? "TURBO!" : "FLAP:%u", (unsigned)ctx->wpm);
-    px_text(112, 3, flp, shf_spd ? c_but : c_cyn);
 
     uint16_t tmap[128], bmap[128];
     cmap_init(tmap);
@@ -1353,8 +1369,8 @@ static void draw_theme_toasters(const struct sofle_art_ctx *ctx, char *fl, size_
     }
 
     uint32_t mult10 = 10U + (ctx->wpm / 5U);
-    snprintf(fl, fl_sz, "FLYING TOASTERS!");
-    snprintf(fr, fr_sz, "SPEED %u.%uX", (unsigned)(mult10 / 10U), (unsigned)(mult10 % 10U));
+    snprintf(fl, fl_sz, "TOAST");
+    snprintf(fr, fr_sz, "%u.%uX", (unsigned)(mult10 / 10U), (unsigned)(mult10 % 10U));
     *fcol = 0xFBBF24U;
     *bcol = 0x303A4AU;
 }
@@ -1487,12 +1503,6 @@ static void draw_theme_bongo(const struct sofle_art_ctx *ctx, char *fl, size_t f
     bool flinch   = fx_recoil(ctx);
     bool caps_brw = ctx->caps_on || fx_is(ctx, SOFLE_ART_FX_CAPS);
 
-    /* Header */
-    px_text(4, 3, "BONGO CAT // COZY DESK", shf_neon ? c_amb : c_cyn);
-    px_text(118, 3,
-            spc_slam ? "SLAM!!" : (ent_conf ? "PARTY!" : (shf_neon ? "BOOST!" : (ctx->wpm >= 55U ? "TURBO!" : (ctx->bongo_tapping ? "TYPE!" : "CHILL")))),
-            spc_slam ? c_pnk : (ent_conf ? c_amb : (ctx->wpm >= 55U || shf_neon ? c_grn : c_mut)));
-
     /* Floating music notes (bobbing gently when typing!) */
     uint16_t cm[128];
     int32_t nbob = (ctx->bongo_tapping || fx_is(ctx, SOFLE_ART_FX_TAB)) ? ((ctx->frame & 2U) ? -2 : 0) : 0;
@@ -1618,11 +1628,8 @@ static void draw_theme_bongo(const struct sofle_art_ctx *ctx, char *fl, size_t f
         px_line(111, 49, 115, 48, c_grn);
     }
 
-    snprintf(fl, fl_sz,
-             ctx->caps_on ? "CAPS LOCK ACTIVE!"
-                          : (ctx->wpm >= 60U ? "TURBO TYPING!!"
-                                             : (ctx->bongo_tapping ? "HAPPY TYPING!" : "CHILL DESK")));
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "BONGO");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = ctx->caps_on ? 0xFB7185U : 0x34D399U;
     *bcol = 0x303A4AU;
 }
@@ -1731,10 +1738,6 @@ static void draw_theme_luna(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         }
     }
 
-    px_text(4, 3, "LUNA // SHIBA RUN", c_amb);
-    const char *tag = shf_spr ? "BOOST!" : (ctx->caps_on ? "MAX!!" : ((ctx->wpm >= 55U) ? "TURBO!" : ((ctx->wpm >= 20U) ? "SPRINT!" : "TROTS")));
-    px_text(118, 3, tag, shf_spr ? c_amb : c_grs1);
-
     /* Animated dust puffs when moving fast (or big brake skid puff on BSPC!) */
     if (bsp_skd && ctx->key_fx_prog < 12) {
         int32_t dp = (int32_t)ctx->key_fx_prog;
@@ -1769,26 +1772,20 @@ static void draw_theme_luna(const struct sofle_art_ctx *ctx, char *fl, size_t fl
     if (ent_woof) {
         int32_t lift = (int32_t)ctx->key_fx_prog / 3;
         px_heart(86, 23 - lift, c_scrf);
-        px_rrect(98, 25, 28, 11, c_sky0, 2);
-        px_rect_outline(98, 25, 28, 11, c_scrf);
-        px_text(102, 28, "WOOF!", c_amb);
-        px_set(95, 36, c_scrf);
+        px_sparkle4(96, 28 - lift / 2, 3, c_amb, c_wht);
     } else if (spc_jmp) {
-        px_rrect(98, 21, 28, 11, c_sky0, 2);
-        px_rect_outline(98, 21, 28, 11, c_grs1);
-        px_text(102, 24, "JUMP!", c_grs1);
-        px_set(95, 32, c_grs1);
+        int32_t lift = (int32_t)ctx->key_fx_prog / 3;
+        px_line(86, 30 - lift, 89, 27 - lift, c_grs1);
+        px_line(89, 27 - lift, 92, 30 - lift, c_grs1);
+        px_sparkle4(95, 24 - lift, 2, c_amb, c_wht);
     } else if (ctx->wpm >= 20U || ctx->bongo_tapping) {
-        px_rrect(98, 25, 28, 11, c_sky0, 2);
-        px_rect_outline(98, 25, 28, 11, c_amb);
-        px_text(102, 28, (ctx->wpm >= 60U) ? "WOOF!" : "RUN!!", c_amb);
-        px_set(95, 36, c_amb);
+        /* Visual sprint speed ticks behind Shiba */
+        px_hline(34, 41, 6, c_amb);
+        px_hline(31, 45, 8, c_grs1);
     }
 
-    snprintf(fl, fl_sz,
-             ctx->wpm >= 55U ? "LUNA: TURBO RUN!"
-                             : (ctx->wpm >= 20U ? "LUNA: SPRINTING" : "LUNA: WALKING"));
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "LUNA");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0xFBBF24U;
     *bcol = 0x303A4AU;
 }
@@ -1882,8 +1879,6 @@ static void draw_theme_walk(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         }
     }
 
-    px_text(4, 3, "ROOFTOP // NIGHT WALK", ctx->caps_on ? c_amb : c_pur);
-
     /* Cat position paces gently & responds to SHIFT brisk pace, SPACE pounce, BSPC startle! */
     int32_t phase = (int32_t)(((ctx->frame * (shf_brz ? 2U : 1U)) / 2U) % 72U);
     bool go_left = (phase >= 36);
@@ -1942,8 +1937,8 @@ static void draw_theme_walk(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         px_heart(cat_x + (go_left ? 6 : 26), cat_y - 7 - lift, c_pnk);
     }
 
-    snprintf(fl, fl_sz, "CAT CHASING FISH!");
-    snprintf(fr, fr_sz, "KEYS %lu", (unsigned long)ctx->key_count);
+    snprintf(fl, fl_sz, "WALK");
+    snprintf(fr, fr_sz, "%lu", (unsigned long)ctx->key_count);
     *fcol = 0xFB923CU;
     *bcol = 0x303A4AU;
 }
@@ -1987,13 +1982,13 @@ static void draw_theme_eyes(const struct sofle_art_ctx *ctx, char *fl, size_t fl
     const uint16_t c_hud  = ctx->caps_on ? RGB565(0xFB, 0x71, 0x85) : RGB565(0x38, 0xBD, 0xF8);
 
     px_clear(c_bg, STAGE_H);
-    for (int32_t y = 11; y < STAGE_H; y += 3) {
+    for (int32_t y = 3; y < STAGE_H; y += 3) {
         px_hline(0, y, STAGE_W, c_scan);
     }
 
-    /* Razor-sharp HUD corner brackets */
-    px_hline(3, 11, 8, c_hud);   px_vline(3, 11, 7, c_hud);
-    px_hline(139, 11, 8, c_hud); px_vline(146, 11, 7, c_hud);
+    /* Razor-sharp HUD corner brackets (symmetric 3px top & bottom margins) */
+    px_hline(3, 3, 8, c_hud);    px_vline(3, 3, 7, c_hud);
+    px_hline(139, 3, 8, c_hud);  px_vline(146, 3, 7, c_hud);
     px_hline(3, 72, 8, c_hud);   px_vline(3, 66, 7, c_hud);
     px_hline(139, 72, 8, c_hud); px_vline(146, 66, 7, c_hud);
 
@@ -2007,28 +2002,23 @@ static void draw_theme_eyes(const struct sofle_art_ctx *ctx, char *fl, size_t fl
     /* Gaze offset tracks active keyboard half, TAB rapid scan, or idle sway */
     int32_t gx = 0;
     int32_t gy = 0;
-    const char *gtxt = "CENTER";
     if (tab_scn) {
         gx = (((ctx->key_fx_prog / 2U) & 1U) ? 8 : -8);
-        gtxt = "SCAN>>";
     } else if (ctx->left_hit || ctx->last_half == 0U) {
         gx = -7;
-        gtxt = "LOOK < L";
     } else if (ctx->right_hit || ctx->last_half == 1U) {
         gx = 7;
-        gtxt = "LOOK > R";
     }
     if (!tab_scn && !ctx->bongo_tapping && ctx->wpm < 5U) {
-        int32_t sway = sin32_lut[(ctx->frame / 3U) & 31U] / 18;
-        gx = sway;
-        gtxt = (sway < -2) ? "LOOK < L" : ((sway > 2) ? "LOOK > R" : "IDLE");
+        gx = sin32_lut[(ctx->frame / 3U) & 31U] / 18;
     }
 
-    px_text(4, 3, "SOFLE CYBER EYES", c_main);
-    px_text(114, 3,
-            fierce ? "CAPS!!"
-                   : (bsp_fln ? "WHOA!!" : (ent_str ? "SHINE!" : (spc_hap ? "HAPPY!" : (shf_trb ? "TURBO!" : gtxt)))),
-            (fierce || bsp_fln) ? c_blsh : (ent_str ? RGB565(0xFB, 0xBF, 0x24) : c_grn));
+    /* Tiny visual gaze/mood corner indicator LEDs (zero verbose text banner!) */
+    px_rect(4, 4, 3, 3, (gx < -2) ? c_grn : c_rim);
+    px_rect(143, 4, 3, 3, (gx > 2) ? c_grn : c_rim);
+    if (fierce || bsp_fln || ent_str || shf_trb) {
+        px_rect(73, 4, 4, 2, (fierce || bsp_fln) ? c_blsh : (ent_str ? RGB565(0xFB, 0xBF, 0x24) : c_edge));
+    }
 
     bool blink = ((ctx->frame % 54U) == 0U);
     bool wink  = (!fierce && !spc_hap && !ent_str && !bsp_fln && ((ctx->frame % 97U) >= 94U));
@@ -2266,11 +2256,8 @@ static void draw_theme_eyes(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         px_line(78, 65, 82, 62, c_edge);
     }
 
-    snprintf(fl, fl_sz,
-             fierce ? "MOOD: FIERCE CAPS!"
-                    : ((gx < 0) ? "GAZE: LEFT HALF"
-                                : ((gx > 0) ? "GAZE: RIGHT HALF" : "GAZE: CENTER")));
-    snprintf(fr, fr_sz, "CAPS=FIERCE");
+    snprintf(fl, fl_sz, "EYES");
+    snprintf(fr, fr_sz, "CAP");
     *fcol = fierce ? 0xFB3E68U : 0x38CEFFU;
     *bcol = fierce ? 0xFB3E68U : 0x38CEFFU;
 }
@@ -2312,11 +2299,13 @@ static void draw_theme_eq(const struct sofle_art_ctx *ctx, char *fl, size_t fl_s
     bool bsp_dip  = fx_recoil(ctx);
     bool tab_swp  = fx_is(ctx, SOFLE_ART_FX_TAB);
 
-    px_text(4, 3, shf_gain ? "APPLE EQ // OVERDRV" : "APPLE RAINBOW // EQ",
-            shf_gain ? RGB565(0xFB, 0x71, 0x85) : c_amb);
-    char pk[12];
-    snprintf(pk, sizeof(pk), spc_bass ? "BASS!!" : "PEAK %u", (unsigned)ctx->wpm_peak);
-    px_text(110, 3, pk, spc_bass ? c_scp : c_wht);
+    /* Compact 6-color visual Apple rainbow emblem top-left + compact peak readout */
+    for (int i = 0; i < 6; i++) {
+        px_rect(6 + i * 5, 4, 4, 3, bar_cols[(i * 3) & 15]);
+    }
+    char pk[8];
+    snprintf(pk, sizeof(pk), "P%u", (unsigned)ctx->wpm_peak);
+    px_text(144 - px_text_w(pk), 3, pk, spc_bass ? c_scp : (shf_gain ? c_amb : c_wht));
 
     /* Update 16 reactive spectrum bars + gravity peak-hold caps */
     int32_t base_amp = 3 + (ctx->wpm / 9) + (ctx->bongo_tapping ? 4 : 0) + (shf_gain ? 4 : 0);
@@ -2397,8 +2386,8 @@ static void draw_theme_eq(const struct sofle_art_ctx *ctx, char *fl, size_t fl_s
         prev_y = ny;
     }
 
-    snprintf(fl, fl_sz, "RHYTHM SPECTRUM");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "EQ");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0xF472B6U;
     *bcol = 0x303A4AU;
 }
@@ -2470,26 +2459,23 @@ static void draw_theme_matrix(const struct sofle_art_ctx *ctx, char *fl, size_t 
         px_rect(18 + (int32_t)(ctx->frame & 7U) * 10, gy - 2, 24, 5, RGB565(0x9F, 0x12, 0x39));
     }
 
-    /* Clean floating HUD box w/ 2px outer black halo */
-    int32_t hx = 28, hy = 46, hw = 94, hh = 24;
+    /* Compact floating HEX HUD chip w/ 2px outer black halo */
+    int32_t hx = 52, hy = 57, hw = 46, hh = 13;
     px_rect(hx - 2, hy - 2, hw + 4, hh + 4, c_bg);
     px_rect(hx, hy, hw, hh, (ent_ok && ctx->key_fx_prog < 6) ? c_g[4] : c_hud);
     px_rect_outline(hx, hy, hw, hh,
                     bsp_glt ? RGB565(0xFB, 0x71, 0x85)
                             : ((spc_srg || ent_ok) ? c_g[0] : c_g[2]));
     if (ent_ok) {
-        px_text(hx + 16, hy + 5, ">> ACCESS OK <<", c_g[0]);
-        px_text(hx + 14, hy + 14, "UPLINK VERIFIED", c_g[1]);
+        px_text(hx + 19, hy + 4, "OK", c_g[0]);
     } else {
-        px_text(hx + 6, hy + 5,
-                ctx->caps_on ? "ROOT // OVERRIDE" : (shf_hyp ? "MATRIX // HYPER!" : "MATRIX // SOFLE"),
-                c_g[1]);
-        char hbuf[24];
-        snprintf(hbuf, sizeof(hbuf), "HEX KEYS: 0x%04lX", (unsigned long)(ctx->key_count & 0xFFFFUL));
-        px_text(hx + 6, hy + 14, hbuf, c_g[0]);
+        char hbuf[12];
+        snprintf(hbuf, sizeof(hbuf), "0x%04lX", (unsigned long)(ctx->key_count & 0xFFFFUL));
+        px_text(hx + (hw - px_text_w(hbuf)) / 2, hy + 4, hbuf,
+                ctx->caps_on ? RGB565(0xFB, 0x71, 0x85) : c_g[0]);
     }
 
-    snprintf(fl, fl_sz, "MATRIX CODE RAIN");
+    snprintf(fl, fl_sz, "MTRX");
     snprintf(fr, fr_sz, "0x%04lX", (unsigned long)(ctx->key_count & 0xFFFFUL));
     *fcol = 0x34D399U;
     *bcol = 0x303A4AU;
@@ -2611,13 +2597,10 @@ static void draw_theme_synth(const struct sofle_art_ctx *ctx, char *fl, size_t f
         px_hline(0, gy + 4, STAGE_W - 18, c_wht);
     }
 
-    px_text(4, 3, ctx->caps_on ? "TURBO 84 // MAX" : "OUTRUN // 1984", c_cyn);
-    px_text(114, 3,
-            ent_ntr ? "NITRO!!" : (shf_hyp ? "HYPER!" : (ctx->wpm >= 50U ? "NITRO!" : "CRUISE")),
-            c_s0);
+    px_text(4, 3, "84", (ctx->caps_on || ent_ntr) ? c_s0 : c_cyn);
 
-    snprintf(fl, fl_sz, "SYNTHWAVE 1984");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "SYNTH");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0xF472B6U;
     *bcol = 0x303A4AU;
 }
@@ -2721,38 +2704,38 @@ static void draw_theme_radar(const struct sofle_art_ctx *ctx, char *fl, size_t f
         px_hline(cx - 26, cy - 8 + (int32_t)ctx->key_fx_prog * 2, 52, c_amb);
     }
 
-    /* Left & Right Tactical Telemetry Panels */
-    px_text(4, 4, "SONAR", c_hi);
-    px_text(4, 12, shf_2x ? "2X-TRB" : "HD-360", shf_2x ? c_amb : c_grn);
-    px_hline(4, 19, 32, c_grid);
-    char hbuf[16];
-    snprintf(hbuf, sizeof(hbuf), "AZ:%03u", (unsigned)((head_a256 * 360) / 256));
-    px_text(4, 23, hbuf, c_grn);
-    px_text(4, 31, ent_lck ? "LCK:05" : "TGT:05", c_amb);
-    px_text(4, 39,
-            ctx->caps_on ? "ALERT!"
-                         : (spc_png ? "PING!!" : (ent_lck ? "LOCKED" : "SCAN..")),
-            ctx->caps_on ? c_cor : (spc_png ? c_hi : c_cyn));
+    /* Left & Right Minimal Tactical Visual Panels (numeric azimuth + LED pips + signal bars) */
+    char hbuf[10];
+    snprintf(hbuf, sizeof(hbuf), "%03u", (unsigned)((head_a256 * 360) / 256));
+    px_text(5, 5, hbuf, shf_2x ? c_amb : c_hi);
+    px_hline(5, 13, 30, c_grid);
+    for (int i = 0; i < 5; i++) {
+        uint16_t lc = ent_lck ? c_amb : (ctx->caps_on ? c_cor : bcols[blips[i][2]]);
+        px_rect(5 + i * 6, 17, 4, 3, lc);
+    }
+    if (spc_png || ctx->caps_on) {
+        px_rect(5, 24, 30, 2, ctx->caps_on ? c_cor : c_hi);
+    }
     /* Mini signal bars bottom-left */
     for (int i = 0; i < 6; i++) {
         int32_t bh = 4 + (int32_t)((ctx->wpm / 10U + (uint32_t)i * 3U + ctx->frame / 2U) % 14U);
         px_rect(5 + i * 5, 68 - bh, 3, bh, (i >= 4) ? c_amb : c_grn);
     }
 
-    /* Right panel */
-    px_text(114, 4, "RNG:80", c_grn);
-    px_text(114, 12, "LOCKED", c_cyn);
-    px_hline(114, 19, 32, c_grid);
-    px_text(114, 25, ctx->left_hit ? "L:PING" : "L:IDLE", ctx->left_hit ? c_cyn : c_grid);
-    px_text(114, 33, ctx->right_hit ? "R:PING" : "R:IDLE", ctx->right_hit ? c_grn : c_grid);
-    snprintf(hbuf, sizeof(hbuf), "W:%03u", (unsigned)ctx->wpm);
-    px_text(114, 45, hbuf, c_hi);
+    /* Right panel: L/R hit LEDs + compact WPM + live bar */
+    px_text(116, 5, "L", ctx->left_hit ? c_cyn : c_grid);
+    px_rect(123, 6, 4, 3, ctx->left_hit ? c_cyn : c_grid);
+    px_text(132, 5, "R", ctx->right_hit ? c_grn : c_grid);
+    px_rect(139, 6, 4, 3, ctx->right_hit ? c_grn : c_grid);
+    px_hline(115, 13, 30, c_grid);
+    snprintf(hbuf, sizeof(hbuf), "%uW", (unsigned)ctx->wpm);
+    px_text(116, 45, hbuf, c_hi);
     px_rect_outline(114, 56, 32, 12, c_grid);
     int32_t meter_w = MIN(28, 4 + (int32_t)ctx->wpm / 4);
     px_rect(116, 58, meter_w, 8, ctx->caps_on ? c_cor : c_grn);
 
-    snprintf(fl, fl_sz, "SONAR RADAR // 360");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "RADR");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x34D399U;
     *bcol = 0x166545U;
 }
@@ -2945,13 +2928,8 @@ static void draw_theme_aquarium(const struct sofle_art_ctx *ctx, char *fl, size_
         }
     }
 
-    px_text(4, 3, "CORAL REEF // HD", RGB565(0xE0, 0xF2, 0xFE));
-    px_text(114, 3,
-            ent_fed ? "FEAST!!" : (spc_bub ? "BUBBLES" : (shf_cur ? "CURRENT" : (ctx->bongo_tapping ? "FEEDING" : "CHILL"))),
-            RGB565(0x67, 0xE8, 0xF9));
-
-    snprintf(fl, fl_sz, "REEF AQUARIUM");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "FISH");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x22D3EEU;
     *bcol = 0x155E75U;
 }
@@ -3097,13 +3075,14 @@ static void draw_theme_duel(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         }
     }
 
-    px_text(4, 3, "STAR DUEL // 2.4G", RGB565(0x38, 0xBD, 0xF8));
-    px_text(114, 3,
-            ent_bmg ? "PLASMA!" : (spc_slv ? "SALVO!!" : (bsp_shd ? "SHIELD!" : (ctx->caps_on ? "OVERDRV" : "ENGAGED"))),
-            RGB565(0xFB, 0x71, 0x85));
+    /* Compact arcade fighter shield bars (left Rebel cyan, right Imperial emerald) */
+    px_rect_outline(4, 3, 24, 4, RGB565(0x38, 0xBD, 0xF8));
+    px_rect(5, 4, bsp_shd ? 22 : 16, 2, (ent_bmg || spc_slv) ? RGB565(0xFE, 0xF0, 0x8A) : RGB565(0x38, 0xBD, 0xF8));
+    px_rect_outline(122, 3, 24, 4, RGB565(0x34, 0xD3, 0x99));
+    px_rect(123, 4, ctx->caps_on ? 10 : 18, 2, RGB565(0x34, 0xD3, 0x99));
 
-    snprintf(fl, fl_sz, "STARFIGHTER DUEL");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "DUEL");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0xFB7185U;
     *bcol = 0x4C1D35U;
 }
@@ -3207,13 +3186,8 @@ static void draw_theme_storm(const struct sofle_art_ctx *ctx, char *fl, size_t f
         if (((x + f) & 3) == 0) px_set(x, w2, RGB565(0x7D, 0xD3, 0xFC));
     }
 
-    px_text(4, 3, "STORM COAST // HD", RGB565(0xBA, 0xE6, 0xFD));
-    px_text(112, 3,
-            ent_dbl ? "2X BOLT" : (spc_lht ? "BEACON!" : (shf_gal ? "GALE!!" : (bolt ? "STRIKE!" : "SQUALL"))),
-            (bolt || spc_lht) ? RGB565(0xFE, 0xF0, 0x8A) : RGB565(0x94, 0xA3, 0xB8));
-
-    snprintf(fl, fl_sz, "STORM HORIZON");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "STRM");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x38BDF8U;
     *bcol = 0x1E3A5FU;
 }
@@ -3419,23 +3393,8 @@ static void draw_theme_helix(const struct sofle_art_ctx *ctx, char *fl, size_t f
     }
 #undef DNA_PROJ
 
-    /* Clean top header banner + live camera view badge + base sequence bar */
-    px_vgrad_band(0, 10, RGB565(0x04, 0x07, 0x16), RGB565(0x07, 0x0C, 0x1E));
-    px_vgrad_band(67, 76, RGB565(0x08, 0x0E, 0x20), RGB565(0x06, 0x0A, 0x18));
-    const char *cam_tag = (iabs32(yaw) > 36) ? "CAM:AXIAL"
-                          : (iabs32(roll) > 10) ? "CAM:ORBIT" : "CAM:3/4";
-    px_text(4, 3, "3D B-DNA // GROOVE", RGB565(0x38, 0xBD, 0xF8));
-    px_text(108, 3, (ctx->caps_on || bsp_mut) ? "MUTATE!" : cam_tag,
-            (ctx->caps_on || bsp_mut) ? RGB565(0xFB, 0x71, 0x85)
-                                      : ((iabs32(yaw) > 36) ? RGB565(0xFB, 0xBF, 0x24)
-                                                            : RGB565(0xF4, 0x72, 0xB6)));
-    px_text(4, 69, "5-ATGC-CGTA-3", RGB565(0x34, 0xD3, 0x99));
-    if (ctx->mods_held == 0U && !ctx->caps_on && ctx->key_fx == SOFLE_ART_FX_NONE) {
-        px_text(106, 69, "B-DNA 10BP", RGB565(0x64, 0x74, 0x8B));
-    }
-
-    snprintf(fl, fl_sz, "3D B-DNA (%s)", cam_tag);
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "DNA");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0xA78BFAU;
     *bcol = 0x4C1D95U;
 }
@@ -3515,9 +3474,6 @@ static void draw_theme_cube(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         }
     }
 
-    const char *title = "4D TESSERACT";
-    const char *badge = "V16 E32";
-
     if (mode == 0) {
         /* SOLID 0: True 4D Clifford-Rotated Tesseract (XW + YZ) + Nested Dual Octahedron! */
         int32_t ang_w = (f * 4 * spd) & 255;
@@ -3594,8 +3550,6 @@ static void draw_theme_cube(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         }
     } else if (mode == 1) {
         /* SOLID 1: Geodesic Golden-Ratio Icosahedron (V12 E30 F20) + Shaded Facets + Inner Core! */
-        title = "3D ICOSAHEDRON";
-        badge = "V12 F20";
         static const int8_t ico_v[12][3] = {
             {0, 12, 20},  {0, -12, 20},  {0, 12, -20},  {0, -12, -20},
             {12, 20, 0},  {-12, 20, 0},  {12, -20, 0},  {-12, -20, 0},
@@ -3663,8 +3617,6 @@ static void draw_theme_cube(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         }
     } else {
         /* SOLID 2: Counter-Rotating 3D Merkaba (Star Tetrahedron) inside Cuboctahedron (V12 E24)! */
-        title = "3D MERKABA";
-        badge = "V20 E36";
         /* Outer Cuboctahedron: 12 vertices at permutations of (±16, ±16, 0) */
         static const int8_t co_v[12][3] = {
             {16, 16, 0},  {16, -16, 0},  {-16, 16, 0},  {-16, -16, 0},
@@ -3750,16 +3702,17 @@ static void draw_theme_cube(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         px_hline(34, gy + 2, 82, RGB565(0x38, 0xBD, 0xF8));
     }
 
-    px_text(4, 3, title, shf_trb ? RGB565(0xFE, 0xF0, 0x8A) : RGB565(0x38, 0xBD, 0xF8));
-    px_text(112, 3, badge, RGB565(0xF4, 0x72, 0xB6));
-    const char *pcam = (horizon_y > 61) ? "CAM:LOW" : ((horizon_y < 55) ? "CAM:HIGH" : "CAM:ORBIT");
-    px_text(4, 69, pcam, RGB565(0xA7, 0x8B, 0xFA));
-    if (ctx->mods_held == 0U && !ctx->caps_on && ctx->key_fx == SOFLE_ART_FX_NONE) {
-        px_text(114, 69, "MULTI-3D", RGB565(0x64, 0x74, 0x8B));
+    /* 3 Visual Solid Mode Dots top-left (Cyan=Tesseract, Emerald=Icosahedron, Pink=Merkaba) */
+    const uint16_t mcols[3] = {
+        RGB565(0x38, 0xBD, 0xF8), RGB565(0x34, 0xD3, 0x99), RGB565(0xF4, 0x72, 0xB6),
+    };
+    for (int i = 0; i < 3; i++) {
+        px_rect(4 + i * 7, 4, (i == mode) ? 5 : 3, 3,
+                (i == mode) ? mcols[i] : RGB565(0x33, 0x41, 0x55));
     }
 
-    snprintf(fl, fl_sz, "%s", title);
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "3D");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x38BDF8U;
     *bcol = 0x1E3A8AU;
 }
@@ -3948,12 +3901,8 @@ static void draw_theme_globe(const struct sofle_art_ctx *ctx, char *fl, size_t f
         }
     }
 
-    px_vgrad_band(0, 10, RGB565(0x03, 0x05, 0x10), RGB565(0x05, 0x08, 0x16));
-    px_text(4, 3, "3D SATURN // ORBIT", RGB565(0x60, 0xA5, 0xFA));
-    px_text(122, 3, "RING-6", RGB565(0xFB, 0xBF, 0x24));
-
-    snprintf(fl, fl_sz, "3D SATURN GLOBE");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "GLB");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x60A5FAU;
     *bcol = 0x1E3A8AU;
 }
@@ -4101,7 +4050,7 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
             int32_t prev_z = 10;
 
             int32_t z = 11;
-            for (int step = 0; step < 54 && y_buf > 10; step++) {
+            for (int step = 0; step < 54 && y_buf > 0; step++) {
                 int32_t dz = (step < 28) ? 1 : ((step < 44) ? 2 : 3);
                 z += dz;
 
@@ -4117,7 +4066,7 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
                     bool far_fog = (z > 66);
                     bool mid_fog = (z > 42);
                     int32_t slope = elev - prev_elev;
-                    int32_t y_start = MAX(10, sy);
+                    int32_t y_start = MAX(0, sy);
 
                     for (int32_t y = y_start; y < y_buf; y++) {
                         int32_t h_px = CLAMP(cam_alt - ((y - hor_y) * z) / 54, 0, elev);
@@ -4142,7 +4091,7 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
     } else {
         /* True arbitrary-angle 3D Rolled Voxel-Space Renderer (0..360 deg, 0 pinholes!) */
         /* 1. Paint exact rolled atmospheric sky gradient + stars across viewport */
-        for (int32_t y = 10; y < STAGE_H; y++) {
+        for (int32_t y = 0; y < STAGE_H; y++) {
             int32_t dy = y - cy;
             for (int32_t x = 0; x < map_w; x++) {
                 int32_t dx = x - cx;
@@ -4164,7 +4113,7 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
             int32_t sv = -32 + (i * 11) % 14;
             int32_t sx = cx + ((su * cosR - sv * sinR) >> 7);
             int32_t sy = cy + ((su * sinR + sv * cosR) >> 7);
-            if (sx >= 0 && sx < map_w && sy >= 10 && sy < STAGE_H) {
+            if (sx >= 0 && sx < map_w && sy >= 0 && sy < STAGE_H) {
                 px_set(sx, sy, RGB565(0x64, 0x74, 0x8B));
             }
         }
@@ -4177,7 +4126,7 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
             for (int32_t vt = -84; vt <= 84; vt += 2) {
                 int32_t sx = cx + ((u2 * cosR - 2 * vt * sinR + 128) >> 8);
                 int32_t sy = cy + ((u2 * sinR + 2 * vt * cosR + 128) >> 8);
-                if (sx >= -1 && sx <= map_w && sy >= 9 && sy <= STAGE_H) {
+                if (sx >= -1 && sx <= map_w && sy >= -1 && sy <= STAGE_H) {
                     if (vt < v_lo) v_lo = vt;
                     if (vt > v_hi) v_hi = vt;
                 }
@@ -4227,12 +4176,12 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
 
                         int32_t sx = cx + ((u2 * cosR - 2 * v * sinR + 128) >> 8);
                         int32_t sy = cy + ((u2 * sinR + 2 * v * cosR + 128) >> 8);
-                        if (sx >= 0 && sx < map_w && sy >= 10 && sy < STAGE_H) {
+                        if (sx >= 0 && sx < map_w && sy >= 0 && sy < STAGE_H) {
                             px_set(sx, sy, col);
                         }
                         /* 4-connected diagonal fill eliminates single-pixel rotation gaps */
                         if (prev_sx != -999 && sx != prev_sx && sy != prev_sy) {
-                            if (prev_sx >= 0 && prev_sx < map_w && sy >= 10 && sy < STAGE_H) {
+                            if (prev_sx >= 0 && prev_sx < map_w && sy >= 0 && sy < STAGE_H) {
                                 px_set(prev_sx, sy, col);
                             }
                         }
@@ -4262,37 +4211,17 @@ static void draw_theme_terrain(const struct sofle_art_ctx *ctx, char *fl, size_t
         px_blend_line(128, 22, 138, 22, RGB565(0xFF, 0xFF, 0xFF), 5);
     }
 
-    /* Right-Edge Hypsometric Elevation Legend Bar (4K -> 0M) */
-    px_rect(142, 11, 8, 65, RGB565(0x04, 0x08, 0x14));
-    px_rect(144, 16, 3, 10, RGB565(0xF4, 0x72, 0xB6));
-    px_rect(144, 26, 3, 10, RGB565(0xFE, 0xF0, 0x8A));
-    px_rect(144, 36, 3, 10, RGB565(0x38, 0xBD, 0xF8));
-    px_rect(144, 46, 3, 10, RGB565(0x34, 0xD3, 0x99));
-    px_rect(144, 56, 3, 10, RGB565(0x60, 0xA5, 0xFA));
-    px_rect_outline(143, 15, 5, 52, RGB565(0x33, 0x41, 0x55));
+    /* Right-Edge Hypsometric Elevation Legend Bar (pure visual altitude scale) */
+    px_rect(142, 0, 8, 76, RGB565(0x04, 0x08, 0x14));
+    px_rect(144, 12, 3, 10, RGB565(0xF4, 0x72, 0xB6));
+    px_rect(144, 22, 3, 10, RGB565(0xFE, 0xF0, 0x8A));
+    px_rect(144, 32, 3, 10, RGB565(0x38, 0xBD, 0xF8));
+    px_rect(144, 42, 3, 10, RGB565(0x34, 0xD3, 0x99));
+    px_rect(144, 52, 3, 10, RGB565(0x60, 0xA5, 0xFA));
+    px_rect_outline(143, 11, 5, 52, RGB565(0x33, 0x41, 0x55));
 
-    px_vgrad_band(0, 10, RGB565(0x03, 0x06, 0x14), RGB565(0x06, 0x0B, 0x1C));
-    px_text(4, 3, "3D CONTOUR // FLY", RGB565(0x34, 0xD3, 0x99));
-    char rbuf[16];
-    const char *rtxt;
-    if (shf_sup) {
-        rtxt = "MACH 2!";
-    } else if (spc_ldr) {
-        rtxt = "LIDAR!!";
-    } else if (ent_pkf) {
-        rtxt = "PEAK HI";
-    } else if (in_roll) {
-        int32_t deg = (roll_ang * 360) / 256;
-        snprintf(rbuf, sizeof(rbuf), "ROL:%03d", (int)deg);
-        rtxt = rbuf;
-    } else {
-        rtxt = "ALT:3.8K";
-    }
-    px_text(148 - px_text_w(rtxt), 3, rtxt,
-            (shf_sup || ent_pkf || in_roll) ? RGB565(0xFE, 0xF0, 0x8A) : RGB565(0x67, 0xE8, 0xF9));
-
-    snprintf(fl, fl_sz, in_roll ? "3D BARREL ROLL" : "3D CONTOUR FLYOVER");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "TOPO");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x34D399U;
     *bcol = 0x166545U;
 }
@@ -4403,13 +4332,8 @@ static void draw_theme_trench(const struct sofle_art_ctx *ctx, char *fl, size_t 
     px_vline(vx, vy + 7, 3, hc);
     px_set(vx, vy, RGB565(0xFB, 0xBF, 0x24));
 
-    px_text(4, 3, "3D TRENCH // LOCK", RGB565(0x34, 0xD3, 0x99));
-    px_text(114, 3,
-            ent_trp ? "TORPEDO" : (shf_thr ? "FULLTHR" : (spc_vly ? "VOLLEY!" : "STAY ON!")),
-            RGB565(0xFB, 0xBF, 0x24));
-
-    snprintf(fl, fl_sz, "3D TRENCH RUN");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "TRN");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x34D399U;
     *bcol = 0x1E3A5FU;
 }
@@ -4603,21 +4527,8 @@ static void draw_theme_donut(const struct sofle_art_ctx *ctx, char *fl, size_t f
     }
     px_set(gx, gy, RGB565(0xFF, 0xFF, 0xFF));
 
-    px_text(4, 3, "DONUT.C // ASCII-3D", tab_pal ? RGB565(0x34, 0xD3, 0x99) : RGB565(0x67, 0xE8, 0xF9));
-    const char *cam_lbl = (cam_dist < 68 * 16) ? "ZOOM IN"
-                          : ((cam_dist > 98 * 16) ? "FAR OUT" : "ORBIT");
-    const char *rtxt = shf_tmb ? "TURBO"
-                               : (spc_fls ? "SPEC!" : (ent_str ? "PULSE" : cam_lbl));
-    px_text(148 - px_text_w(rtxt), 3, rtxt, RGB565(0xFE, 0xF0, 0x8A));
-    if (ctx->mods_held == 0U && !ctx->caps_on && ctx->key_fx == SOFLE_ART_FX_NONE) {
-        char ztxt[16];
-        int32_t d10 = (cam_dist * 10) / (16 * 16); /* ~2.6 .. 7.1 */
-        snprintf(ztxt, sizeof(ztxt), "Z:%d.%d", (int)(d10 / 10), (int)(d10 % 10));
-        px_text(148 - px_text_w(ztxt), 69, ztxt, RGB565(0x64, 0x74, 0x8B));
-    }
-
-    snprintf(fl, fl_sz, "3D ASCII DONUT.C");
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "DNT");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = 0x38BDF8U;
     *bcol = 0x1E3A8AU;
 }
@@ -4661,9 +4572,6 @@ static void draw_theme_warp(const struct sofle_art_ctx *ctx, char *fl, size_t fl
                                      : RGB565(0x93, 0xC5, 0xFD);
         px_line(x0, y0, x1, y1, sc);
     }
-
-    /* Clean subtle space-black top banner so star streaks never cut through header text! */
-    px_vgrad_band(0, 10, RGB565(0x03, 0x05, 0x0E), RGB565(0x05, 0x09, 0x16));
 
     /* Detailed 36x19 Sleek NCC-1701 Starship Silhouette (chase view, subtle banking!) */
     static const char *const ncc_spr[19] = {
@@ -4738,18 +4646,18 @@ static void draw_theme_warp(const struct sofle_art_ctx *ctx, char *fl, size_t fl
         px_circle_ring(sx + 18, sy + 5, 4 + (int32_t)ctx->key_fx_prog, RGB565(0x34, 0xD3, 0x99));
     }
 
-    uint32_t wf = 1U + MIN(8U, ctx->wpm / 12U);
-    px_text(4, 3, "NCC-1701 // WARP", RGB565(0x38, 0xBD, 0xF8));
-    char wbuf[12];
-    if (ent_w99) {
-        snprintf(wbuf, sizeof(wbuf), "WRP9.9!");
-    } else {
-        snprintf(wbuf, sizeof(wbuf), "WARP %u", (unsigned)((ctx->caps_on || shf_nac) ? 9U : wf));
+    uint32_t wf = (ent_w99 || ctx->caps_on || shf_nac) ? 9U : (1U + MIN(8U, ctx->wpm / 12U));
+    /* Sleek 5-segment warp-core energy bar in top-left (visual warp speed indicator) */
+    uint32_t segs = MIN(5U, (wf + 1U) / 2U);
+    for (uint32_t i = 0; i < 5U; i++) {
+        uint16_t wc = (i < segs) ? ((ent_w99 || ctx->caps_on) ? RGB565(0xFB, 0xBF, 0x24)
+                                                              : RGB565(0x38, 0xBD, 0xF8))
+                                 : RGB565(0x1E, 0x29, 0x3B);
+        px_rect(4 + (int32_t)i * 6, 4, 4, 3, wc);
     }
-    px_text(118, 3, wbuf, (ctx->caps_on || ent_w99) ? RGB565(0xFB, 0xBF, 0x24) : RGB565(0x67, 0xE8, 0xF9));
 
-    snprintf(fl, fl_sz, "3D WARP STARSHIP");
-    snprintf(fr, fr_sz, "%s", wbuf);
+    snprintf(fl, fl_sz, "WARP");
+    snprintf(fr, fr_sz, "W%u", (unsigned)wf);
     *fcol = 0x38BDF8U;
     *bcol = 0x1E3A8AU;
 }
@@ -4875,12 +4783,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
     uint16_t c_pf_glow = RGB565(0xFF, 0x2A, 0x52);
     uint16_t c_pf_core = RGB565(0xFF, 0xE4, 0xE8);
     uint16_t c_pf_deep = RGB565(0xBE, 0x12, 0x3C);
-    const char *v_title = "RX-0 UNICORN";
-    const char *v_stat  = "NT-D ON";
-    const char *v_pf    = "PF:RED";
-    const char *v_code  = "DESTROY";
     uint32_t hex_foot = 0xFB7185U, hex_bdr = 0x881337U;
     int32_t ntd_pct = 100;
+    uint8_t unit_idx = 0U;
     /* fx_mode: -1/-2/-3 = Sealed U1/U2/U3; 0=Red, 1=PerfectBlue, 2=DivineCrystal, 3=Banshee, 4=Phenex */
     int32_t fx_mode = 0;
 
@@ -4890,7 +4795,6 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x05, 0x08, 0x14); c_bg1 = RGB565(0x10, 0x16, 0x28);
         c_pf_glow = RGB565(0xFB, 0x71, 0x85); c_pf_core = RGB565(0xFF, 0xE4, 0xE8);
         c_pf_deep = RGB565(0x64, 0x74, 0x8B);
-        v_title = "RX-0 UNICORN"; v_stat = "UNICORN"; v_pf = "SEALED"; v_code = "UNIT01";
         ntd_pct = (cyc * 30) / 13;
         fx_mode = -1;
     } else if (cyc < 19) {
@@ -4900,7 +4804,6 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         scan_y = 10 + split_row;
         spr_top = uni_spr_mid;    pal_top = uni_pal_mid;
         spr_bot = uni_spr_sealed; pal_bot = uni_pal_sealed;
-        v_title = "RX-0 UNICORN"; v_stat = "NT-D!!"; v_pf = "MORPH"; v_code = "STAGE1";
         ntd_pct = 35 + t * 10;
         fx_mode = 0;
     } else if (cyc < 24) {
@@ -4910,13 +4813,11 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         scan_y = 10 + split_row;
         spr_top = uni_spr_destroy; pal_top = uni_pal_red;
         spr_bot = uni_spr_mid;     pal_bot = uni_pal_mid;
-        v_title = "RX-0 UNICORN"; v_stat = "NT-D!!"; v_pf = "PF:RED"; v_code = "STAGE2";
         ntd_pct = 80 + t * 5;
         fx_mode = 0;
     } else if (cyc < 48) {
         /* 24..47: RX-0 UNICORN — Crimson Red NT-D Destroy Mode */
         spr_top = uni_spr_destroy; pal_top = uni_pal_red;
-        v_title = "RX-0 UNICORN"; v_stat = "NT-D ON"; v_pf = "PF:RED"; v_code = "DESTROY";
         fx_mode = 0;
     } else if (cyc < 78) {
         /* 48..77: PERFECTIBILITY — Smooth Red->Electric Blue + Armed Armor XC/DE Wings! */
@@ -4926,8 +4827,6 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x04, 0x08, 0x18); c_bg1 = RGB565(0x0B, 0x1A, 0x3C);
         c_pf_glow = rgb565_lerp(RGB565(0xFF, 0x2A, 0x52), RGB565(0x38, 0xBD, 0xF8), lt, 16);
         c_pf_core = RGB565(0xE0, 0xF7, 0xFF); c_pf_deep = RGB565(0x02, 0x84, 0xC7);
-        v_title = "PERFECTIBILITY"; v_stat = (lt < 16) ? "SHIFT!" : "NT-D ON";
-        v_pf = "PF:BLU"; v_code = "ARM-DE";
         hex_foot = 0x38BDF8U; hex_bdr = 0x1E3A8AU;
         fx_mode = 1;
     } else if (cyc < 114) {
@@ -4935,8 +4834,6 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x03, 0x0F, 0x11); c_bg1 = RGB565(0x08, 0x2A, 0x26);
         c_pf_glow = RGB565(0x34, 0xD3, 0x99);
         c_pf_core = RGB565(0xEC, 0xFD, 0xF5); c_pf_deep = RGB565(0x05, 0x96, 0x69);
-        v_title = "UNICORN DIVINE"; v_stat = (cyc < 84) ? "CRYSTL" : "DIVINE";
-        v_pf = "PF:CRY"; v_code = "CRYSTL";
         hex_foot = 0x34D399U; hex_bdr = 0x065F46U;
         if (cyc < 84) {
             int32_t t = cyc - 78; /* 0..5 smooth bloom scanline transition into uni_spr_crystal */
@@ -4961,9 +4858,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg1 = rgb565_lerp(RGB565(0x08, 0x2A, 0x26), RGB565(0x18, 0x13, 0x22), t, 5);
         c_pf_glow = RGB565(0xFB, 0xBF, 0x24); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xB4, 0x53, 0x09);
-        v_title = "BANSHEE NORN"; v_stat = "DEPLOY"; v_pf = "SEALED"; v_code = "UNIT02";
         hex_foot = 0xFBBF24U; hex_bdr = 0x92400EU;
         ntd_pct = CLAMP(100 - t * 18, 10, 100);
+        unit_idx = 1U;
         fx_mode = -2;
     } else if (cyc < 134) {
         /* 120..133: Unit 02 RX-0[N] BANSHEE NORN — Sealed Unicorn Mode w/ single golden horn! */
@@ -4971,9 +4868,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x07, 0x06, 0x12); c_bg1 = RGB565(0x18, 0x13, 0x22);
         c_pf_glow = RGB565(0xFB, 0xBF, 0x24); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0x78, 0x35, 0x0F);
-        v_title = "BANSHEE NORN"; v_stat = "UNICORN"; v_pf = "SEALED"; v_code = "UNIT02";
         hex_foot = 0xFBBF24U; hex_bdr = 0x78350FU;
         ntd_pct = ((cyc - 120) * 30) / 13;
+        unit_idx = 1U;
         fx_mode = -2;
     } else if (cyc < 140) {
         /* 134..139: Unit 02 Golden NT-D Stage 1 Wipe (ban_spr_sealed -> ban_spr_mid) */
@@ -4985,9 +4882,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x08, 0x06, 0x12); c_bg1 = RGB565(0x20, 0x15, 0x22);
         c_pf_glow = RGB565(0xFB, 0xBF, 0x24); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xD9, 0x77, 0x06);
-        v_title = "BANSHEE NORN"; v_stat = "NT-D!!"; v_pf = "MORPH"; v_code = "STAGE1";
         hex_foot = 0xFBBF24U; hex_bdr = 0x92400EU;
         ntd_pct = 35 + t * 8;
+        unit_idx = 1U;
         fx_mode = 3;
     } else if (cyc < 146) {
         /* 140..145: Unit 02 Golden NT-D Stage 2 Wipe (ban_spr_mid -> ban_spr_destroy) */
@@ -4999,9 +4896,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x08, 0x06, 0x12); c_bg1 = RGB565(0x22, 0x16, 0x20);
         c_pf_glow = RGB565(0xFB, 0xBF, 0x24); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xD9, 0x77, 0x06);
-        v_title = "BANSHEE NORN"; v_stat = "NT-D!!"; v_pf = "PF:GLD"; v_code = "STAGE2";
         hex_foot = 0xFBBF24U; hex_bdr = 0x92400EU;
         ntd_pct = 75 + t * 5;
+        unit_idx = 1U;
         fx_mode = 3;
     } else if (cyc < 180) {
         /* 146..179: BANSHEE NORN — Full Destroy Mode (Molten Amber-Gold PF + Lion-Mane XC!) */
@@ -5009,8 +4906,8 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x08, 0x06, 0x12); c_bg1 = RGB565(0x24, 0x16, 0x1F);
         c_pf_glow = RGB565(0xFB, 0xBF, 0x24); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xD9, 0x77, 0x06);
-        v_title = "BANSHEE NORN"; v_stat = "NT-D ON"; v_pf = "PF:GLD"; v_code = "UNIT02";
         hex_foot = 0xFBBF24U; hex_bdr = 0x92400EU;
+        unit_idx = 1U;
         fx_mode = 3;
     } else if (cyc < 194) {
         /* 180..193: Unit 03 RX-0 PHENEX — Metallic Gold Sealed Unicorn Mode! */
@@ -5018,9 +4915,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x08, 0x07, 0x16); c_bg1 = RGB565(0x1B, 0x17, 0x2E);
         c_pf_glow = RGB565(0x38, 0xBD, 0xF8); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xB4, 0x53, 0x09);
-        v_title = "RX-0 PHENEX"; v_stat = "UNICORN"; v_pf = "SEALED"; v_code = "UNIT03";
         hex_foot = 0xFBBF24U; hex_bdr = 0x1D4ED8U;
         ntd_pct = ((cyc - 180) * 30) / 13;
+        unit_idx = 2U;
         fx_mode = -3;
     } else if (cyc < 200) {
         /* 194..199: Unit 03 Electric-Blue/Gold NT-D Stage 1 Wipe (phx_spr_sealed -> phx_spr_mid) */
@@ -5032,9 +4929,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x08, 0x07, 0x16); c_bg1 = RGB565(0x1E, 0x19, 0x34);
         c_pf_glow = RGB565(0x38, 0xBD, 0xF8); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xD9, 0x77, 0x06);
-        v_title = "RX-0 PHENEX"; v_stat = "NT-D!!"; v_pf = "MORPH"; v_code = "STAGE1";
         hex_foot = 0xFBBF24U; hex_bdr = 0x1D4ED8U;
         ntd_pct = 35 + t * 8;
+        unit_idx = 2U;
         fx_mode = 4;
     } else if (cyc < 206) {
         /* 200..205: Unit 03 Electric-Blue/Gold NT-D Stage 2 Wipe (phx_spr_mid -> phx_spr_destroy) */
@@ -5046,9 +4943,9 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x08, 0x07, 0x16); c_bg1 = RGB565(0x1E, 0x19, 0x36);
         c_pf_glow = RGB565(0x38, 0xBD, 0xF8); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xD9, 0x77, 0x06);
-        v_title = "RX-0 PHENEX"; v_stat = "NT-D!!"; v_pf = "AU+BLU"; v_code = "STAGE2";
         hex_foot = 0xFBBF24U; hex_bdr = 0x1D4ED8U;
         ntd_pct = 75 + t * 5;
+        unit_idx = 2U;
         fx_mode = 4;
     } else {
         /* 206..239: RX-0 PHENEX — Full Destroy Mode (Gold + Cyan-Blue PF + Twin Phoenix DE Wings!) */
@@ -5056,8 +4953,8 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         c_bg0 = RGB565(0x07, 0x07, 0x17); c_bg1 = RGB565(0x1E, 0x19, 0x36);
         c_pf_glow = RGB565(0x38, 0xBD, 0xF8); c_pf_core = RGB565(0xFE, 0xF9, 0xC3);
         c_pf_deep = RGB565(0xD9, 0x77, 0x06);
-        v_title = "RX-0 PHENEX"; v_stat = "NT-D ON"; v_pf = "AU+BLU"; v_code = "UNIT03";
         hex_foot = 0xFBBF24U; hex_bdr = 0x1D4ED8U;
+        unit_idx = 2U;
         fx_mode = 4;
     }
 
@@ -5340,18 +5237,17 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
         px_sparkle4(cx - 34, 45 + bob, 3, RGB565(0xFB, 0xBF, 0x24), RGB565(0xFF, 0xFF, 0xFF));
     }
 
-    /* 5. Clean Compact UC-0096 Telemetry HUD (strictly outside x=31..118 bust zone!) */
-    px_vgrad_band(0, 10, c_bg0, c_bg0);
-    px_text(4, 3, v_title, c_pf_glow);
-    const char *top_stat = caps_od ? "NT-D MAX"
-                                   : (shf_bst ? "BOOST!!" : (spc_ifld ? "I-FIELD" : v_stat));
-    px_text(147 - px_text_w(top_stat), 3, top_stat,
-            (caps_od || shf_bst || ntd_pct >= 90) ? c_pf_core : RGB565(0x94, 0xA3, 0xB8));
+    /* 5. Clean Visual Cockpit HUD (strictly outside x=31..118 bust zone!) */
+    const uint16_t u_cols[3] = {c_pf_glow, RGB565(0xFB, 0xBF, 0x24), RGB565(0x38, 0xBD, 0xF8)};
+    for (uint8_t u = 0; u < 3U; u++) {
+        px_rect(4 + (int32_t)u * 6, 4, (u == unit_idx) ? 5 : 3, 3,
+                (u == unit_idx) ? u_cols[u] : RGB565(0x23, 0x2E, 0x42));
+    }
+    px_text(131, 4, "NT-D", (fx_mode >= 0 || caps_od) ? c_pf_core : RGB565(0x47, 0x55, 0x69));
 
-    /* Left slim NT-D gauge (x=3..11) + Held Modifier UC Micro-Pips (x=13..20) */
-    px_text(3, 14, "NT-D", c_pf_glow);
-    px_rect_outline(4, 22, 6, 36, RGB565(0x33, 0x41, 0x55));
-    int32_t bar_h = ((caps_od ? 100 : ntd_pct) * 32) / 100;
+    /* Left slim NT-D gauge (x=4..10) + Held Modifier UC Micro-Pips (x=13..20) */
+    px_rect_outline(4, 14, 6, 44, RGB565(0x33, 0x41, 0x55));
+    int32_t bar_h = ((caps_od ? 100 : ntd_pct) * 40) / 100;
     if (bar_h > 0) {
         px_rect(6, 56 - bar_h, 2, bar_h, c_pf_glow);
         px_hline(6, 56 - bar_h, 2, c_pf_core);
@@ -5372,32 +5268,20 @@ static void draw_theme_unicorn(const struct sofle_art_ctx *ctx, char *fl, size_t
     };
     const uint16_t pip_off = RGB565(0x23, 0x2E, 0x42);
     for (int p = 0; p < 5; p++) {
-        int32_t py = 23 + p * 7;
+        int32_t py = 20 + p * 7;
         px_rect(13, py + 1, 2, 3, pip_on[p] ? pip_col[p] : pip_off);
         px_char3x5(17, py, pip_ch[p], pip_on[p] ? RGB565(0xFF, 0xFF, 0xFF) : pip_off);
     }
 
-    px_text(3, 62, shf_bst ? "BOOST!" : v_pf, shf_bst ? RGB565(0xFE, 0xF0, 0x8A) : c_pf_glow);
-    px_text(3, 69, "UC0096", RGB565(0x64, 0x74, 0x8B));
-
-    /* Right slim Psycho-Wave HUD (x=124..147, right-aligned so zero edge clip!) */
-    px_text(148 - px_text_w(v_code), 14, v_code, c_pf_core);
+    /* Right slim Psycho-Wave HUD (x=127..146) */
     for (int i = 0; i < 4; i++) {
         int32_t bh = 3 + (int32_t)((ctx->wpm / 12U + (uint32_t)(ntd_pct / 8) + (shf_bst ? 6U : 0U) +
                                     (uint32_t)i * 4U + ctx->frame / 2U) % 18U);
         px_rect(127 + i * 5, 57 - bh, 3, bh, (i == 3) ? c_pf_core : c_pf_glow);
     }
-    px_text(124, 62, (fx_mode >= 0) ? "DESTRY" : "SEALED",
-            (fx_mode >= 0) ? c_pf_glow : RGB565(0x64, 0x74, 0x8B));
-    if (ctx->mods_held == 0U && !caps_od && ctx->key_fx == SOFLE_ART_FX_NONE) {
-        char m_pct[10];
-        snprintf(m_pct, sizeof(m_pct), "P:%3u%%", (unsigned)ntd_pct);
-        px_text(123, 69, m_pct, RGB565(0x94, 0xA3, 0xB8));
-    }
 
-    snprintf(fl, fl_sz, "%s (%s)", v_title,
-             caps_od ? "MAX" : ((fx_mode >= 0) ? "NT-D" : "UNICORN"));
-    snprintf(fr, fr_sz, "%u WPM", (unsigned)ctx->wpm);
+    snprintf(fl, fl_sz, "RX0");
+    snprintf(fr, fr_sz, "%uW", (unsigned)ctx->wpm);
     *fcol = hex_foot;
     *bcol = hex_bdr;
 }
@@ -5845,13 +5729,13 @@ void sofle_art_render_sofle_map(const struct sofle_art_ctx *ctx) {
                     : (ctx->kbd_page >= SOFLE_OLED_PAGE_EYES) ? c_pur : c_cyn;
     px_rrect(55, 28, 41, 9, c_alt, 2);
     px_rect_outline(55, 28, 41, 9, pcol);
-    char opill[14];
+    char opill[12];
     if (ctx->easter_egg_active) {
-        snprintf(opill, sizeof(opill), "EGG SHOW");
+        snprintf(opill, sizeof(opill), "EGG");
     } else if (ctx->kbd_page == ctx->kbd_page_r) {
-        snprintf(opill, sizeof(opill), "L+R:%s", sofle_art_oled_name(ctx->kbd_page));
+        snprintf(opill, sizeof(opill), "%s", sofle_art_oled_name(ctx->kbd_page));
     } else {
-        snprintf(opill, sizeof(opill), "%.4s|%.4s", sofle_art_oled_name(ctx->kbd_page),
+        snprintf(opill, sizeof(opill), "%.3s|%.3s", sofle_art_oled_name(ctx->kbd_page),
                  sofle_art_oled_name(ctx->kbd_page_r));
     }
     int32_t ow = px_text_w(opill);
@@ -6434,7 +6318,7 @@ static void draw_mac_splash_backdrop(const struct sofle_art_splash_ctx *ctx, con
     cm['R'] = rb[3]; cm['P'] = rb[4]; cm['B'] = rb[5];
     px_blit(5, 1, SPR_APPLE_8X8, ARRAY_SIZE(SPR_APPLE_8X8), cm, false);
 
-    px_text(17, 3, "SOFLE MACINTOSH", c_ink);
+    px_text(17, 3, "SOFLE", c_ink);
     if (right_txt && right_txt[0]) {
         int32_t rw = px_text_w(right_txt);
         px_text(154 - rw, 3, right_txt, c_ink);
@@ -6605,9 +6489,9 @@ void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx) {
     uint32_t anim_f = (uint32_t)(elapsed / 64LL);
 
     /* 1. Classic System 1.0 Desktop Backdrop + Menu Bar */
-    draw_mac_splash_backdrop(ctx, "FW 2.5");
+    draw_mac_splash_backdrop(ctx, "84");
 
-    /* 2. Classic "Welcome to Sofle Mac" Startup Window (x=5..154, y=14..115) */
+    /* 2. Classic Startup Window (x=5..154, y=14..115) */
     const int32_t wx = 5, wy = 14, ww = 150, wh = 102;
     px_rect(wx + 2, wy + 2, ww, wh, c_ink);
     px_rect(wx, wy, ww, wh, c_wht);
@@ -6619,7 +6503,7 @@ void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx) {
     }
     px_rect(wx + 4, wy + 2, 7, 7, c_wht);
     px_rect_outline(wx + 5, wy + 3, 5, 5, c_ink);
-    const char *wtitle = "WELCOME TO SOFLE MAC";
+    const char *wtitle = "SOFLE 84";
     int32_t wtw = px_text_w(wtitle);
     int32_t wtx = wx + (ww - wtw) / 2;
     px_rect(wtx - 3, wy + 1, wtw + 6, 9, c_wht);
@@ -6679,21 +6563,24 @@ void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx) {
             }
         }
         px_hline(cx, cy + 36, 34, c_ink);
-        char lbl[10];
-        snprintf(lbl, sizeof(lbl), "%02u %s", (unsigned)(pid + 1U), splash_oled_short[pid]);
+        const char *lbl = splash_oled_short[pid];
         int32_t lw = px_text_w(lbl);
         px_text(cx + (34 - lw) / 2, cy + 40, lbl, c_ink);
     }
 
-    /* 5. Center Hero: Happy Mac + Title + Glowing Miniature Sofle Split Kit */
+    /* 5. Center Hero: Happy Mac + Compact L/R Icons + Glowing Miniature Sofle Split Kit */
     uint16_t cm[128];
     cmap_init(cm);
     cm['K'] = c_ink; cm['W'] = c_bg; cm['P'] = c_crt; cm['S'] = c_shd;
     bool blink = ((anim_f % 26U) == 0U);
     px_blit(48, 29, blink ? SPR_HAPPY_MAC_BLINK : SPR_HAPPY_MAC, ARRAY_SIZE(SPR_HAPPY_MAC), cm,
             false);
-    px_text(67, 31, "SOFLE V2.1", c_ink);
-    px_text(67, 39, "1-TO-2 MAC", c_blu);
+    px_text(68, 31, "SOFLE", c_ink);
+    px_rect(68, 40, 4, 3, c_cyn);
+    px_text(74, 39, "L", c_ink);
+    px_rect(82, 40, 4, 3, c_grn);
+    px_text(88, 39, "R", c_ink);
+    px_text(97, 39, "84", c_blu);
 
     draw_splash_mini_sofle_card(46, 48, anim_f, ctx->usb_powered);
 
@@ -6702,10 +6589,10 @@ void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx) {
         px_set(x, 80, c_shd);
     }
 
-    const char *stage = (pct >= 100) ? "SYSTEM READY!"
-                        : (pct >= 72) ? "SYNC: SOFLE RF"
-                        : (pct >= 35) ? "SYNC: 20 OLED"
-                                      : "BOOT: MAC OS";
+    const char *stage = (pct >= 100) ? "OK"
+                        : (pct >= 72) ? "RF"
+                        : (pct >= 35) ? "OLED"
+                                      : "BOOT";
     px_text(10, 84, stage, (pct >= 100) ? RGB565(0x0E, 0x7A, 0x56) : c_ink);
 
     if (pct >= 100) {
@@ -6720,10 +6607,12 @@ void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx) {
 
     draw_mac_rainbow_progress(10, 93, 140, 10, pct, anim_f, true);
 
-    /* Footer micro-telemetry */
-    px_text(10, 107, "20 OLED + 22 HD", c_shd);
+    /* Footer visual L/D/R indicator dots + compact power readout */
+    px_rect(10, 108, 4, 3, ctx->batt_l_valid ? c_cyn : c_shd);
+    px_rect(17, 108, 4, 3, c_blu);
+    px_rect(24, 108, 4, 3, ctx->batt_r_valid ? c_grn : c_shd);
     char fbuf[16];
-    snprintf(fbuf, sizeof(fbuf), "D%u%% %s", (unsigned)ctx->batt_dongle,
+    snprintf(fbuf, sizeof(fbuf), "D%u %s", (unsigned)ctx->batt_dongle,
              ctx->usb_powered ? "USB" : "BAT");
     int32_t fw = px_text_w(fbuf);
     px_text(150 - fw, 107, fbuf, c_ink);
@@ -7096,7 +6985,7 @@ void sofle_art_render_wake_splash(const struct sofle_art_splash_ctx *ctx) {
             snprintf(tr, sizeof(tr), "BT%u", (unsigned)(ctx->bt_profile + 1U));
         }
         px_text(16, 7, tr, c_sub);
-        const char *sig = "SOFLE MAC";
+        const char *sig = "SOFLE";
         px_text(SPLASH_W - 8 - px_text_w(sig), 7, sig, c_sub);
 
         /* Centered battery readout (Y=100) */
@@ -7104,18 +6993,18 @@ void sofle_art_render_wake_splash(const struct sofle_art_splash_ctx *ctx) {
         if (ctx->half_usb_l) {
             snprintf(lstr, sizeof(lstr), "CHG");
         } else if (ctx->batt_l_valid) {
-            snprintf(lstr, sizeof(lstr), "%u%%", (unsigned)ctx->batt_l);
+            snprintf(lstr, sizeof(lstr), "%u", (unsigned)ctx->batt_l);
         } else {
             snprintf(lstr, sizeof(lstr), "--");
         }
         if (ctx->half_usb_r) {
             snprintf(rstr, sizeof(rstr), "CHG");
         } else if (ctx->batt_r_valid) {
-            snprintf(rstr, sizeof(rstr), "%u%%", (unsigned)ctx->batt_r);
+            snprintf(rstr, sizeof(rstr), "%u", (unsigned)ctx->batt_r);
         } else {
             snprintf(rstr, sizeof(rstr), "--");
         }
-        snprintf(fbuf, sizeof(fbuf), "D%u%%  L%s  R%s", (unsigned)ctx->batt_dongle, lstr, rstr);
+        snprintf(fbuf, sizeof(fbuf), "D%u  L%s  R%s", (unsigned)ctx->batt_dongle, lstr, rstr);
         int32_t fw = px_text_w(fbuf);
         px_text((SPLASH_W - fw) / 2, 100, fbuf, c_sub);
 
@@ -7142,8 +7031,7 @@ void sofle_art_render_wake_splash(const struct sofle_art_splash_ctx *ctx) {
  * ============================================================================ */
 
 static const char *const egg_titles[SOFLE_EGG_COUNT] = {
-    "FIREWORKS",  "SUPERCELL",  "COSMIC DRAGON", "UFO ABDUCT",
-    "METEOR STORM", "ORBIT LAUNCH", "OCEAN WHALE",   "SUPERNOVA",
+    "FW", "TORN", "DRGN", "UFO", "METR", "RCKT", "WHAL", "NOVA",
 };
 
 static const uint32_t egg_accents[SOFLE_EGG_COUNT] = {
@@ -7161,7 +7049,7 @@ const char *sofle_art_egg_title(uint8_t kind) {
     if (kind >= 1U && kind <= SOFLE_EGG_COUNT) {
         return egg_titles[kind - 1U];
     }
-    return "CELEBRATION";
+    return "EGG";
 }
 
 uint32_t sofle_art_egg_accent_hex(uint8_t kind) {
@@ -8571,5 +8459,589 @@ void sofle_art_render_milestone_egg(const struct sofle_art_egg_ctx *ctx) {
     default:
         draw_egg_supernova(elapsed);
         break;
+    }
+}
+
+/* ============================================================================
+ * Vibe Coding Monitor — 1:1 Native 124x116 Crisp Pixel-Art Companion Engine
+ *   - ZERO extra static RAM: streams RLE directly onto stage_fb[0..14383] (< 0.25 ms!)
+ *   - 100% razor-sharp 1:1 native ZipZipPipe pixel fidelity (zero rotation aliasing,
+ *     zero neck distortion!) with harmonized Claude bust proportion
+ *   - Organic bottom-pinned chest-expansion breathing (0..1 px normal, 0..2 px on DONE;
+ *     lower bust hem stays 100% locked at y = COMP_H - 1 while head/neck/face rise cleanly!)
+ *   - ALL 10 real anime expressions per character (40 faces total):
+ *       SMILE / CALM / ALERT / SHY / POUT / HAPPY / FOCUS / SAD / BLINK / SPEAK
+ *     with smooth 3-stage blinking (OPEN -> BLINK -> HAPPY -> BLINK -> OPEN),
+ *     Grok VOICE lip-sync, and rich calm mood expressions!
+ * ============================================================================ */
+
+static void draw_4pt_star(int32_t cx, int32_t cy, int32_t arm, uint16_t col, uint16_t core) {
+    for (int32_t k = -arm; k <= arm; k++) {
+        int32_t a = (arm > 0) ? (7 - (iabs32(k) * 5) / arm) : 7;
+        px_blend(cx + k, cy, col, CLAMP(a, 2, 7));
+        px_blend(cx, cy + k, col, CLAMP(a, 2, 7));
+    }
+    if (arm >= 3) {
+        px_blend(cx - 1, cy - 1, col, 4);
+        px_blend(cx + 1, cy - 1, col, 4);
+        px_blend(cx - 1, cy + 1, col, 4);
+        px_blend(cx + 1, cy + 1, col, 4);
+    }
+    px_set(cx, cy, core);
+}
+
+static inline int32_t vibe_mod_pos(int64_t v, int32_t period) {
+    int32_t r = (int32_t)(v % (int64_t)period);
+    return (r < 0) ? (r + period) : r;
+}
+
+static inline int32_t vibe_phase_1024(int64_t t_ms, int32_t period_ms, int32_t offset_1024) {
+    int32_t m = vibe_mod_pos(t_ms, period_ms);
+    int64_t p = (((int64_t)m * 1024LL) / (int64_t)period_ms) + (int64_t)offset_1024;
+    return (int32_t)((uint32_t)p & 1023U);
+}
+
+/* Smooth C1-continuous sine: phase in [0..1023] = [0..2*pi), returns [-256..+256] (Q8) */
+static int32_t vibe_sin_q8(int32_t phase) {
+    int32_t p = (int32_t)((uint32_t)phase & 1023U);
+    int32_t sign = 1;
+    if (p >= 512) {
+        p -= 512;
+        sign = -1;
+    }
+    int32_t y = (p * (512 - p)) >> 8;
+    int32_t y2 = (y * y) >> 8;
+    int32_t s = (y * 198 + y2 * 58 + 128) >> 8;
+    return (sign < 0) ? -s : s;
+}
+
+/* Stream soft 64x64 RLE backdrop watermark (levels 0..3) strictly BEHIND portrait */
+static void vibe_blit_wm64(uint8_t comp, int32_t ox, int32_t oy, uint16_t col, int32_t max_alpha) {
+    uint8_t cid = (comp < SOFLE_COMP_COUNT) ? comp : 0U;
+    const uint8_t *rle = vibe_comp_wms64[cid];
+    const uint32_t rle_len = (uint32_t)vibe_comp_wm64_lens[cid];
+    const uint32_t total = (uint32_t)VIBE_WM_SZ * (uint32_t)VIBE_WM_SZ;
+    uint32_t px_i = 0U;
+
+    for (uint32_t i = 0U; i < rle_len && px_i < total;) {
+        uint8_t b = rle[i++];
+        uint32_t cnt = 1U;
+        uint8_t val = b;
+        if ((b & 0x80U) != 0U) {
+            cnt = (uint32_t)(b & 0x7FU) + 2U;
+            val = (i < rle_len) ? rle[i++] : 0U;
+        }
+        if (val == 0U) {
+            px_i += cnt;
+            continue;
+        }
+        int32_t al = ((int32_t)(val & 3U) * max_alpha + 1) / 3;
+        if (al < 1) {
+            al = 1;
+        }
+        while (cnt-- > 0U && px_i < total) {
+            int32_t sx = ox + (int32_t)(px_i % (uint32_t)VIBE_WM_SZ);
+            int32_t sy = oy + (int32_t)(px_i / (uint32_t)VIBE_WM_SZ);
+            px_blend(sx, sy, col, al);
+            px_i++;
+        }
+    }
+}
+
+/* Crisp 19x19 rounded dark-glass brand logo badge with 15x15 4-bit anti-aliased official icon */
+static void vibe_draw_brand_badge(uint8_t comp, int32_t bx, int32_t by, uint16_t rim_col) {
+    uint8_t cid = (comp < SOFLE_COMP_COUNT) ? comp : 0U;
+    uint16_t bg_fill, fg_a, fg_b;
+    switch (cid) {
+    case SOFLE_COMP_CODEX:
+        /* OpenAI / Codex: deep obsidian-navy pill + pure white -> ice-cyan hex blossom */
+        bg_fill = RGB565(0x0B, 0x15, 0x26);
+        fg_a = RGB565(0xFF, 0xFF, 0xFF);
+        fg_b = RGB565(0x7D, 0xD3, 0xFC);
+        break;
+    case SOFLE_COMP_CLAUDE:
+        /* Claude / Anthropic: warm espresso pill + terracotta orange -> golden core sunburst */
+        bg_fill = RGB565(0x24, 0x12, 0x0B);
+        fg_a = RGB565(0xEA, 0x73, 0x3D);
+        fg_b = RGB565(0xFD, 0xD0, 0x54);
+        break;
+    case SOFLE_COMP_GROK:
+        /* Grok / xAI: deep charcoal-obsidian pill + crisp pure white -> silver orbital slash */
+        bg_fill = RGB565(0x11, 0x09, 0x14);
+        fg_a = RGB565(0xFF, 0xFF, 0xFF);
+        fg_b = RGB565(0xE2, 0xE8, 0xF0);
+        break;
+    case SOFLE_COMP_DEEPSEEK:
+        /* DeepSeek: deep abyssal-ocean pill + seafoam-sky -> DeepSeek cobalt spouting whale */
+        bg_fill = RGB565(0x08, 0x14, 0x2E);
+        fg_a = RGB565(0xBA, 0xE6, 0xFD);
+        fg_b = RGB565(0x4D, 0x6B, 0xFE);
+        break;
+    case SOFLE_COMP_GEMINI:
+    default:
+        /* Google Gemini: midnight indigo pill + cyan-blue -> indigo -> violet-pink sparkle */
+        bg_fill = RGB565(0x0F, 0x11, 0x2E);
+        fg_a = RGB565(0x38, 0xBD, 0xF8);
+        fg_b = RGB565(0xD8, 0xB4, 0xFE);
+        break;
+    }
+
+    /* Rounded 19x19 dark-glass badge with crisp 1-px colored rim */
+    px_rrect(bx, by, 19, 19, bg_fill, 4);
+    px_hline(bx + 2, by, 15, rim_col);
+    px_hline(bx + 2, by + 18, 15, rim_col);
+    px_vline(bx, by + 2, 15, rim_col);
+    px_vline(bx + 18, by + 2, 15, rim_col);
+    px_set(bx + 1, by + 1, rim_col);
+    px_set(bx + 17, by + 1, rim_col);
+    px_set(bx + 1, by + 17, rim_col);
+    px_set(bx + 17, by + 17, rim_col);
+
+    const uint8_t *pack = vibe_comp_logos15[cid];
+    for (int32_t ly = 0; ly < VIBE_LOGO_SZ; ly++) {
+        for (int32_t lx = 0; lx < VIBE_LOGO_SZ; lx++) {
+            uint32_t idx = (uint32_t)ly * (uint32_t)VIBE_LOGO_SZ + (uint32_t)lx;
+            uint8_t byte = pack[idx >> 1];
+            uint8_t a4 = ((idx & 1U) == 0U) ? (byte & 0x0FU) : (byte >> 4);
+            if (a4 == 0U) {
+                continue;
+            }
+            uint16_t fg;
+            if (cid == SOFLE_COMP_GEMINI) {
+                /* Google Gemini signature cyan -> sapphire -> violet diagonal sparkle gradient */
+                int32_t t = lx + ly;
+                if (t <= 14) {
+                    fg = rgb565_lerp(RGB565(0x38, 0xBD, 0xF8), RGB565(0x81, 0x8C, 0xF8), t, 14);
+                } else {
+                    fg = rgb565_lerp(RGB565(0x81, 0x8C, 0xF8), RGB565(0xF0, 0xAB, 0xFC), t - 14, 14);
+                }
+            } else if (cid == SOFLE_COMP_CLAUDE) {
+                /* Warm radial glow: golden hub -> signature Claude terracotta rays */
+                int32_t dist = iabs32(lx - 7) + iabs32(ly - 7);
+                fg = rgb565_lerp(fg_b, fg_a, CLAMP(dist, 0, 10), 10);
+            } else if (cid == SOFLE_COMP_DEEPSEEK) {
+                /* Vertical ocean whale glow: crisp icy spout -> bright cyan/cobalt whale body */
+                fg = rgb565_lerp(fg_a, fg_b, ly, VIBE_LOGO_SZ - 1);
+            } else {
+                fg = rgb565_lerp(fg_a, fg_b, lx + ly, 28);
+            }
+            int32_t a8 = ((int32_t)a4 + 1) >> 1; /* 1..8 alpha */
+            if (a8 >= 8) {
+                px_set(bx + 2 + lx, by + 2 + ly, fg);
+            } else {
+                px_blend(bx + 2 + lx, by + 2 + ly, fg, a8);
+            }
+        }
+    }
+}
+
+/* Stream RLE base portrait with bottom-pinned chest-expansion breathing (0..2 px).
+ * Head, eyes, neck, and collar stay 100% pixel-perfect 1:1 while bottom hem stays pinned! */
+static void vibe_blit_base_breathing(const struct vibe_rle_box *box, const uint16_t *pal,
+                                     int32_t base_ox, int32_t base_oy, uint8_t breath_row,
+                                     int32_t breath_px) {
+    const uint32_t bw = (uint32_t)box->w;
+    const uint32_t total = bw * (uint32_t)box->h;
+    const uint8_t *rle = box->rle;
+    const uint32_t rle_len = (uint32_t)box->rle_len;
+    const int32_t ox = base_ox + (int32_t)box->x;
+    const int32_t by = (int32_t)box->y;
+    const int32_t br = (int32_t)breath_row;
+    const int32_t r1 = br - 4;
+    const int32_t r2 = br + 4;
+    uint32_t px_i = 0U;
+
+    for (uint32_t i = 0U; i < rle_len && px_i < total;) {
+        uint8_t b = rle[i++];
+        uint32_t cnt = 1U;
+        uint8_t val = b;
+        if ((b & 0x80U) != 0U) {
+            cnt = (uint32_t)(b & 0x7FU) + 2U;
+            val = (i < rle_len) ? rle[i++] : 0U;
+        }
+        if (val == 0U) {
+            px_i += cnt;
+            continue;
+        }
+        uint16_t col = pal[val & 0x3FU];
+        while (cnt-- > 0U && px_i < total) {
+            int32_t sx = ox + (int32_t)(px_i % bw);
+            int32_t sy_c = by + (int32_t)(px_i / bw);
+            if (breath_px <= 0) {
+                px_set(sx, base_oy + sy_c, col);
+            } else if (breath_px == 1) {
+                if (sy_c < br) {
+                    px_set(sx, base_oy + sy_c - 1, col);
+                } else if (sy_c == br) {
+                    px_set(sx, base_oy + sy_c - 1, col);
+                    px_set(sx, base_oy + sy_c, col);
+                } else {
+                    px_set(sx, base_oy + sy_c, col);
+                }
+            } else {
+                if (sy_c < r1) {
+                    px_set(sx, base_oy + sy_c - 2, col);
+                } else if (sy_c == r1) {
+                    px_set(sx, base_oy + sy_c - 2, col);
+                    px_set(sx, base_oy + sy_c - 1, col);
+                } else if (sy_c < r2) {
+                    px_set(sx, base_oy + sy_c - 1, col);
+                } else if (sy_c == r2) {
+                    px_set(sx, base_oy + sy_c - 1, col);
+                    px_set(sx, base_oy + sy_c, col);
+                } else {
+                    px_set(sx, base_oy + sy_c, col);
+                }
+            }
+            px_i++;
+        }
+    }
+}
+
+/* Stream sparse face-expression RLE patch locked 1:1 to head breathing offset */
+static void vibe_blit_expr_patch(const struct vibe_rle_box *box, const uint16_t *pal,
+                                 int32_t base_ox, int32_t base_oy, int32_t breath_px) {
+    const uint32_t pw = (uint32_t)box->w;
+    const uint32_t total = pw * (uint32_t)box->h;
+    const uint8_t *rle = box->rle;
+    const uint32_t rle_len = (uint32_t)box->rle_len;
+    const int32_t ox = base_ox + (int32_t)box->x;
+    const int32_t oy = base_oy + (int32_t)box->y - breath_px;
+    uint32_t px_i = 0U;
+
+    for (uint32_t i = 0U; i < rle_len && px_i < total;) {
+        uint8_t b = rle[i++];
+        uint32_t cnt = 1U;
+        uint8_t val = b;
+        if ((b & 0x80U) != 0U) {
+            cnt = (uint32_t)(b & 0x7FU) + 2U;
+            val = (i < rle_len) ? rle[i++] : 0U;
+        }
+        if (val == 0U) {
+            px_i += cnt;
+            continue;
+        }
+        uint16_t col = pal[val & 0x3FU];
+        while (cnt-- > 0U && px_i < total) {
+            int32_t sx = ox + (int32_t)(px_i % pw);
+            int32_t sy = oy + (int32_t)(px_i / pw);
+            px_set(sx, sy, col);
+            px_i++;
+        }
+    }
+}
+
+void sofle_art_render_companion(const struct sofle_art_comp_ctx *ctx) {
+    fb_w = COMP_W;
+    fb_clip_h = COMP_H;
+
+    uint8_t comp = (ctx->companion < SOFLE_COMP_COUNT) ? ctx->companion : SOFLE_COMP_GEMINI;
+    int64_t t_ms = (ctx->now_ms >= 0) ? ctx->now_ms : ((int64_t)ctx->frame * 65LL);
+    /* Framerate-independent smooth clocks (identical speed at 8/11/18 FPS!) */
+    int32_t t_slow = (int32_t)((t_ms / 18LL) & 255LL);
+    int32_t t_med = (int32_t)((t_ms / 11LL) & 255LL);
+    uint32_t t_tick = (uint32_t)(t_ms / 140LL);
+
+    /* 1. Per-Companion Themed Cyber-Studio Backdrop (harmonized w/ ZipZipPipe canon palettes) */
+    uint16_t bg_top, bg_bot, acc, acc2;
+    switch (comp) {
+    case SOFLE_COMP_CODEX:
+        bg_top = RGB565(0x09, 0x12, 0x22);
+        bg_bot = RGB565(0x16, 0x20, 0x38);
+        acc = RGB565(0x7D, 0xD3, 0xFC);
+        acc2 = RGB565(0xC4, 0xB5, 0xFD);
+        break;
+    case SOFLE_COMP_CLAUDE:
+        bg_top = RGB565(0x1F, 0x11, 0x0C);
+        bg_bot = RGB565(0x36, 0x1B, 0x12);
+        acc = RGB565(0xEA, 0x73, 0x3D);
+        acc2 = RGB565(0xFB, 0xBF, 0x24);
+        break;
+    case SOFLE_COMP_GROK:
+        bg_top = RGB565(0x0E, 0x08, 0x12);
+        bg_bot = RGB565(0x28, 0x0C, 0x18);
+        acc = RGB565(0xF4, 0x3F, 0x5E);
+        acc2 = RGB565(0xFB, 0xBF, 0x24);
+        break;
+    case SOFLE_COMP_DEEPSEEK:
+        bg_top = RGB565(0x06, 0x10, 0x26);
+        bg_bot = RGB565(0x0F, 0x25, 0x4E);
+        acc = RGB565(0x4D, 0x6B, 0xFE);
+        acc2 = RGB565(0x38, 0xBD, 0xF8);
+        break;
+    case SOFLE_COMP_GEMINI:
+    default:
+        bg_top = RGB565(0x0C, 0x0E, 0x28);
+        bg_bot = RGB565(0x20, 0x14, 0x3E);
+        acc = RGB565(0x63, 0x66, 0xF1);
+        acc2 = RGB565(0xC0, 0x84, 0xFC);
+        break;
+    }
+
+    for (int32_t y = 0; y < COMP_H; y++) {
+        uint16_t row_c = rgb565_lerp(bg_top, bg_bot, y, COMP_H - 1);
+        px_hline(0, y, COMP_W, row_c);
+    }
+
+    /* Companion-specific signature background FX (all strictly BEHIND the portrait) */
+    if (comp == SOFLE_COMP_GEMINI) {
+        int32_t ax = 62 + ((sin256(t_slow) * 16) >> 7);
+        px_glow_disc(ax, 54, 42, acc, 2);
+        px_glow_disc(124 - ax, 44, 34, acc2, 2);
+        static const int8_t sx[5] = {12, 110, 18, 106, 62};
+        static const int8_t sy[5] = {16, 18, 44, 46, 10};
+        for (int32_t i = 0; i < 5; i++) {
+            int32_t arm = (((t_tick / 2U + (uint32_t)i) % 5U) == 0U) ? 4 : 2;
+            draw_4pt_star(sx[i], sy[i], arm, (i & 1) ? acc2 : RGB565(0x38, 0xBD, 0xF8),
+                          RGB565(0xFF, 0xFF, 0xFF));
+        }
+    } else if (comp == SOFLE_COMP_CODEX) {
+        for (int32_t gx = 12; gx < COMP_W; gx += 16) {
+            for (int32_t gy = 0; gy < COMP_H; gy += 2) {
+                px_blend(gx, gy, acc, 1);
+            }
+        }
+        int32_t scan_y = (int32_t)((t_ms / 28LL) % (int64_t)COMP_H);
+        for (int32_t x = 0; x < COMP_W; x++) {
+            px_blend(x, scan_y, acc2, 2);
+        }
+        px_glow_disc(62, 58, 44, acc, 2);
+        for (int32_t c = 0; c < 4; c++) {
+            int32_t rx = (c < 2) ? (8 + c * 9) : (100 + (c - 2) * 11);
+            int32_t ry = (int32_t)(((t_ms / (34LL + c * 6LL)) + c * 29LL) % (int64_t)COMP_H);
+            px_vline(rx, ry, 7, (c & 1) ? acc2 : acc);
+            px_set(rx, ry + 7, RGB565(0xFF, 0xFF, 0xFF));
+        }
+    } else if (comp == SOFLE_COMP_CLAUDE) {
+        px_glow_disc(62, 56, 46, acc, 2);
+        int32_t base_a = (t_slow >> 1) & 255;
+        for (int32_t r = 0; r < 8; r++) {
+            int32_t a = (base_a + r * 32) & 255;
+            int32_t x1 = 62 + ((cos256(a) * 58) >> 7);
+            int32_t y1 = 56 + ((sin256(a) * 52) >> 7);
+            px_blend_line(62, 56, x1, y1, acc2, 2);
+        }
+        for (int32_t i = 0; i < 4; i++) {
+            int32_t mx = 10 + i * 34;
+            int32_t my = 98 - (int32_t)(((t_ms / 48LL) + i * 24LL) % 86LL);
+            px_circle_fill(mx, my, 1, acc2);
+            px_blend(mx, my - 2, acc, 3);
+        }
+    } else if (comp == SOFLE_COMP_DEEPSEEK) {
+        /* Deep-ocean bioluminescent caustic shafts + gently rising sea bubbles */
+        px_glow_disc(62, 54, 48, acc, 2);
+        px_glow_disc(34, 24, 30, acc2, 2);
+        for (int32_t r = 0; r < 3; r++) {
+            int32_t rx = 20 + r * 38 + ((sin256((t_slow + r * 55) & 255) * 6) >> 7);
+            for (int32_t w = -1; w <= 1; w++) {
+                px_blend_line(rx + w, 0, rx + w - 18, COMP_H - 1, acc2, (w == 0) ? 2 : 1);
+            }
+        }
+        static const int8_t bx0[6] = {12, 24, 102, 114, 16, 108};
+        for (int32_t i = 0; i < 6; i++) {
+            int32_t by = COMP_H - 6 - (int32_t)(((t_ms / (42LL + i * 7LL)) + i * 19LL) % 104LL);
+            int32_t bx = bx0[i] + ((sin256((t_med + i * 43) & 255) * 2) >> 7);
+            int32_t br = (i % 3 == 0) ? 2 : 1;
+            px_circle_ring(bx, by, br, acc2);
+            px_set(bx - (br > 1 ? 1 : 0), by - (br > 1 ? 1 : 0), RGB565(0xE0, 0xF2, 0xFE));
+        }
+    } else {
+        px_glow_disc(62, 56, 42, acc, 2);
+        for (int32_t d = -2; d <= 2; d++) {
+            px_blend_line(6, COMP_H - 10 + d, COMP_W - 6, 12 + d,
+                          (d == 0) ? acc2 : acc, (d == 0) ? 5 : 2);
+        }
+        for (int32_t i = 0; i < 4; i++) {
+            int32_t sx = (int32_t)(((t_ms / 24LL) + i * 31LL) % (int64_t)COMP_W);
+            int32_t sy = 14 + i * 24;
+            px_blend_line(sx, sy, sx - 8, sy + 4, (i & 1) ? acc : acc2, 4);
+            px_set(sx, sy, RGB565(0xFF, 0xFF, 0xFF));
+        }
+    }
+
+    /* Soft official AI brand 64x64 watermark in the studio backdrop (strictly BEHIND portrait!) */
+    int32_t wm_ox = (ctx->vibe_state == SOFLE_VIBE_VOICE) ? 4 : 56;
+    int32_t wm_oy = 12;
+    int32_t wm_al = (sin256(t_slow) > 0) ? 2 : 1;
+    vibe_blit_wm64(comp, wm_ox, wm_oy, (comp == SOFLE_COMP_GROK) ? acc : acc2, wm_al);
+
+    /* State-reactive studio aura BEHIND character (never slashes across face or hair!) */
+    if (ctx->vibe_state == SOFLE_VIBE_VOICE) {
+        uint16_t vc = RGB565(0x22, 0xD3, 0xEE);
+        int32_t r1 = 36 + (int32_t)((t_ms / 45LL) % 24LL);
+        int32_t r2 = 36 + (int32_t)(((t_ms / 45LL) + 12LL) % 24LL);
+        px_glow_disc(62, 62, 48, vc, 2);
+        px_circle_ring(62, 64, r1, vc);
+        px_circle_ring(62, 64, r2, RGB565(0x0E, 0x74, 0x90));
+    } else if (ctx->vibe_state == SOFLE_VIBE_WAITING) {
+        int32_t pa = (sin256((t_med * 2) & 255) > 0) ? 3 : 1;
+        px_glow_disc(62, 58, 52, RGB565(0xFB, 0xBF, 0x24), pa);
+    } else if (ctx->vibe_state == SOFLE_VIBE_ERROR) {
+        int32_t pa = (sin256((t_med * 3) & 255) > 0) ? 3 : 1;
+        px_glow_disc(62, 58, 52, RGB565(0xFB, 0x71, 0x85), pa);
+    }
+
+    /* 2. Soft Bottom-Pinned Breathing (0..1 px normal, 0..2 px on DONE; zero head distortion!) */
+    const struct vibe_comp_asset *asset = &vibe_comp_assets[comp];
+    const uint16_t *pal = vibe_comp_pals[comp];
+    const bool typing_active = ctx->typing_hit || (ctx->wpm >= 30U);
+
+    int32_t breath_period = (ctx->vibe_state == SOFLE_VIBE_DONE)       ? 1300
+                            : (ctx->vibe_state == SOFLE_VIBE_THINKING) ? 3900
+                                                                       : 1950;
+    int32_t bs = vibe_sin_q8(vibe_phase_1024(t_ms, breath_period, comp * 210));
+    int32_t breath_px;
+    if (ctx->vibe_state == SOFLE_VIBE_DONE) {
+        breath_px = (bs >= 145) ? 2 : ((bs >= -55) ? 1 : 0);
+    } else {
+        breath_px = (bs >= 24) ? 1 : 0;
+    }
+
+    /* 3. Expressive Personality Choreography across all 10 real anime expressions!
+     *    Natural 3-stage blink (OPEN -> BLINK -> HAPPY -> BLINK -> OPEN) + occasional moods. */
+    static const int16_t blink_start_ms[SOFLE_COMP_COUNT] = {845, 1170, 1040, 1235, 975};
+    int32_t cm = vibe_mod_pos(t_ms, 3900);
+    uint32_t cycle_idx = (uint32_t)((t_ms / 3900LL) % 3LL);
+    int32_t bm = vibe_mod_pos(t_ms - (int64_t)blink_start_ms[comp], 3900);
+    uint8_t blink_stage = 0U;
+    if (bm < 65) {
+        blink_stage = 1U;
+    } else if (bm < 195) {
+        blink_stage = 2U;
+    } else if (bm < 260) {
+        blink_stage = 1U;
+    }
+
+    uint8_t expr = VIBE_EXPR_SMILE;
+    if (ctx->vibe_state == SOFLE_VIBE_DONE) {
+        expr = VIBE_EXPR_HAPPY;
+    } else if (ctx->vibe_state == SOFLE_VIBE_ERROR) {
+        /* Surprised ALERT transitioning into adorable teary SAD! */
+        expr = (cm >= 3120 || cm < 1300) ? VIBE_EXPR_SAD : VIBE_EXPR_ALERT;
+    } else if (ctx->vibe_state == SOFLE_VIBE_WAITING) {
+        if (blink_stage == 2U) {
+            expr = VIBE_EXPR_HAPPY;
+        } else if (blink_stage == 1U) {
+            expr = VIBE_EXPR_BLINK;
+        } else if (cm >= 1430 && cm < 2600) {
+            /* Occasional adorable blushing SHY (or POUT on alternate cycles) while awaiting OK! */
+            expr = ((cycle_idx & 1U) == 0U) ? VIBE_EXPR_SHY : VIBE_EXPR_POUT;
+        } else {
+            expr = VIBE_EXPR_ALERT;
+        }
+    } else if (ctx->vibe_state == SOFLE_VIBE_THINKING) {
+        if (blink_stage == 2U) {
+            expr = VIBE_EXPR_HAPPY;
+        } else if (blink_stage == 1U) {
+            expr = VIBE_EXPR_BLINK;
+        } else if (cm >= 1560 && cm < 2665) {
+            /* Cute thoughtful POUT / SHY beat mid-thinking! */
+            expr = (cycle_idx == 0U) ? VIBE_EXPR_POUT
+                   : (cycle_idx == 1U) ? VIBE_EXPR_SHY
+                                       : VIBE_EXPR_CALM;
+        } else if (cm >= 2665 && cm < 3380) {
+            expr = VIBE_EXPR_CALM;
+        } else {
+            expr = VIBE_EXPR_FOCUS;
+        }
+    } else if (ctx->vibe_state == SOFLE_VIBE_VOICE) {
+        int32_t sm = vibe_mod_pos(t_ms, 780);
+        bool speaking = (sm >= 65 && sm < 250) || (sm >= 365 && sm < 560);
+        if (blink_stage == 2U) {
+            expr = VIBE_EXPR_HAPPY;
+        } else if (blink_stage == 1U) {
+            expr = VIBE_EXPR_BLINK;
+        } else if (cm >= 1625 && cm < 2210) {
+            /* Occasional cheeky POUT beat during voice chat! */
+            expr = VIBE_EXPR_POUT;
+        } else {
+            expr = speaking ? VIBE_EXPR_SPEAK : VIBE_EXPR_SMILE;
+        }
+    } else {
+        /* Normal CODING: warm SMILE + smooth 3-stage blink + occasional SHY / FOCUS / POUT! */
+        if (blink_stage == 2U) {
+            expr = VIBE_EXPR_HAPPY;
+        } else if (blink_stage == 1U) {
+            expr = VIBE_EXPR_BLINK;
+        } else if (cm >= 1560 && cm < 2470) {
+            expr = (cycle_idx == 0U) ? VIBE_EXPR_SHY
+                   : (cycle_idx == 1U) ? VIBE_EXPR_FOCUS
+                                       : VIBE_EXPR_POUT;
+        } else {
+            expr = VIBE_EXPR_SMILE;
+        }
+    }
+
+    const int32_t base_ox = (COMP_W - VIBE_COMP_W) / 2; /* 6 px horizontal margin */
+    const int32_t base_oy = COMP_H - VIBE_COMP_H;       /* 4 px top margin, bottom pinned! */
+    vibe_blit_base_breathing(&asset->base, pal, base_ox, base_oy, asset->breath_row, breath_px);
+    if (expr >= 1U && expr <= VIBE_EXPR_PATCH_COUNT) {
+        vibe_blit_expr_patch(&asset->patches[expr - 1U], pal, base_ox, base_oy, breath_px);
+    }
+
+    /* 4. Clean Non-Obstructing Side Sparkles & Corner State Indicators */
+    if (typing_active) {
+        int32_t sy1 = 96 - (int32_t)((t_ms / 32LL) % 72LL);
+        int32_t sy2 = 96 - (int32_t)(((t_ms / 32LL) + 36LL) % 72LL);
+        draw_4pt_star(8, sy1, 2, acc2, RGB565(0xFF, 0xFF, 0xFF));
+        draw_4pt_star(COMP_W - 9, sy2, 2, acc, RGB565(0xFF, 0xFF, 0xFF));
+    }
+
+    if (ctx->vibe_state == SOFLE_VIBE_VOICE) {
+        uint16_t vc = RGB565(0x22, 0xD3, 0xEE);
+        px_rrect(7, 7, 24, 11, RGB565(0x08, 0x33, 0x44), 3);
+        px_rect_outline(7, 7, 24, 11, vc);
+        px_text(11, 10, "MIC", RGB565(0xFF, 0xFF, 0xFF));
+        for (int32_t b = 0; b < 4; b++) {
+            int32_t a = (int32_t)(((t_ms / 6LL) + b * 55LL) & 255LL);
+            int32_t bh = 3 + (((sin256(a) + 128) * 6) >> 8);
+            px_rect(9 + b * 5, 29 - bh, 3, bh, (b & 1) ? RGB565(0xFF, 0xFF, 0xFF) : vc);
+        }
+    } else if (ctx->vibe_state == SOFLE_VIBE_THINKING) {
+        for (int32_t i = 0; i < 3; i++) {
+            int32_t a = (int32_t)(((t_ms / 10LL) + i * 85LL) & 255LL);
+            int32_t tx = (COMP_W - 18) + ((cos256(a) * 8) >> 7);
+            int32_t ty = 17 + ((sin256(a) * 6) >> 7);
+            px_circle_fill(tx, ty, 2, (i == 0) ? RGB565(0xFF, 0xFF, 0xFF) : acc2);
+        }
+    } else if (ctx->vibe_state == SOFLE_VIBE_WAITING) {
+        int32_t by = 7 + ((sin256((t_med * 2) & 255) > 0) ? 0 : 1);
+        uint16_t am = RGB565(0xFB, 0xBF, 0x24);
+        px_rrect(COMP_W - 31, by, 24, 12, RGB565(0x45, 0x1A, 0x03), 3);
+        px_rect_outline(COMP_W - 31, by, 24, 12, am);
+        px_text(COMP_W - 27, by + 3, "OK!", am);
+    } else if (ctx->vibe_state == SOFLE_VIBE_DONE) {
+        uint16_t gr = RGB565(0x34, 0xD3, 0x99);
+        int32_t dy = (sin256((t_med * 2) & 255) > 0) ? 1 : 0;
+        draw_4pt_star(30, 13 + dy, 3, gr, RGB565(0xFF, 0xFF, 0xFF));
+        draw_4pt_star(COMP_W - 14, 16 - dy, 4, RGB565(0xFD, 0xE0, 0x47),
+                      RGB565(0xFF, 0xFF, 0xFF));
+    } else if (ctx->vibe_state == SOFLE_VIBE_ERROR) {
+        uint16_t er = RGB565(0xFB, 0x71, 0x85);
+        px_rrect(COMP_W - 29, 7, 22, 12, RGB565(0x4C, 0x05, 0x19), 3);
+        px_rect_outline(COMP_W - 29, 7, 22, 12, er);
+        px_text(COMP_W - 25, 10, "ERR", er);
+    }
+
+    /* Crisp Official AI Brand Logo Badge (top-left normally; top-right on VOICE to clear MIC) */
+    if (ctx->vibe_state == SOFLE_VIBE_VOICE) {
+        vibe_draw_brand_badge(comp, COMP_W - 24, 5, acc);
+    } else {
+        vibe_draw_brand_badge(comp, 5, 5, acc);
+    }
+
+    /* 5. Crisp 4-Corner Tactical Coding Reticle when Coding Mode is Active */
+    if (ctx->coding_mode) {
+        uint16_t rc = (ctx->vibe_state == SOFLE_VIBE_WAITING) ? RGB565(0xFB, 0xBF, 0x24)
+                      : (ctx->vibe_state == SOFLE_VIBE_ERROR) ? RGB565(0xFB, 0x71, 0x85)
+                                                              : acc2;
+        px_hline(1, 1, 8, rc);
+        px_vline(1, 1, 8, rc);
+        px_hline(COMP_W - 9, 1, 8, rc);
+        px_vline(COMP_W - 2, 1, 8, rc);
+        px_hline(1, COMP_H - 2, 8, rc);
+        px_vline(1, COMP_H - 9, 8, rc);
+        px_hline(COMP_W - 9, COMP_H - 2, 8, rc);
+        px_vline(COMP_W - 2, COMP_H - 9, 8, rc);
     }
 }

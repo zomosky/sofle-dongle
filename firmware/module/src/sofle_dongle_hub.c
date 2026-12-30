@@ -50,9 +50,14 @@
 
 #include <zmk/activity.h>
 #include <zmk/behavior.h>
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+#include <zmk/ble.h>
+#include <zmk/events/ble_active_profile_changed.h>
+#endif
 #include <zmk/endpoints.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/activity_state_changed.h>
+#include <zmk/events/endpoint_changed.h>
 #include <zmk/events/hid_indicators_changed.h>
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/events/layer_state_changed.h>
@@ -95,6 +100,14 @@ void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf) 
 #define KEY_COUNT_LIMIT     1000000000U
 #define OLED_CYCLE_SPD_COUNT 6U
 #define OLED_RAND_BAG_ALL   ((1UL << SOFLE_OLED_PAGE_COUNT) - 1UL)
+#define HOST_OS_COUNT       4U
+
+#define DHUB_POS_BIT(p)     (1ULL << (p))
+#define DHUB_CHORD_L_OFF    (DHUB_POS_BIT(50) | DHUB_POS_BIT(53) | DHUB_POS_BIT(0))  /* LCTRL+FUNC+ESC */
+#define DHUB_CHORD_L_BOOT   (DHUB_POS_BIT(50) | DHUB_POS_BIT(53) | DHUB_POS_BIT(39)) /* LCTRL+FUNC+C */
+#define DHUB_CHORD_R_OFF    (DHUB_POS_BIT(59) | DHUB_POS_BIT(56) | DHUB_POS_BIT(23)) /* RSHFT+RAISE+\| */
+#define DHUB_CHORD_HOLD_MS  1500LL
+#define DHUB_CHORD_TICK_MS  100
 
 /* Special-key emote IDs (must match sofle_oled_screen.c) */
 #define OLED_FX_NONE  0U
@@ -111,7 +124,13 @@ void k_sys_fatal_error_handler(unsigned int reason, const struct arch_esf *esf) 
 
 static const uint16_t oled_cycle_secs[OLED_CYCLE_SPD_COUNT] = {60, 300, 900, 1800, 3600, 14400};
 static const char *const oled_cycle_labels[OLED_CYCLE_SPD_COUNT] = {
-    "1MIN", "5MIN", "15M", "30M", "1H", "4H",
+    "1M", "5M", "15M", "30M", "1H", "4H",
+};
+
+static const char *const host_os_names[HOST_OS_COUNT] = {"MAC", "WIN", "IOS", "LNX"};
+
+static const char *const ring_mode_short[SOFLE_RING_MODE_COUNT] = {
+    "RBM", "M84", "CMT", "BRH", "THM", "SLD", "OFF",
 };
 
 static const char *const rgb_eff_short[SOFLE_RGB_EFF_COUNT] = {
@@ -119,6 +138,19 @@ static const char *const rgb_eff_short[SOFLE_RGB_EFF_COUNT] = {
 };
 
 static const char *const rgb_decay_short[DECAY_COUNT] = {"SHRT", "MID", "LONG"};
+
+static inline bool dsys_is_sys_cmd(uint32_t cmd) {
+    return (cmd >= SRGB_SYS_OFF && cmd <= SRGB_SYS_RST_ALL);
+}
+
+static uint8_t dhub_current_os_slot(void) {
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+    if (zmk_endpoint_get_selected().transport != ZMK_TRANSPORT_USB) {
+        return (uint8_t)(1U + (zmk_ble_active_profile_index() % 5U));
+    }
+#endif
+    return 0U;
+}
 
 static inline bool oled_is_linked_page(uint8_t page) {
     return (page >= SOFLE_OLED_PAGE_EYES && page < SOFLE_OLED_PAGE_COUNT);
@@ -241,6 +273,8 @@ struct dongle_oled_state {
     bool caps_on;
     uint8_t wpm_curr;
     uint8_t layer_idx;
+    uint8_t host_os[6];          /* 0=MAC, 1=WIN, 2=IOS, 3=LNX per slot: 0=USB, 1..5=BT1..5 */
+    uint8_t host_os_locked_mask; /* bits 0..5: 1=user locked via ADJUST+9, 0=auto-detect */
     /* Pending broadcast payload latches */
     bool pending_link_apply;
     bool pending_link_toast;
@@ -305,6 +339,18 @@ struct dhub_saved_rgb {
     uint8_t pad[2];
 };
 
+struct dhub_saved_oled_v1 {
+    uint8_t ver;
+    uint8_t auto_cycle;
+    uint8_t auto_random;
+    uint8_t cycle_spd_idx;
+    uint8_t left_page;
+    uint8_t right_page;
+    uint8_t last_nonlinked_l;
+    uint8_t last_nonlinked_r;
+    uint32_t key_count;
+};
+
 struct dhub_saved_oled {
     uint8_t ver;
     uint8_t auto_cycle;
@@ -315,6 +361,9 @@ struct dhub_saved_oled {
     uint8_t last_nonlinked_l;
     uint8_t last_nonlinked_r;
     uint32_t key_count;
+    uint8_t host_os[6];
+    uint8_t host_os_locked_mask;
+    uint8_t pad;
 };
 
 static struct dhub_saved_rgb last_saved_rgb;
@@ -337,7 +386,7 @@ static void dhub_build_rgb_prefs_locked(struct dhub_saved_rgb *out) {
 
 static void dhub_build_oled_prefs_locked(struct dhub_saved_oled *out) {
     memset(out, 0, sizeof(*out));
-    out->ver = 1U;
+    out->ver = 3U;
     out->auto_cycle = doled.auto_cycle ? 1U : 0U;
     out->auto_random = doled.auto_random ? 1U : 0U;
     out->cycle_spd_idx = (doled.cycle_spd_idx < OLED_CYCLE_SPD_COUNT)
@@ -348,6 +397,10 @@ static void dhub_build_oled_prefs_locked(struct dhub_saved_oled *out) {
     out->last_nonlinked_l = doled.last_nonlinked_l % SOFLE_OLED_PAGE_EYES;
     out->last_nonlinked_r = doled.last_nonlinked_r % SOFLE_OLED_PAGE_EYES;
     out->key_count = doled.key_count;
+    for (uint8_t i = 0; i < 6U; i++) {
+        out->host_os[i] = doled.host_os[i] % HOST_OS_COUNT;
+    }
+    out->host_os_locked_mask = doled.host_os_locked_mask & 0x3FU;
 }
 
 static void dhub_save_work_fn(struct k_work *work) {
@@ -414,30 +467,68 @@ static int dhub_settings_set(const char *name, size_t len, settings_read_cb read
             return 0;
         }
     }
-    if (settings_name_steq(name, "oled", &next) && !next && len == sizeof(struct dhub_saved_oled)) {
-        struct dhub_saved_oled p;
-        if (read_cb(cb_arg, &p, sizeof(p)) == (ssize_t)sizeof(p) && p.ver == 1U) {
-            k_mutex_lock(&dhub_lock, K_FOREVER);
-            doled.auto_cycle = (p.auto_cycle != 0U);
-            doled.auto_random = (p.auto_random != 0U);
-            doled.cycle_spd_idx = (p.cycle_spd_idx < OLED_CYCLE_SPD_COUNT)
-                                      ? p.cycle_spd_idx
-                                      : oled_default_cycle_spd_idx();
-            doled.left_page = p.left_page % SOFLE_OLED_PAGE_COUNT;
-            doled.right_page = p.right_page % SOFLE_OLED_PAGE_COUNT;
-            doled.last_nonlinked_l = p.last_nonlinked_l % SOFLE_OLED_PAGE_EYES;
-            doled.last_nonlinked_r = p.last_nonlinked_r % SOFLE_OLED_PAGE_EYES;
-            if (oled_is_linked_page(doled.left_page)) {
-                doled.right_page = doled.left_page;
-            } else if (oled_is_linked_page(doled.right_page)) {
-                doled.left_page = doled.right_page;
+    if (settings_name_steq(name, "oled", &next) && !next) {
+        if (len == sizeof(struct dhub_saved_oled)) {
+            struct dhub_saved_oled p;
+            if (read_cb(cb_arg, &p, sizeof(p)) == (ssize_t)sizeof(p) &&
+                (p.ver == 3U || p.ver == 2U)) {
+                k_mutex_lock(&dhub_lock, K_FOREVER);
+                doled.auto_cycle = (p.auto_cycle != 0U);
+                doled.auto_random = (p.auto_random != 0U);
+                doled.cycle_spd_idx = (p.cycle_spd_idx < OLED_CYCLE_SPD_COUNT)
+                                          ? p.cycle_spd_idx
+                                          : oled_default_cycle_spd_idx();
+                doled.left_page = p.left_page % SOFLE_OLED_PAGE_COUNT;
+                doled.right_page = p.right_page % SOFLE_OLED_PAGE_COUNT;
+                doled.last_nonlinked_l = p.last_nonlinked_l % SOFLE_OLED_PAGE_EYES;
+                doled.last_nonlinked_r = p.last_nonlinked_r % SOFLE_OLED_PAGE_EYES;
+                if (oled_is_linked_page(doled.left_page)) {
+                    doled.right_page = doled.left_page;
+                } else if (oled_is_linked_page(doled.right_page)) {
+                    doled.left_page = doled.right_page;
+                }
+                doled.key_count = (p.key_count < KEY_COUNT_LIMIT) ? p.key_count : 0U;
+                doled.rand_bag_mask = OLED_RAND_BAG_ALL & ~(1UL << doled.left_page);
+                for (uint8_t i = 0; i < 6U; i++) {
+                    doled.host_os[i] = p.host_os[i] % HOST_OS_COUNT;
+                }
+                if (p.ver == 3U) {
+                    doled.host_os_locked_mask = p.host_os_locked_mask & 0x3FU;
+                    last_saved_oled = p;
+                    has_saved_oled = true;
+                } else {
+                    /* Migrate v2 -> v3 cleanly with auto-detect enabled on all 6 slots */
+                    doled.host_os_locked_mask = 0U;
+                }
+                k_mutex_unlock(&dhub_lock);
+                return 0;
             }
-            doled.key_count = (p.key_count < KEY_COUNT_LIMIT) ? p.key_count : 0U;
-            doled.rand_bag_mask = OLED_RAND_BAG_ALL & ~(1UL << doled.left_page);
-            last_saved_oled = p;
-            has_saved_oled = true;
-            k_mutex_unlock(&dhub_lock);
-            return 0;
+        } else if (len == sizeof(struct dhub_saved_oled_v1)) {
+            struct dhub_saved_oled_v1 p1;
+            if (read_cb(cb_arg, &p1, sizeof(p1)) == (ssize_t)sizeof(p1) && p1.ver == 1U) {
+                k_mutex_lock(&dhub_lock, K_FOREVER);
+                doled.auto_cycle = (p1.auto_cycle != 0U);
+                doled.auto_random = (p1.auto_random != 0U);
+                doled.cycle_spd_idx = (p1.cycle_spd_idx < OLED_CYCLE_SPD_COUNT)
+                                          ? p1.cycle_spd_idx
+                                          : oled_default_cycle_spd_idx();
+                doled.left_page = p1.left_page % SOFLE_OLED_PAGE_COUNT;
+                doled.right_page = p1.right_page % SOFLE_OLED_PAGE_COUNT;
+                doled.last_nonlinked_l = p1.last_nonlinked_l % SOFLE_OLED_PAGE_EYES;
+                doled.last_nonlinked_r = p1.last_nonlinked_r % SOFLE_OLED_PAGE_EYES;
+                if (oled_is_linked_page(doled.left_page)) {
+                    doled.right_page = doled.left_page;
+                } else if (oled_is_linked_page(doled.right_page)) {
+                    doled.left_page = doled.right_page;
+                }
+                doled.key_count = (p1.key_count < KEY_COUNT_LIMIT) ? p1.key_count : 0U;
+                doled.rand_bag_mask = OLED_RAND_BAG_ALL & ~(1UL << doled.left_page);
+                memset(doled.host_os, 0, sizeof(doled.host_os));
+                doled.host_os_locked_mask = 0U;
+                /* Leave has_saved_oled false so next save migrates NVS cleanly to v3 */
+                k_mutex_unlock(&dhub_lock);
+                return 0;
+            }
         }
     }
     return -ENOENT;
@@ -755,15 +846,356 @@ static void dongle_push_wake_work_fn(struct k_work *work) {
 }
 static K_WORK_DEFINE(dongle_push_wake_work, dongle_push_wake_work_fn);
 
-static void dongle_push_soft_off_work_fn(struct k_work *work) {
-    ARG_UNUSED(work);
-    dhub_flush_save_sync();
-#if DT_HAS_COMPAT_STATUS_OKAY(zmk_behavior_sofle_rgb)
-    broadcast_behavior_to_peers(DEVICE_DT_NAME(DT_INST(0, zmk_behavior_sofle_rgb)),
-                                SRGB_SOFT_OFF, 0U);
-#endif
+/* ============================================================================
+ * Reliable 1-to-2 Split System Command State Machine & Remote Single-Hand Chords
+ *   - 3x retried BLE delivery (0 ms / 160 ms / 340 ms) on zmk_workqueue_lowprio_work_q()
+ *   - Target-peer disconnect confirmation (650 ms ceiling, expedited on bt_conn disconnect)
+ *   - Flushes all 3 Dongle NVS stores before transmitting SRGB_SYS_OFF
+ *   - Detects single-hand 1.5s dual-sync chords (LCTRL+FUNC+ESC / RSHFT+RAISE+\| -> OFF*,
+ *     LCTRL+FUNC+C without RAISE -> UF2* across both halves)
+ * ============================================================================ */
+
+enum dongle_chord_id {
+    DCHORD_NONE = 0,
+    DCHORD_L_OFF,
+    DCHORD_R_OFF,
+    DCHORD_L_BOOT_ALL,
+};
+
+struct dongle_sys_state {
+    bool active;
+    uint32_t cmd;
+    uint8_t target_mask;
+    uint8_t pending_mask;
+    bool wait_all;
+    bool flush_needed;
+    uint8_t tx_count;
+    int64_t start_ms;
+    char done_l1[12];
+};
+
+struct dongle_chord_state {
+    uint64_t left_mask;
+    uint64_t right_mask;
+    uint8_t active_id;
+    uint8_t last_stage;
+    int64_t start_ms;
+};
+
+static struct dongle_sys_state dsys;
+static struct dongle_chord_state dchord;
+
+static struct k_work_delayable dsys_exec_work;
+static struct k_work_delayable dchord_work;
+
+static uint8_t dchord_match_locked(void) {
+    if (dchord.left_mask == DHUB_CHORD_L_OFF && dchord.right_mask == 0ULL) {
+        return DCHORD_L_OFF;
+    }
+    if (dchord.right_mask == DHUB_CHORD_R_OFF && dchord.left_mask == 0ULL) {
+        return DCHORD_R_OFF;
+    }
+    if (dchord.left_mask == DHUB_CHORD_L_BOOT &&
+        (dchord.right_mask & DHUB_POS_BIT(56)) == 0ULL) {
+        return DCHORD_L_BOOT_ALL;
+    }
+    return DCHORD_NONE;
 }
-static K_WORK_DEFINE(dongle_push_soft_off_work, dongle_push_soft_off_work_fn);
+
+static const char *dchord_label(uint8_t cid) {
+    switch (cid) {
+    case DCHORD_L_BOOT_ALL:
+        return "UF2*";
+    case DCHORD_L_OFF:
+    case DCHORD_R_OFF:
+        return "OFF*";
+    default:
+        return "";
+    }
+}
+
+static void dsys_exec_work_fn(struct k_work *work) {
+    ARG_UNUSED(work);
+    int64_t now = k_uptime_get();
+    uint32_t send_cmd = 0U;
+    bool do_flush = false;
+    bool finished = false;
+    char toast1[12] = {0};
+    char toast2[12] = {0};
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (!dsys.active) {
+        k_mutex_unlock(&dhub_lock);
+        return;
+    }
+    if (dsys.flush_needed) {
+        dsys.flush_needed = false;
+        do_flush = true;
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    if (do_flush) {
+        dhub_flush_save_sync();
+        sofle_dongle_led_flush_save();
+        sofle_dongle_screen_flush_save();
+        now = k_uptime_get();
+    }
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (!dsys.active) {
+        k_mutex_unlock(&dhub_lock);
+        return;
+    }
+    if (do_flush && dsys.tx_count == 0U) {
+        dsys.start_ms = now;
+    }
+
+    int64_t elapsed = now - dsys.start_ms;
+    bool confirmed = dsys.wait_all ? (dsys.pending_mask == 0U)
+                                   : (dsys.pending_mask != dsys.target_mask);
+
+    if (confirmed) {
+        snprintf(toast1, sizeof(toast1), "%s", dsys.done_l1);
+        snprintf(toast2, sizeof(toast2), "OK");
+        dsys.active = false;
+        finished = true;
+    } else if (elapsed >= 650LL) {
+        snprintf(toast1, sizeof(toast1), "%s", dsys.done_l1);
+        snprintf(toast2, sizeof(toast2), "SENT");
+        dsys.active = false;
+        finished = true;
+    } else {
+        if ((dsys.tx_count == 0U) ||
+            (dsys.tx_count == 1U && elapsed >= 160LL) ||
+            (dsys.tx_count == 2U && elapsed >= 340LL)) {
+            send_cmd = dsys.cmd;
+            dsys.tx_count++;
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dsys_exec_work, K_MSEC(50));
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    if (send_cmd != 0U) {
+#if DT_HAS_COMPAT_STATUS_OKAY(zmk_behavior_sofle_rgb)
+        broadcast_behavior_to_peers(DEVICE_DT_NAME(DT_INST(0, zmk_behavior_sofle_rgb)),
+                                    send_cmd, 0U);
+#endif
+    }
+    if (finished && toast1[0] != '\0') {
+        sofle_oled_notify_system(toast1, toast2);
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(dsys_exec_work, dsys_exec_work_fn);
+
+static void dsys_start_action(uint32_t cmd, bool already_tx_by_global) {
+    char t1[12] = {0};
+    char t2[12] = {0};
+    char done_l1[12] = {0};
+    bool err_offline = false;
+    bool flush_needed = false;
+    bool flush_offline = false;
+    uint8_t target_mask = 0U;
+    bool wait_all = true;
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (dsys.active) {
+        k_mutex_unlock(&dhub_lock);
+        return;
+    }
+
+    uint8_t all_conn_mask = 0U;
+    uint8_t side0_mask = 0U;
+    uint8_t side1_mask = 0U;
+    uint8_t unk_mask = 0U;
+    for (int i = 0; i < MAX_PEERS; i++) {
+        if (peers[i].conn != NULL) {
+            uint8_t bit = (uint8_t)(1U << i);
+            all_conn_mask |= bit;
+            if (peers[i].side == 0) {
+                side0_mask |= bit;
+            } else if (peers[i].side == 1) {
+                side1_mask |= bit;
+            } else {
+                unk_mask |= bit;
+            }
+        }
+    }
+
+    switch (cmd) {
+    case SRGB_SYS_OFF:
+        if (all_conn_mask == 0U) {
+            snprintf(t1, sizeof(t1), "KBD");
+            snprintf(t2, sizeof(t2), "OFF");
+            err_offline = true;
+            flush_offline = true;
+        } else {
+            target_mask = all_conn_mask;
+            wait_all = true;
+            flush_needed = true;
+            snprintf(t1, sizeof(t1), "PWR");
+            snprintf(t2, sizeof(t2), "OFF*");
+            snprintf(done_l1, sizeof(done_l1), "PWR");
+        }
+        break;
+    case SRGB_SYS_BOOT_ALL:
+        if (all_conn_mask == 0U) {
+            snprintf(t1, sizeof(t1), "KBD");
+            snprintf(t2, sizeof(t2), "OFF");
+            err_offline = true;
+        } else {
+            target_mask = all_conn_mask;
+            wait_all = true;
+            snprintf(t1, sizeof(t1), "UF2");
+            snprintf(t2, sizeof(t2), "L+R");
+            snprintf(done_l1, sizeof(done_l1), "UF2");
+        }
+        break;
+    case SRGB_SYS_RST_ALL:
+        if (all_conn_mask == 0U) {
+            snprintf(t1, sizeof(t1), "KBD");
+            snprintf(t2, sizeof(t2), "OFF");
+            err_offline = true;
+        } else {
+            target_mask = all_conn_mask;
+            wait_all = true;
+            snprintf(t1, sizeof(t1), "RST");
+            snprintf(t2, sizeof(t2), "L+R");
+            snprintf(done_l1, sizeof(done_l1), "RST");
+        }
+        break;
+    case SRGB_SYS_BOOT_L:
+    case SRGB_SYS_RST_L:
+        if (side0_mask != 0U) {
+            target_mask = side0_mask;
+            wait_all = true;
+        } else if (unk_mask != 0U) {
+            target_mask = unk_mask;
+            wait_all = false;
+        } else {
+            snprintf(t1, sizeof(t1), "L");
+            snprintf(t2, sizeof(t2), "OFF");
+            err_offline = true;
+        }
+        if (!err_offline) {
+            bool is_boot = (cmd == SRGB_SYS_BOOT_L);
+            snprintf(t1, sizeof(t1), "%s", is_boot ? "UF2" : "RST");
+            snprintf(t2, sizeof(t2), "L");
+            snprintf(done_l1, sizeof(done_l1), "%s", is_boot ? "UF2 L" : "RST L");
+        }
+        break;
+    case SRGB_SYS_BOOT_R:
+    case SRGB_SYS_RST_R:
+        if (side1_mask != 0U) {
+            target_mask = side1_mask;
+            wait_all = true;
+        } else if (unk_mask != 0U) {
+            target_mask = unk_mask;
+            wait_all = false;
+        } else {
+            snprintf(t1, sizeof(t1), "R");
+            snprintf(t2, sizeof(t2), "OFF");
+            err_offline = true;
+        }
+        if (!err_offline) {
+            bool is_boot = (cmd == SRGB_SYS_BOOT_R);
+            snprintf(t1, sizeof(t1), "%s", is_boot ? "UF2" : "RST");
+            snprintf(t2, sizeof(t2), "R");
+            snprintf(done_l1, sizeof(done_l1), "%s", is_boot ? "UF2 R" : "RST R");
+        }
+        break;
+    default:
+        k_mutex_unlock(&dhub_lock);
+        return;
+    }
+
+    if (!err_offline && target_mask != 0U) {
+        dsys.active = true;
+        dsys.cmd = cmd;
+        dsys.target_mask = target_mask;
+        dsys.pending_mask = target_mask;
+        dsys.wait_all = wait_all;
+        dsys.flush_needed = flush_needed;
+        dsys.start_ms = k_uptime_get();
+        dsys.tx_count = already_tx_by_global ? 1U : 0U;
+        snprintf(dsys.done_l1, sizeof(dsys.done_l1), "%s", done_l1);
+        dchord.active_id = DCHORD_NONE;
+        dchord.last_stage = 0U;
+        k_work_cancel_delayable(&dchord_work);
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dsys_exec_work,
+                                    (flush_needed || !already_tx_by_global) ? K_NO_WAIT
+                                                                            : K_MSEC(50));
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    if (flush_offline) {
+        dhub_flush_save_async();
+    }
+    if (t1[0] != '\0') {
+        sofle_oled_notify_system(t1, t2);
+    }
+}
+
+static void dchord_work_fn(struct k_work *work) {
+    ARG_UNUSED(work);
+    char t1[12] = {0};
+    char t2[12] = {0};
+    uint32_t trigger_cmd = 0U;
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (dchord.active_id == DCHORD_NONE || dsys.active) {
+        k_mutex_unlock(&dhub_lock);
+        return;
+    }
+
+    int64_t elapsed = k_uptime_get() - dchord.start_ms;
+    uint8_t cid = dchord.active_id;
+    const char *lbl = dchord_label(cid);
+
+    if (elapsed < 350LL) {
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dchord_work,
+                                    K_MSEC(DHUB_CHORD_TICK_MS));
+    } else if (elapsed < 700LL) {
+        if (dchord.last_stage < 1U) {
+            dchord.last_stage = 1U;
+            snprintf(t1, sizeof(t1), "%s", lbl);
+            snprintf(t2, sizeof(t2), "25%%");
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dchord_work,
+                                    K_MSEC(DHUB_CHORD_TICK_MS));
+    } else if (elapsed < 1100LL) {
+        if (dchord.last_stage < 2U) {
+            dchord.last_stage = 2U;
+            snprintf(t1, sizeof(t1), "%s", lbl);
+            snprintf(t2, sizeof(t2), "50%%");
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dchord_work,
+                                    K_MSEC(DHUB_CHORD_TICK_MS));
+    } else if (elapsed < DHUB_CHORD_HOLD_MS) {
+        if (dchord.last_stage < 3U) {
+            dchord.last_stage = 3U;
+            snprintf(t1, sizeof(t1), "%s", lbl);
+            snprintf(t2, sizeof(t2), "75%%");
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dchord_work,
+                                    K_MSEC(DHUB_CHORD_TICK_MS));
+    } else {
+        if (cid == DCHORD_L_BOOT_ALL) {
+            trigger_cmd = SRGB_SYS_BOOT_ALL;
+        } else if (cid == DCHORD_L_OFF || cid == DCHORD_R_OFF) {
+            trigger_cmd = SRGB_SYS_OFF;
+        }
+        dchord.active_id = DCHORD_NONE;
+        dchord.last_stage = 0U;
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    if (trigger_cmd != 0U) {
+        dsys_start_action(trigger_cmd, false);
+    } else if (t1[0] != '\0') {
+        sofle_oled_notify_system(t1, t2);
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(dchord_work, dchord_work_fn);
 
 static void dongle_push_link_work_fn(struct k_work *work) {
     ARG_UNUSED(work);
@@ -882,6 +1314,464 @@ static void dhub_queue_connect_sync(void) {
 }
 
 /* ============================================================================
+ * Multi-Layer Automatic Host OS Detection (0=MAC, 1=WIN, 2=IOS, 3=LNX)
+ *   Layer 1: BLE GATT Host Fingerprinter (ANCS->IOS, DIS PnP/Mfr->MAC/WIN/LNX,
+ *            AMS/CTS fallback->MAC) on BT_CONN_ROLE_PERIPHERAL host links
+ *   Layer 2: Passive USB & BLE HID Auto-Inference (NUM_LOCK->WIN, shortcut votes)
+ *   Layer 3: Manual Override / Auto Re-enable (ADJUST+9 = OLED_OS 5-step cycle)
+ * ============================================================================ */
+
+static uint8_t os_mod_mask;
+static uint8_t os_vote_mac;
+static uint8_t os_vote_win;
+static uint8_t os_vote_lnx;
+
+static void dhub_reset_os_votes_locked(void) {
+    os_vote_mac = 0U;
+    os_vote_win = 0U;
+    os_vote_lnx = 0U;
+}
+
+static bool dhub_set_host_os_for_slot(uint8_t slot, uint8_t os_id, bool manual_lock) {
+    if (slot >= 6U || os_id >= HOST_OS_COUNT) {
+        return false;
+    }
+    uint8_t bit = (uint8_t)(1U << slot);
+    bool changed = false;
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (manual_lock) {
+        if (doled.host_os[slot] != os_id || (doled.host_os_locked_mask & bit) == 0U) {
+            doled.host_os[slot] = os_id;
+            doled.host_os_locked_mask |= bit;
+            changed = true;
+        }
+    } else {
+        if ((doled.host_os_locked_mask & bit) == 0U && doled.host_os[slot] != os_id) {
+            doled.host_os[slot] = os_id;
+            changed = true;
+        }
+    }
+    k_mutex_unlock(&dhub_lock);
+    if (changed) {
+        dhub_queue_save();
+    }
+    return changed;
+}
+
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+enum host_probe_step {
+    HPROBE_IDLE = 0,
+    HPROBE_ANCS,      /* Step 1: Apple ANCS (7905F431...) -> IOS (2) */
+    HPROBE_DIS,       /* Step 2a: Device Information Service (0x180A) */
+    HPROBE_DIS_PNP_D, /* Step 2b: PnP ID characteristic (0x2A50) */
+    HPROBE_DIS_PNP_R, /* Step 2c: Read PnP ID vendor ID -> MAC/WIN/LNX */
+    HPROBE_DIS_MFR_D, /* Step 2d: Manufacturer Name characteristic (0x2A29) */
+    HPROBE_DIS_MFR_R, /* Step 2e: Read Manufacturer Name -> MAC/WIN/LNX */
+    HPROBE_AMS,       /* Step 3a: Apple Media Service (89D3502B...) -> MAC (0) */
+    HPROBE_CTS,       /* Step 3b: Current Time Service (0x1805) -> MAC (0) */
+    HPROBE_DONE,
+};
+
+static struct bt_uuid_128 host_ancs_svc_uuid = BT_UUID_INIT_128(
+    BT_UUID_128_ENCODE(0x7905f431, 0xb5ce, 0x4e99, 0xa40f, 0x4b1e122d00d0));
+static struct bt_uuid_128 host_ams_svc_uuid = BT_UUID_INIT_128(
+    BT_UUID_128_ENCODE(0x89d3502b, 0x0f36, 0x433a, 0x8ef4, 0xc502ad55f8dc));
+static struct bt_uuid_16 host_dis_svc_uuid = BT_UUID_INIT_16(0x180AU);
+static struct bt_uuid_16 host_pnp_chr_uuid = BT_UUID_INIT_16(0x2A50U);
+static struct bt_uuid_16 host_mfr_chr_uuid = BT_UUID_INIT_16(0x2A29U);
+static struct bt_uuid_16 host_cts_svc_uuid = BT_UUID_INIT_16(0x1805U);
+
+struct host_os_probe_ctx {
+    struct bt_conn *conn;
+    uint8_t step;
+    uint8_t bt_slot; /* 1..5 matching active ZMK BLE profile */
+    uint8_t retries;
+    bool in_flight;
+    uint16_t dis_start;
+    uint16_t dis_end;
+    uint16_t val_handle;
+    struct bt_gatt_discover_params disc_params;
+    struct bt_gatt_read_params read_params;
+};
+
+static struct host_os_probe_ctx host_probe;
+static struct k_work_delayable host_probe_work;
+
+static bool host_str_contains_ci(const char *hay, const char *needle) {
+    if (!hay || !needle || !needle[0]) {
+        return false;
+    }
+    for (const char *p = hay; *p != '\0'; p++) {
+        const char *a = p;
+        const char *b = needle;
+        while (*a != '\0' && *b != '\0') {
+            unsigned char ca = (unsigned char)*a;
+            unsigned char cb = (unsigned char)*b;
+            if (ca >= 'A' && ca <= 'Z') {
+                ca = (unsigned char)(ca + ('a' - 'A'));
+            }
+            if (cb >= 'A' && cb <= 'Z') {
+                cb = (unsigned char)(cb + ('a' - 'A'));
+            }
+            if (ca != cb) {
+                break;
+            }
+            a++;
+            b++;
+        }
+        if (*b == '\0') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static uint8_t host_probe_disc_cb(struct bt_conn *conn, const struct bt_gatt_attr *attr,
+                                  struct bt_gatt_discover_params *params) {
+    ARG_UNUSED(params);
+    int8_t detected_os = -1;
+    uint8_t slot = 0U;
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (host_probe.conn != conn) {
+        k_mutex_unlock(&dhub_lock);
+        return BT_GATT_ITER_STOP;
+    }
+    host_probe.in_flight = false;
+    host_probe.retries = 0U;
+    slot = host_probe.bt_slot;
+
+    switch (host_probe.step) {
+    case HPROBE_ANCS:
+        if (attr != NULL) {
+            detected_os = 2; /* IOS (ANCS is exclusive to iPhone/iPad) */
+            host_probe.step = HPROBE_DONE;
+        } else {
+            host_probe.step = HPROBE_DIS;
+        }
+        break;
+    case HPROBE_DIS:
+        if (attr != NULL) {
+            const struct bt_gatt_service_val *svc =
+                (const struct bt_gatt_service_val *)attr->user_data;
+            host_probe.dis_start = attr->handle;
+            host_probe.dis_end = svc ? svc->end_handle : BT_ATT_LAST_ATTRIBUTE_HANDLE;
+            if (host_probe.dis_start != 0U && host_probe.dis_end >= host_probe.dis_start) {
+                host_probe.step = HPROBE_DIS_PNP_D;
+            } else {
+                host_probe.step = HPROBE_AMS;
+            }
+        } else {
+            host_probe.step = HPROBE_AMS;
+        }
+        break;
+    case HPROBE_DIS_PNP_D:
+        if (attr != NULL) {
+            host_probe.val_handle = bt_gatt_attr_value_handle(attr);
+            host_probe.step = (host_probe.val_handle != 0U) ? HPROBE_DIS_PNP_R : HPROBE_DIS_MFR_D;
+        } else {
+            host_probe.step = HPROBE_DIS_MFR_D;
+        }
+        break;
+    case HPROBE_DIS_MFR_D:
+        if (attr != NULL) {
+            host_probe.val_handle = bt_gatt_attr_value_handle(attr);
+            host_probe.step = (host_probe.val_handle != 0U) ? HPROBE_DIS_MFR_R : HPROBE_AMS;
+        } else {
+            host_probe.step = HPROBE_AMS;
+        }
+        break;
+    case HPROBE_AMS:
+        if (attr != NULL) {
+            detected_os = 0; /* MAC (AMS without ANCS) */
+            host_probe.step = HPROBE_DONE;
+        } else {
+            host_probe.step = HPROBE_CTS;
+        }
+        break;
+    case HPROBE_CTS:
+        if (attr != NULL) {
+            detected_os = 0; /* MAC (CTS fallback) */
+        }
+        host_probe.step = HPROBE_DONE;
+        break;
+    default:
+        host_probe.step = HPROBE_DONE;
+        break;
+    }
+
+    if (host_probe.step != HPROBE_DONE && host_probe.step != HPROBE_IDLE) {
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &host_probe_work, K_MSEC(40));
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    if (detected_os >= 0 && slot >= 1U && slot <= 5U) {
+        (void)dhub_set_host_os_for_slot(slot, (uint8_t)detected_os, false);
+    }
+    return BT_GATT_ITER_STOP;
+}
+
+static uint8_t host_probe_read_cb(struct bt_conn *conn, uint8_t err,
+                                  struct bt_gatt_read_params *params, const void *data,
+                                  uint16_t length) {
+    ARG_UNUSED(params);
+    int8_t detected_os = -1;
+    uint8_t slot = 0U;
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (host_probe.conn != conn) {
+        k_mutex_unlock(&dhub_lock);
+        return BT_GATT_ITER_STOP;
+    }
+    host_probe.in_flight = false;
+    host_probe.retries = 0U;
+    slot = host_probe.bt_slot;
+
+    if (host_probe.step == HPROBE_DIS_PNP_R) {
+        if (!err && data != NULL && length >= 3U) {
+            const uint8_t *b = (const uint8_t *)data;
+            uint16_t vid = (uint16_t)b[1] | ((uint16_t)b[2] << 8);
+            if (vid == 0x004CU || vid == 0x05ACU) {
+                detected_os = 0; /* MAC (Apple BT SIG / USB-IF) */
+            } else if (vid == 0x0006U || vid == 0x045EU) {
+                detected_os = 1; /* WIN (Microsoft BT SIG / USB-IF) */
+            } else if (vid == 0x001DU || vid == 0x1D6BU) {
+                detected_os = 3; /* LNX (BlueZ / Linux Foundation) */
+            }
+        }
+        host_probe.step = (detected_os >= 0) ? HPROBE_DONE : HPROBE_DIS_MFR_D;
+    } else if (host_probe.step == HPROBE_DIS_MFR_R) {
+        if (!err && data != NULL && length >= 1U) {
+            char mfr[32];
+            size_t n = MIN((size_t)length, sizeof(mfr) - 1U);
+            memcpy(mfr, data, n);
+            mfr[n] = '\0';
+            if (host_str_contains_ci(mfr, "apple")) {
+                detected_os = 0; /* MAC */
+            } else if (host_str_contains_ci(mfr, "microsoft")) {
+                detected_os = 1; /* WIN */
+            } else if (host_str_contains_ci(mfr, "bluez") ||
+                       host_str_contains_ci(mfr, "linux")) {
+                detected_os = 3; /* LNX */
+            }
+        }
+        host_probe.step = (detected_os >= 0) ? HPROBE_DONE : HPROBE_AMS;
+    } else {
+        host_probe.step = HPROBE_DONE;
+    }
+
+    if (host_probe.step != HPROBE_DONE && host_probe.step != HPROBE_IDLE) {
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &host_probe_work, K_MSEC(40));
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    if (detected_os >= 0 && slot >= 1U && slot <= 5U) {
+        (void)dhub_set_host_os_for_slot(slot, (uint8_t)detected_os, false);
+    }
+    return BT_GATT_ITER_STOP;
+}
+
+static void host_probe_work_fn(struct k_work *work) {
+    ARG_UNUSED(work);
+    uint8_t cur_bt_slot = (uint8_t)(1U + (zmk_ble_active_profile_index() % 5U));
+
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    struct bt_conn *conn = host_probe.conn ? bt_conn_ref(host_probe.conn) : NULL;
+    if (!conn || host_probe.in_flight || host_probe.step == HPROBE_IDLE ||
+        host_probe.step == HPROBE_DONE) {
+        k_mutex_unlock(&dhub_lock);
+        if (conn) {
+            bt_conn_unref(conn);
+        }
+        return;
+    }
+
+    /* Refresh active BLE slot on initial step; skip GATT traffic if slot is manually locked */
+    if (host_probe.step == HPROBE_ANCS) {
+        host_probe.bt_slot = cur_bt_slot;
+    }
+    if ((doled.host_os_locked_mask & (uint8_t)(1U << host_probe.bt_slot)) != 0U) {
+        host_probe.step = HPROBE_DONE;
+        k_mutex_unlock(&dhub_lock);
+        bt_conn_unref(conn);
+        return;
+    }
+
+    bool do_read = false;
+    host_probe.in_flight = true;
+
+    if (host_probe.step == HPROBE_DIS_PNP_R || host_probe.step == HPROBE_DIS_MFR_R) {
+        do_read = true;
+        memset(&host_probe.read_params, 0, sizeof(host_probe.read_params));
+        host_probe.read_params.func = host_probe_read_cb;
+        host_probe.read_params.handle_count = 1U;
+        host_probe.read_params.single.handle = host_probe.val_handle;
+        host_probe.read_params.single.offset = 0U;
+    } else {
+        memset(&host_probe.disc_params, 0, sizeof(host_probe.disc_params));
+        host_probe.disc_params.func = host_probe_disc_cb;
+        switch (host_probe.step) {
+        case HPROBE_ANCS:
+            host_probe.disc_params.uuid = &host_ancs_svc_uuid.uuid;
+            host_probe.disc_params.start_handle = BT_ATT_FIRST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.end_handle = BT_ATT_LAST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.type = BT_GATT_DISCOVER_PRIMARY;
+            break;
+        case HPROBE_DIS:
+            host_probe.disc_params.uuid = &host_dis_svc_uuid.uuid;
+            host_probe.disc_params.start_handle = BT_ATT_FIRST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.end_handle = BT_ATT_LAST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.type = BT_GATT_DISCOVER_PRIMARY;
+            break;
+        case HPROBE_DIS_PNP_D:
+            host_probe.disc_params.uuid = &host_pnp_chr_uuid.uuid;
+            host_probe.disc_params.start_handle = host_probe.dis_start;
+            host_probe.disc_params.end_handle = host_probe.dis_end;
+            host_probe.disc_params.type = BT_GATT_DISCOVER_CHARACTERISTIC;
+            break;
+        case HPROBE_DIS_MFR_D:
+            host_probe.disc_params.uuid = &host_mfr_chr_uuid.uuid;
+            host_probe.disc_params.start_handle = host_probe.dis_start;
+            host_probe.disc_params.end_handle = host_probe.dis_end;
+            host_probe.disc_params.type = BT_GATT_DISCOVER_CHARACTERISTIC;
+            break;
+        case HPROBE_AMS:
+            host_probe.disc_params.uuid = &host_ams_svc_uuid.uuid;
+            host_probe.disc_params.start_handle = BT_ATT_FIRST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.end_handle = BT_ATT_LAST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.type = BT_GATT_DISCOVER_PRIMARY;
+            break;
+        case HPROBE_CTS:
+            host_probe.disc_params.uuid = &host_cts_svc_uuid.uuid;
+            host_probe.disc_params.start_handle = BT_ATT_FIRST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.end_handle = BT_ATT_LAST_ATTRIBUTE_HANDLE;
+            host_probe.disc_params.type = BT_GATT_DISCOVER_PRIMARY;
+            break;
+        default:
+            host_probe.in_flight = false;
+            host_probe.step = HPROBE_DONE;
+            k_mutex_unlock(&dhub_lock);
+            bt_conn_unref(conn);
+            return;
+        }
+    }
+    k_mutex_unlock(&dhub_lock);
+
+    int err = do_read ? bt_gatt_read(conn, &host_probe.read_params)
+                      : bt_gatt_discover(conn, &host_probe.disc_params);
+    if (err != 0) {
+        k_mutex_lock(&dhub_lock, K_FOREVER);
+        if (host_probe.conn == conn) {
+            host_probe.in_flight = false;
+            if ((err == -ENOMEM || err == -EAGAIN || err == -EBUSY || err == -EACCES) &&
+                host_probe.retries < 4U) {
+                host_probe.retries++;
+                k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &host_probe_work,
+                                            K_MSEC(500));
+            } else {
+                host_probe.step = HPROBE_DONE;
+            }
+        }
+        k_mutex_unlock(&dhub_lock);
+    }
+    bt_conn_unref(conn);
+}
+static K_WORK_DELAYABLE_DEFINE(host_probe_work, host_probe_work_fn);
+
+static void host_probe_on_connected(struct bt_conn *conn) {
+    struct bt_conn *old_conn = NULL;
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (host_probe.conn != NULL) {
+        old_conn = host_probe.conn;
+        k_work_cancel_delayable(&host_probe_work);
+    }
+    host_probe.conn = bt_conn_ref(conn);
+    host_probe.step = HPROBE_ANCS;
+    host_probe.bt_slot = 1U;
+    host_probe.retries = 0U;
+    host_probe.in_flight = false;
+    host_probe.dis_start = 0U;
+    host_probe.dis_end = 0U;
+    host_probe.val_handle = 0U;
+    dhub_reset_os_votes_locked();
+    /* Wait 900 ms so BLE HID pairing/encryption settles cleanly before GATT probe */
+    k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &host_probe_work, K_MSEC(900));
+    k_mutex_unlock(&dhub_lock);
+
+    if (old_conn != NULL) {
+        bt_conn_unref(old_conn);
+    }
+}
+
+static bool host_probe_on_disconnected(struct bt_conn *conn) {
+    struct bt_conn *old_conn = NULL;
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if (host_probe.conn != conn) {
+        k_mutex_unlock(&dhub_lock);
+        return false;
+    }
+    old_conn = host_probe.conn;
+    host_probe.conn = NULL;
+    host_probe.step = HPROBE_IDLE;
+    host_probe.in_flight = false;
+    host_probe.retries = 0U;
+    host_probe.dis_start = 0U;
+    host_probe.dis_end = 0U;
+    host_probe.val_handle = 0U;
+    k_work_cancel_delayable(&host_probe_work);
+    dhub_reset_os_votes_locked();
+    os_mod_mask = 0U;
+    k_mutex_unlock(&dhub_lock);
+
+    if (old_conn != NULL) {
+        bt_conn_unref(old_conn);
+    }
+    return true;
+}
+
+static void host_probe_rearm_locked(uint8_t os_slot) {
+    if (os_slot >= 1U && os_slot <= 5U && host_probe.conn != NULL && !host_probe.in_flight) {
+        host_probe.step = HPROBE_ANCS;
+        host_probe.bt_slot = os_slot;
+        host_probe.retries = 0U;
+        host_probe.dis_start = 0U;
+        host_probe.dis_end = 0U;
+        host_probe.val_handle = 0U;
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &host_probe_work, K_MSEC(50));
+    }
+}
+#else
+static inline void host_probe_on_connected(struct bt_conn *conn) { ARG_UNUSED(conn); }
+static inline bool host_probe_on_disconnected(struct bt_conn *conn) {
+    ARG_UNUSED(conn);
+    return false;
+}
+static inline void host_probe_rearm_locked(uint8_t os_slot) { ARG_UNUSED(os_slot); }
+#endif /* CONFIG_ZMK_BLE */
+
+void sofle_dongle_set_host_os_hint(uint8_t os_id, bool manual_lock) {
+    uint8_t slot = dhub_current_os_slot();
+    (void)dhub_set_host_os_for_slot(slot, os_id, manual_lock);
+}
+
+void sofle_dongle_set_host_os_auto(void) {
+    uint8_t slot = dhub_current_os_slot();
+    uint8_t bit = (uint8_t)(1U << slot);
+    bool changed = false;
+    k_mutex_lock(&dhub_lock, K_FOREVER);
+    if ((doled.host_os_locked_mask & bit) != 0U) {
+        doled.host_os_locked_mask &= (uint8_t)~bit;
+        changed = true;
+    }
+    dhub_reset_os_votes_locked();
+    host_probe_rearm_locked(slot);
+    k_mutex_unlock(&dhub_lock);
+    if (changed) {
+        dhub_queue_save();
+    }
+}
+
+/* ============================================================================
  * Multi-Peripheral 3-Byte GATT Telemetry Monitor [usb_vbus, batt_pct, side_id]
  * ============================================================================ */
 
@@ -926,7 +1816,7 @@ static void dongle_apply_peer_telemetry(struct bt_conn *conn, bool usb_on, int16
         k_work_submit(&dongle_push_rgb_work);
     }
     if (show_toast) {
-        sofle_oled_notify_toast("KBD PWR", now_uni ? "USB+" : (boosted ? "BST!" : "ECO"));
+        sofle_oled_notify_toast("PWR", now_uni ? "USB+" : (boosted ? "BST!" : "ECO"));
     }
 }
 
@@ -1139,7 +2029,14 @@ static void dongle_peer_connected(struct bt_conn *conn, uint8_t err) {
         return;
     }
     struct bt_conn_info info;
-    if (bt_conn_get_info(conn, &info) != 0 || info.role != BT_CONN_ROLE_CENTRAL) {
+    if (bt_conn_get_info(conn, &info) != 0) {
+        return;
+    }
+    if (info.role == BT_CONN_ROLE_PERIPHERAL) {
+        host_probe_on_connected(conn);
+        return;
+    }
+    if (info.role != BT_CONN_ROLE_CENTRAL) {
         return;
     }
     k_mutex_lock(&dhub_lock, K_FOREVER);
@@ -1172,6 +2069,9 @@ static void dongle_peer_connected(struct bt_conn *conn, uint8_t err) {
 
 static void dongle_peer_disconnected(struct bt_conn *conn, uint8_t reason) {
     ARG_UNUSED(reason);
+    if (host_probe_on_disconnected(conn)) {
+        return;
+    }
     k_mutex_lock(&dhub_lock, K_FOREVER);
     int idx = peer_index_by_conn_locked(conn);
     if (idx < 0) {
@@ -1180,6 +2080,7 @@ static void dongle_peer_disconnected(struct bt_conn *conn, uint8_t reason) {
     }
     bool prev_uni = drgb.unified_usb_ok;
     struct bt_conn *old_conn = peers[idx].conn;
+    int8_t old_side = peers[idx].side;
     peers[idx].conn = NULL;
     peers[idx].val_handle = 0;
     peers[idx].usb_powered = false;
@@ -1192,9 +2093,46 @@ static void dongle_peer_disconnected(struct bt_conn *conn, uint8_t reason) {
     k_work_cancel_delayable(&peers[idx].disc_work);
     k_work_cancel_delayable(&peers[idx].sub_work);
     k_work_cancel_delayable(&peers[idx].read_work);
+
+    /* Clear disconnected peer's key bitmask so no held chord key can ever stick */
+    bool any_conn = false;
+    for (int i = 0; i < MAX_PEERS; i++) {
+        if (peers[i].conn != NULL) {
+            any_conn = true;
+            break;
+        }
+    }
+    if (!any_conn || old_side < 0) {
+        dchord.left_mask = 0ULL;
+        dchord.right_mask = 0ULL;
+    } else if (old_side == 0) {
+        dchord.left_mask = 0ULL;
+    } else {
+        dchord.right_mask = 0ULL;
+    }
+    uint8_t matched_after = dchord_match_locked();
+    if (matched_after != dchord.active_id) {
+        dchord.active_id = matched_after;
+        dchord.last_stage = 0U;
+        if (matched_after == DCHORD_NONE) {
+            k_work_cancel_delayable(&dchord_work);
+        }
+    }
+
+    /* Expedite split system command completion on target-peer disconnect confirmation */
+    if (dsys.active) {
+        dsys.pending_mask &= (uint8_t)~(1U << idx);
+        bool confirmed = dsys.wait_all ? (dsys.pending_mask == 0U)
+                                       : (dsys.pending_mask != dsys.target_mask);
+        if (confirmed) {
+            k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dsys_exec_work,
+                                        K_MSEC(30));
+        }
+    }
+
     bool now_uni = dongle_compute_unified_usb_locked();
     drgb.unified_usb_ok = now_uni;
-    bool show_toast = (prev_uni != now_uni) && drgb.ambient_on;
+    bool show_toast = (prev_uni != now_uni) && drgb.ambient_on && !dsys.active;
     bool boosted = drgb.battery_boost;
     k_mutex_unlock(&dhub_lock);
 
@@ -1205,7 +2143,7 @@ static void dongle_peer_disconnected(struct bt_conn *conn, uint8_t reason) {
         k_work_submit(&dongle_push_rgb_work);
     }
     if (show_toast) {
-        sofle_oled_notify_toast("KBD PWR", now_uni ? "USB+" : (boosted ? "BST!" : "ECO"));
+        sofle_oled_notify_toast("PWR", now_uni ? "USB+" : (boosted ? "BST!" : "ECO"));
     }
 }
 
@@ -1296,6 +2234,7 @@ void sofle_dongle_get_hub_telemetry(struct sofle_dongle_hub_telemetry *out) {
     }
     memset(out, 0, sizeof(*out));
     int64_t now = k_uptime_get();
+    uint8_t os_slot = dhub_current_os_slot();
     k_mutex_lock(&dhub_lock, K_FOREVER);
 
     out->rgb_ambient_on = drgb.ambient_on;
@@ -1305,6 +2244,8 @@ void sofle_dongle_get_hub_telemetry(struct sofle_dongle_hub_telemetry *out) {
     out->rgb_usb_plus = drgb.unified_usb_ok;
     out->rgb_boost = drgb.battery_boost;
     out->lifetime_keys = doled.key_count;
+    out->host_os = doled.host_os[os_slot] % HOST_OS_COUNT;
+    out->host_os_auto = ((doled.host_os_locked_mask & (uint8_t)(1U << os_slot)) == 0U);
 
     uint8_t conn_cnt = 0;
     for (int i = 0; i < MAX_PEERS; i++) {
@@ -1556,7 +2497,7 @@ static void link_clock_work_fn(struct k_work *work) {
     } else if (doled.left_page == SOFLE_OLED_PAGE_EYES) {
         if (doled.caps_on || active_fx == OLED_FX_CAPS) {
             doled.eye_mood = 2;
-        } else if (doled.layer_idx > 0) {
+        } else if (doled.layer_idx >= 1U && doled.layer_idx <= 3U) {
             doled.eye_mood = 1;
         } else if (doled.wpm_curr >= 45 || active_fx == OLED_FX_ENTER) {
             doled.eye_mood = 3;
@@ -1662,15 +2603,61 @@ static int dhub_event_listener(const zmk_event_t *eh) {
     int64_t now = k_uptime_get();
 
     const struct zmk_position_state_changed *pos = as_zmk_position_state_changed(eh);
-    if (pos && pos->state) {
-        if (pos->position >= 60 && pos->position <= 63) {
-            sofle_dongle_led_key_pulse((uint8_t)(pos->position - 60));
+    if (pos) {
+        if (pos->position >= 60U) {
+            if (pos->state && pos->position <= 63U) {
+                sofle_dongle_led_key_pulse((uint8_t)(pos->position - 60U));
+            }
             return 0;
         }
 
         bool push_wake = false;
         bool milestone_hit = false;
+        bool chord_aborted = false;
+        uint8_t hit_kind = OLED_MS_NONE;
+        int64_t hit_until = 0;
+        uint32_t hit_keys = 0;
         k_mutex_lock(&dhub_lock, K_FOREVER);
+
+        /* Track 60-key left/right position bitmask for single-hand 1.5s dual-sync chords */
+        bool typed_left = pos_is_left_half(pos->position);
+        uint64_t bit = DHUB_POS_BIT(pos->position);
+        if (typed_left) {
+            if (pos->state) {
+                dchord.left_mask |= bit;
+            } else {
+                dchord.left_mask &= ~bit;
+            }
+        } else {
+            if (pos->state) {
+                dchord.right_mask |= bit;
+            } else {
+                dchord.right_mask &= ~bit;
+            }
+        }
+        uint8_t matched = dchord_match_locked();
+        if (matched != dchord.active_id) {
+            if (dchord.active_id != DCHORD_NONE && dchord.last_stage >= 1U && !dsys.active) {
+                chord_aborted = true;
+            }
+            dchord.active_id = matched;
+            dchord.last_stage = 0U;
+            dchord.start_ms = now;
+            if (matched != DCHORD_NONE && !dsys.active) {
+                k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dchord_work,
+                                            K_MSEC(DHUB_CHORD_TICK_MS));
+            } else {
+                k_work_cancel_delayable(&dchord_work);
+            }
+        }
+
+        if (!pos->state) {
+            k_mutex_unlock(&dhub_lock);
+            if (chord_aborted) {
+                sofle_oled_notify_system("HOLD", "ABRT");
+            }
+            return 0;
+        }
 
         doled.key_count++;
         if (doled.key_count >= KEY_COUNT_LIMIT) {
@@ -1685,7 +2672,6 @@ static int dhub_event_listener(const zmk_event_t *eh) {
         }
 
         /* Dual-screen linked reactive interactions with anti-thrash cooldown */
-        bool typed_left = pos_is_left_half(pos->position);
         uint8_t want_gaze = typed_left ? 1U : 2U;
         bool trigger_sync = false;
         int64_t react_age = now - doled.last_link_react_ms;
@@ -1785,9 +2771,6 @@ static int dhub_event_listener(const zmk_event_t *eh) {
         }
 
         /* 7.0s Dual-Screen + Dongle HD Full-Color Easter Egg every 1000 keypresses */
-        uint8_t hit_kind = OLED_MS_NONE;
-        int64_t hit_until = 0;
-        uint32_t hit_keys = 0;
         if ((doled.key_count % 1000U) == 0U) {
             uint8_t kind = dlink_pick_milestone_egg_locked(now);
             doled.milestone_kind = kind;
@@ -1803,6 +2786,9 @@ static int dhub_event_listener(const zmk_event_t *eh) {
         }
         k_mutex_unlock(&dhub_lock);
 
+        if (chord_aborted) {
+            sofle_oled_notify_system("HOLD", "ABRT");
+        }
         if (push_wake) {
             k_work_submit(&dongle_push_wake_work);
         }
@@ -1815,7 +2801,110 @@ static int dhub_event_listener(const zmk_event_t *eh) {
     }
 
     const struct zmk_keycode_state_changed *kc = as_zmk_keycode_state_changed(eh);
-    if (kc && kc->state && kc->usage_page == HID_USAGE_KEY) {
+    if (kc) {
+        uint8_t os_slot = dhub_current_os_slot();
+        int8_t vote_winner = -1;
+
+        /* Track live modifier state for Layer 2 passive USB/BLE HID OS inference */
+        k_mutex_lock(&dhub_lock, K_FOREVER);
+        if (kc->usage_page == HID_USAGE_KEY &&
+            kc->keycode >= HID_USAGE_KEY_KEYBOARD_LEFTCONTROL &&
+            kc->keycode <= HID_USAGE_KEY_KEYBOARD_RIGHT_GUI) {
+            uint8_t mbit = (uint8_t)(1U << (kc->keycode - HID_USAGE_KEY_KEYBOARD_LEFTCONTROL));
+            if (kc->state) {
+                os_mod_mask |= (uint8_t)(mbit | kc->explicit_modifiers);
+            } else {
+                os_mod_mask &= (uint8_t)~(mbit | kc->explicit_modifiers);
+            }
+        } else if (kc->explicit_modifiers != 0U) {
+            if (kc->state) {
+                os_mod_mask |= kc->explicit_modifiers;
+            } else {
+                os_mod_mask &= (uint8_t)~kc->explicit_modifiers;
+            }
+        }
+
+        if (kc->state && kc->usage_page == HID_USAGE_KEY &&
+            (doled.host_os_locked_mask & (uint8_t)(1U << os_slot)) == 0U) {
+            uint8_t eff_mods = os_mod_mask | kc->implicit_modifiers | kc->explicit_modifiers;
+            bool has_gui = (eff_mods & (MOD_LGUI | MOD_RGUI)) != 0U;
+            bool has_ctrl = (eff_mods & (MOD_LCTL | MOD_RCTL)) != 0U;
+            bool has_alt = (eff_mods & (MOD_LALT | MOD_RALT)) != 0U;
+            bool has_shift = (eff_mods & (MOD_LSFT | MOD_RSFT)) != 0U;
+
+            if (has_gui && !has_ctrl && !has_alt) {
+                switch (kc->keycode) {
+                case HID_USAGE_KEY_KEYBOARD_C:
+                case HID_USAGE_KEY_KEYBOARD_V:
+                case HID_USAGE_KEY_KEYBOARD_X:
+                case HID_USAGE_KEY_KEYBOARD_Z:
+                case HID_USAGE_KEY_KEYBOARD_A:
+                case HID_USAGE_KEY_KEYBOARD_S:
+                case HID_USAGE_KEY_KEYBOARD_W:
+                case HID_USAGE_KEY_KEYBOARD_Q:
+                case HID_USAGE_KEY_KEYBOARD_T:
+                case HID_USAGE_KEY_KEYBOARD_F:
+                case HID_USAGE_KEY_KEYBOARD_TAB:
+                case HID_USAGE_KEY_KEYBOARD_SPACEBAR:
+                    os_vote_mac = (uint8_t)MIN(10U, (uint32_t)os_vote_mac + 2U);
+                    break;
+                case HID_USAGE_KEY_KEYBOARD_E:
+                case HID_USAGE_KEY_KEYBOARD_L:
+                case HID_USAGE_KEY_KEYBOARD_R:
+                case HID_USAGE_KEY_KEYBOARD_D:
+                    if (!has_shift) {
+                        os_vote_win = (uint8_t)MIN(10U, (uint32_t)os_vote_win + 2U);
+                    }
+                    break;
+                default:
+                    break;
+                }
+            } else if (has_ctrl && has_shift && !has_gui && !has_alt) {
+                if (kc->keycode == HID_USAGE_KEY_KEYBOARD_C ||
+                    kc->keycode == HID_USAGE_KEY_KEYBOARD_V) {
+                    os_vote_lnx = (uint8_t)MIN(10U, (uint32_t)os_vote_lnx + 2U);
+                }
+            } else if (has_ctrl && !has_shift && !has_gui && !has_alt) {
+                switch (kc->keycode) {
+                case HID_USAGE_KEY_KEYBOARD_C:
+                case HID_USAGE_KEY_KEYBOARD_V:
+                case HID_USAGE_KEY_KEYBOARD_X:
+                case HID_USAGE_KEY_KEYBOARD_Z:
+                case HID_USAGE_KEY_KEYBOARD_A:
+                case HID_USAGE_KEY_KEYBOARD_S:
+                case HID_USAGE_KEY_KEYBOARD_W:
+                case HID_USAGE_KEY_KEYBOARD_F:
+                    os_vote_win = (uint8_t)MIN(10U, (uint32_t)os_vote_win + 1U);
+                    break;
+                default:
+                    break;
+                }
+            } else if (has_alt && !has_ctrl && !has_gui &&
+                       kc->keycode == HID_USAGE_KEY_KEYBOARD_TAB) {
+                os_vote_win = (uint8_t)MIN(10U, (uint32_t)os_vote_win + 1U);
+            }
+
+            if (os_vote_mac >= 2U) {
+                vote_winner = 0; /* MAC */
+                dhub_reset_os_votes_locked();
+            } else if (os_vote_win >= 2U) {
+                vote_winner = 1; /* WIN */
+                dhub_reset_os_votes_locked();
+            } else if (os_vote_lnx >= 2U) {
+                vote_winner = 3; /* LNX */
+                dhub_reset_os_votes_locked();
+            }
+        }
+        k_mutex_unlock(&dhub_lock);
+
+        if (vote_winner >= 0) {
+            (void)dhub_set_host_os_for_slot(os_slot, (uint8_t)vote_winner, false);
+        }
+
+        if (!kc->state || kc->usage_page != HID_USAGE_KEY) {
+            return 0;
+        }
+
         uint8_t fx = OLED_FX_NONE;
         switch (kc->keycode) {
         case HID_USAGE_KEY_KEYBOARD_SPACEBAR:
@@ -1920,6 +3009,11 @@ static int dhub_event_listener(const zmk_event_t *eh) {
     const struct zmk_hid_indicators_changed *hid = as_zmk_hid_indicators_changed(eh);
     if (hid) {
         bool new_caps = (hid->indicators & HID_INDICATOR_CAPS_LOCK) != 0;
+        bool num_lock = (hid->indicators & HID_INDICATOR_NUM_LOCK) != 0;
+        if (num_lock) {
+            /* macOS/iOS never assert keyboard Num Lock LED -> immediate WIN auto-hint */
+            sofle_dongle_set_host_os_hint(1U, false);
+        }
         k_mutex_lock(&dhub_lock, K_FOREVER);
         if (new_caps != doled.caps_on) {
             doled.caps_on = new_caps;
@@ -1949,7 +3043,19 @@ static int dhub_event_listener(const zmk_event_t *eh) {
 
     const struct zmk_layer_state_changed *lyr = as_zmk_layer_state_changed(eh);
     if (lyr) {
-        uint8_t new_layer = zmk_keymap_highest_layer_active();
+        /* Priority: 3 (ADJ) -> 2 (RAIS) -> 1 (FUNC) -> 4 (CODE) -> 0 (BASE) for split OLED sync */
+        uint8_t new_layer = 0U;
+        if (zmk_keymap_layer_active(3U)) {
+            new_layer = 3U;
+        } else if (zmk_keymap_layer_active(2U)) {
+            new_layer = 2U;
+        } else if (zmk_keymap_layer_active(1U)) {
+            new_layer = 1U;
+#if ZMK_KEYMAP_LAYERS_LEN > 4
+        } else if (zmk_keymap_layer_active(4U)) {
+            new_layer = 4U;
+#endif
+        }
         k_mutex_lock(&dhub_lock, K_FOREVER);
         bool changed = (new_layer != drgb.active_layer);
         drgb.active_layer = new_layer;
@@ -1969,6 +3075,21 @@ static int dhub_event_listener(const zmk_event_t *eh) {
         return 0;
     }
 
+    const struct zmk_endpoint_changed *ep = as_zmk_endpoint_changed(eh);
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+    const struct zmk_ble_active_profile_changed *ble_prof =
+        as_zmk_ble_active_profile_changed(eh);
+    if (ep || ble_prof) {
+#else
+    if (ep) {
+#endif
+        k_mutex_lock(&dhub_lock, K_FOREVER);
+        dhub_reset_os_votes_locked();
+        os_mod_mask = 0U;
+        k_mutex_unlock(&dhub_lock);
+        return 0;
+    }
+
     const struct zmk_activity_state_changed *act = as_zmk_activity_state_changed(eh);
     if (act) {
         if (act->state == ZMK_ACTIVITY_ACTIVE) {
@@ -1981,8 +3102,14 @@ static int dhub_event_listener(const zmk_event_t *eh) {
             k_mutex_unlock(&dhub_lock);
             k_work_submit(&dongle_push_wake_work);
         } else if (act->state == ZMK_ACTIVITY_IDLE) {
+            k_mutex_lock(&dhub_lock, K_FOREVER);
+            os_mod_mask = 0U;
+            k_mutex_unlock(&dhub_lock);
             dhub_flush_save_async();
         } else if (act->state == ZMK_ACTIVITY_SLEEP) {
+            k_mutex_lock(&dhub_lock, K_FOREVER);
+            os_mod_mask = 0U;
+            k_mutex_unlock(&dhub_lock);
             dhub_flush_save_sync();
         }
         return 0;
@@ -1997,6 +3124,10 @@ ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_keycode_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_hid_indicators_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_layer_state_changed);
 ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_wpm_state_changed);
+ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_endpoint_changed);
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_ble_active_profile_changed);
+#endif
 ZMK_SUBSCRIPTION(sofle_dongle_hub_ev, zmk_activity_state_changed);
 
 /* ============================================================================
@@ -2023,6 +3154,13 @@ static const struct behavior_parameter_value_metadata drgb_param_values[] = {
     {.display_name = "Unlock Battery RGB Limit", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_BOOST},
     {.display_name = "Toggle Status LEDs", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_IND},
     {.display_name = "Show Battery LED Bar", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_BATT},
+    {.display_name = "Atomic Dual Soft-Off", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_OFF},
+    {.display_name = "Bootloader L+R (Both)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_BOOT_ALL},
+    {.display_name = "Bootloader Left Only", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_BOOT_L},
+    {.display_name = "Bootloader Right Only", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_BOOT_R},
+    {.display_name = "Reset Left Only", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_RST_L},
+    {.display_name = "Reset Right Only", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_RST_R},
+    {.display_name = "Reset L+R (Both)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = SRGB_SYS_RST_ALL},
 };
 
 static const struct behavior_parameter_metadata_set drgb_meta_sets[] = {
@@ -2041,21 +3179,21 @@ static void drgb_apply_cmd_to(struct dongle_rgb_state *s, uint32_t cmd, char *t1
     case SRGB_TOG:
         s->ambient_on = !s->ambient_on;
         if (t1) {
-            snprintf(t1, t1s, "KBD RGB");
+            snprintf(t1, t1s, "RGB");
             snprintf(t2, t2s, "%s", s->ambient_on ? rgb_eff_short[s->effect] : "OFF");
         }
         break;
     case SRGB_ON:
         s->ambient_on = true;
         if (t1) {
-            snprintf(t1, t1s, "KBD RGB");
+            snprintf(t1, t1s, "RGB");
             snprintf(t2, t2s, "%s", rgb_eff_short[s->effect]);
         }
         break;
     case SRGB_OFF:
         s->ambient_on = false;
         if (t1) {
-            snprintf(t1, t1s, "KBD RGB");
+            snprintf(t1, t1s, "RGB");
             snprintf(t2, t2s, "OFF");
         }
         break;
@@ -2063,7 +3201,7 @@ static void drgb_apply_cmd_to(struct dongle_rgb_state *s, uint32_t cmd, char *t1
         s->ambient_on = true;
         s->effect = (s->effect + 1U) % SOFLE_RGB_EFF_COUNT;
         if (t1) {
-            snprintf(t1, t1s, "RGB EFF");
+            snprintf(t1, t1s, "EFF");
             snprintf(t2, t2s, "%s", rgb_eff_short[s->effect]);
         }
         break;
@@ -2071,35 +3209,35 @@ static void drgb_apply_cmd_to(struct dongle_rgb_state *s, uint32_t cmd, char *t1
         s->ambient_on = true;
         s->effect = (s->effect + SOFLE_RGB_EFF_COUNT - 1U) % SOFLE_RGB_EFF_COUNT;
         if (t1) {
-            snprintf(t1, t1s, "RGB EFF");
+            snprintf(t1, t1s, "EFF");
             snprintf(t2, t2s, "%s", rgb_eff_short[s->effect]);
         }
         break;
     case SRGB_HUI:
         s->hue = (s->hue + HUE_STEP) % 360U;
         if (t1) {
-            snprintf(t1, t1s, "RGB HUE");
-            snprintf(t2, t2s, "%u DEG", s->hue);
+            snprintf(t1, t1s, "HUE");
+            snprintf(t2, t2s, "%u", s->hue);
         }
         break;
     case SRGB_HUD:
         s->hue = (s->hue + 360U - HUE_STEP) % 360U;
         if (t1) {
-            snprintf(t1, t1s, "RGB HUE");
-            snprintf(t2, t2s, "%u DEG", s->hue);
+            snprintf(t1, t1s, "HUE");
+            snprintf(t2, t2s, "%u", s->hue);
         }
         break;
     case SRGB_SAI:
         s->saturation = MIN(100U, s->saturation + SAT_STEP);
         if (t1) {
-            snprintf(t1, t1s, "RGB SAT");
+            snprintf(t1, t1s, "SAT");
             snprintf(t2, t2s, "%u%%", s->saturation);
         }
         break;
     case SRGB_SAD:
         s->saturation = (s->saturation >= SAT_STEP) ? (s->saturation - SAT_STEP) : 0U;
         if (t1) {
-            snprintf(t1, t1s, "RGB SAT");
+            snprintf(t1, t1s, "SAT");
             snprintf(t2, t2s, "%u%%", s->saturation);
         }
         break;
@@ -2109,7 +3247,7 @@ static void drgb_apply_cmd_to(struct dongle_rgb_state *s, uint32_t cmd, char *t1
             s->brightness = MIN(cap, (uint8_t)(s->brightness + BRT_STEP));
         }
         if (t1) {
-            snprintf(t1, t1s, "RGB BRT");
+            snprintf(t1, t1s, "BRT");
             snprintf(t2, t2s, "%u%%", MIN(s->brightness, cap));
         }
         break;
@@ -2119,7 +3257,7 @@ static void drgb_apply_cmd_to(struct dongle_rgb_state *s, uint32_t cmd, char *t1
         uint8_t cur = MIN(s->brightness, cap);
         s->brightness = (cur > BRT_MIN + BRT_STEP) ? (uint8_t)(cur - BRT_STEP) : BRT_MIN;
         if (t1) {
-            snprintf(t1, t1s, "RGB BRT");
+            snprintf(t1, t1s, "BRT");
             snprintf(t2, t2s, "%u%%", s->brightness);
         }
         break;
@@ -2127,35 +3265,35 @@ static void drgb_apply_cmd_to(struct dongle_rgb_state *s, uint32_t cmd, char *t1
     case SRGB_SPI:
         s->speed = MIN(SPEED_MAX, (uint8_t)(s->speed + 1U));
         if (t1) {
-            snprintf(t1, t1s, "RGB SPD");
-            snprintf(t2, t2s, "LV %u", s->speed);
+            snprintf(t1, t1s, "SPD");
+            snprintf(t2, t2s, "%u/5", s->speed);
         }
         break;
     case SRGB_SPD:
         s->speed = (s->speed > SPEED_MIN) ? (uint8_t)(s->speed - 1U) : SPEED_MIN;
         if (t1) {
-            snprintf(t1, t1s, "RGB SPD");
-            snprintf(t2, t2s, "LV %u", s->speed);
+            snprintf(t1, t1s, "SPD");
+            snprintf(t2, t2s, "%u/5", s->speed);
         }
         break;
     case SRGB_DEC:
         s->decay = (s->decay + 1U) % DECAY_COUNT;
         if (t1) {
-            snprintf(t1, t1s, "DECAY");
+            snprintf(t1, t1s, "DEC");
             snprintf(t2, t2s, "%s", rgb_decay_short[s->decay]);
         }
         break;
     case SRGB_BOOST:
         s->battery_boost = !s->battery_boost;
         if (t1) {
-            snprintf(t1, t1s, "RGB PWR");
+            snprintf(t1, t1s, "PWR");
             snprintf(t2, t2s, "%s", s->battery_boost ? "BST!" : "ECO");
         }
         break;
     case SRGB_IND:
         s->indicators_on = !s->indicators_on;
         if (t1) {
-            snprintf(t1, t1s, "KBD IND");
+            snprintf(t1, t1s, "IND");
             snprintf(t2, t2s, "%s", s->indicators_on ? "ON" : "OFF");
         }
         break;
@@ -2169,7 +3307,7 @@ static int drgb_convert_central_params(struct zmk_behavior_binding *binding,
                                        struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
     if (binding->param1 == SRGB_SYNC_STATE || binding->param1 == SRGB_SYNC_LAYER ||
-        binding->param1 == SRGB_SYNC_WAKE || binding->param1 == SRGB_SOFT_OFF) {
+        binding->param1 == SRGB_SYNC_WAKE || dsys_is_sys_cmd(binding->param1)) {
         return 0;
     }
     if (binding->param1 == SRGB_BATT) {
@@ -2200,9 +3338,14 @@ static int drgb_pressed(struct zmk_behavior_binding *binding,
     char t2[16] = {0};
     bool should_save = false;
 
+    if (dsys_is_sys_cmd(binding->param1)) {
+        dsys_start_action(binding->param1, true);
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
     if (binding->param1 == SRGB_BATT) {
-        snprintf(t1, sizeof(t1), "KBD BATT");
-        snprintf(t2, sizeof(t2), "%u%% MIN", (unsigned)MIN(binding->param2, 100U));
+        snprintf(t1, sizeof(t1), "BAT");
+        snprintf(t2, sizeof(t2), "%u%%", (unsigned)MIN(binding->param2, 100U));
         sofle_oled_notify_toast(t1, t2);
         return ZMK_BEHAVIOR_OPAQUE;
     }
@@ -2226,31 +3369,31 @@ static int drgb_pressed(struct zmk_behavior_binding *binding,
                       (prev_dec != drgb.decay) || (prev_ind != drgb.indicators_on);
 
         if (prev_bst != drgb.battery_boost) {
-            snprintf(t1, sizeof(t1), "RGB PWR");
+            snprintf(t1, sizeof(t1), "PWR");
             snprintf(t2, sizeof(t2), "%s", drgb.battery_boost ? "BST!" : "ECO");
         } else if (prev_on != drgb.ambient_on) {
-            snprintf(t1, sizeof(t1), "KBD RGB");
+            snprintf(t1, sizeof(t1), "RGB");
             snprintf(t2, sizeof(t2), "%s", drgb.ambient_on ? rgb_eff_short[drgb.effect] : "OFF");
         } else if (prev_eff != drgb.effect) {
-            snprintf(t1, sizeof(t1), "RGB EFF");
+            snprintf(t1, sizeof(t1), "EFF");
             snprintf(t2, sizeof(t2), "%s", rgb_eff_short[drgb.effect]);
         } else if (prev_hue != drgb.hue) {
-            snprintf(t1, sizeof(t1), "RGB HUE");
-            snprintf(t2, sizeof(t2), "%u DEG", drgb.hue);
+            snprintf(t1, sizeof(t1), "HUE");
+            snprintf(t2, sizeof(t2), "%u", drgb.hue);
         } else if (prev_brt != drgb.brightness) {
-            snprintf(t1, sizeof(t1), "RGB BRT");
+            snprintf(t1, sizeof(t1), "BRT");
             snprintf(t2, sizeof(t2), "%u%%", drgb.brightness);
         } else if (prev_sat != drgb.saturation) {
-            snprintf(t1, sizeof(t1), "RGB SAT");
+            snprintf(t1, sizeof(t1), "SAT");
             snprintf(t2, sizeof(t2), "%u%%", drgb.saturation);
         } else if (prev_spd != drgb.speed) {
-            snprintf(t1, sizeof(t1), "RGB SPD");
-            snprintf(t2, sizeof(t2), "LV %u", drgb.speed);
+            snprintf(t1, sizeof(t1), "SPD");
+            snprintf(t2, sizeof(t2), "%u/5", drgb.speed);
         } else if (prev_dec != drgb.decay) {
-            snprintf(t1, sizeof(t1), "DECAY");
+            snprintf(t1, sizeof(t1), "DEC");
             snprintf(t2, sizeof(t2), "%s", rgb_decay_short[drgb.decay]);
         } else if (prev_ind != drgb.indicators_on) {
-            snprintf(t1, sizeof(t1), "KBD IND");
+            snprintf(t1, sizeof(t1), "IND");
             snprintf(t2, sizeof(t2), "%s", drgb.indicators_on ? "ON" : "OFF");
         }
     } else if (binding->param1 <= SRGB_BOOST) {
@@ -2307,6 +3450,7 @@ static const struct behavior_parameter_value_metadata doled_param_values[] = {
     {.display_name = "OLED Cycle Faster", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_SPI},
     {.display_name = "OLED Cycle Slower", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_SPD},
     {.display_name = "OLED Random/Seq Toggle", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_RAND},
+    {.display_name = "Cycle Host OS Tag (MAC/WIN/IOS/LNX)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_OS},
     {.display_name = "Trigger Random 7s Easter Egg", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_EGG},
     {.display_name = "OLED P1: Bongo Cat", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_SET_PET},
     {.display_name = "OLED P2: WPM Graph", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = OLED_SET_WPM},
@@ -2344,6 +3488,7 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
                          struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
     int64_t now = k_uptime_get();
+    uint8_t os_slot = dhub_current_os_slot();
     bool need_save = false;
     bool cancel_egg = false;
     uint8_t trigger_egg_kind = OLED_MS_NONE;
@@ -2367,11 +3512,11 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         if (linked) {
             doled.link_sync_dirty = false;
             dhub_queue_link_sync_locked(now, true, true, K_NO_WAIT);
-            snprintf(t1, sizeof(t1), "KBD LINK");
+            snprintf(t1, sizeof(t1), "OLD");
             snprintf(t2, sizeof(t2), "%s", sofle_art_oled_name(doled.left_page));
         } else {
             dhub_queue_meta_pages_locked(true, true, true, true, 0, true, K_NO_WAIT);
-            snprintf(t1, sizeof(t1), "KBD OLED");
+            snprintf(t1, sizeof(t1), "OLD");
             snprintf(t2, sizeof(t2), "%s|%s", sofle_art_oled_name(doled.left_page),
                      sofle_art_oled_name(doled.right_page));
         }
@@ -2404,11 +3549,11 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         if (oled_is_linked_page(new_l)) {
             doled.link_sync_dirty = false;
             dhub_queue_link_sync_locked(now, true, true, K_NO_WAIT);
-            snprintf(t1, sizeof(t1), "KBD LINK");
+            snprintf(t1, sizeof(t1), "OLD");
             snprintf(t2, sizeof(t2), "%s", sofle_art_oled_name(new_l));
         } else {
             dhub_queue_meta_pages_locked(true, push_r, true, push_r, 0, true, K_NO_WAIT);
-            snprintf(t1, sizeof(t1), "KBD LEFT");
+            snprintf(t1, sizeof(t1), "OLD L");
             snprintf(t2, sizeof(t2), "%s", sofle_art_oled_name(new_l));
         }
         need_save = true;
@@ -2440,11 +3585,11 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         if (oled_is_linked_page(new_r)) {
             doled.link_sync_dirty = false;
             dhub_queue_link_sync_locked(now, true, true, K_NO_WAIT);
-            snprintf(t1, sizeof(t1), "KBD LINK");
+            snprintf(t1, sizeof(t1), "OLD");
             snprintf(t2, sizeof(t2), "%s", sofle_art_oled_name(new_r));
         } else {
             dhub_queue_meta_pages_locked(push_l, true, push_l, true, 0, true, K_NO_WAIT);
-            snprintf(t1, sizeof(t1), "KBD RIGHT");
+            snprintf(t1, sizeof(t1), "OLD R");
             snprintf(t2, sizeof(t2), "%s", sofle_art_oled_name(new_r));
         }
         need_save = true;
@@ -2510,7 +3655,7 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         } else {
             dhub_queue_meta_pages_locked(true, true, true, true, 0, true, K_NO_WAIT);
         }
-        snprintf(t1, sizeof(t1), "KBD PIN");
+        snprintf(t1, sizeof(t1), "OLD");
         snprintf(t2, sizeof(t2), "%s", sofle_art_oled_name(target));
         need_save = true;
         break;
@@ -2521,9 +3666,9 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         bool fixed = doled.auto_cycle && dlink_ensure_distinct_solo_locked();
         dhub_queue_meta_pages_locked(fixed, fixed, false, false, 1U, true, K_NO_WAIT);
         uint8_t spd = MIN(doled.cycle_spd_idx, (uint8_t)(OLED_CYCLE_SPD_COUNT - 1U));
-        snprintf(t1, sizeof(t1), "KBD %s",
-                 doled.auto_cycle ? (doled.auto_random ? "RAND" : "SEQ") : "AUTO");
-        snprintf(t2, sizeof(t2), "%s", doled.auto_cycle ? oled_cycle_labels[spd] : "OFF");
+        snprintf(t1, sizeof(t1), "%s",
+                 doled.auto_cycle ? (doled.auto_random ? "OLD RND" : "OLD SEQ") : "OLD");
+        snprintf(t2, sizeof(t2), "%s", doled.auto_cycle ? oled_cycle_labels[spd] : "LCK");
         need_save = true;
         break;
     }
@@ -2534,8 +3679,8 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         doled.last_auto_cycle_ms = now;
         bool fixed = dlink_ensure_distinct_solo_locked();
         dhub_queue_meta_pages_locked(fixed, fixed, false, false, 3U, true, K_NO_WAIT);
-        snprintf(t1, sizeof(t1), "KBD ORDER");
-        snprintf(t2, sizeof(t2), "%s", doled.auto_random ? "RANDOM" : "SEQ");
+        snprintf(t1, sizeof(t1), "OLD");
+        snprintf(t2, sizeof(t2), "%s", doled.auto_random ? "RND" : "SEQ");
         need_save = true;
         break;
     }
@@ -2557,8 +3702,29 @@ static int doled_pressed(struct zmk_behavior_binding *binding,
         doled.last_auto_cycle_ms = now;
         bool fixed = dlink_ensure_distinct_solo_locked();
         dhub_queue_meta_pages_locked(fixed, fixed, false, false, 2U, true, K_NO_WAIT);
-        snprintf(t1, sizeof(t1), "KBD CYCLE");
+        snprintf(t1, sizeof(t1), "OLD");
         snprintf(t2, sizeof(t2), "%s", oled_cycle_labels[doled.cycle_spd_idx]);
+        need_save = true;
+        break;
+    }
+    case OLED_OS: {
+        /* 5-step override cycle: AUTO -> lock next OS (MAC->WIN->IOS->LNX) -> AUTO */
+        uint8_t bit = (uint8_t)(1U << os_slot);
+        bool was_locked = (doled.host_os_locked_mask & bit) != 0U;
+        uint8_t cur_os = doled.host_os[os_slot] % HOST_OS_COUNT;
+        if (was_locked && cur_os == (HOST_OS_COUNT - 1U)) {
+            doled.host_os_locked_mask &= (uint8_t)~bit;
+            dhub_reset_os_votes_locked();
+            host_probe_rearm_locked(os_slot);
+            snprintf(t1, sizeof(t1), "OS");
+            snprintf(t2, sizeof(t2), "AUTO");
+        } else {
+            uint8_t next_os = (uint8_t)((cur_os + 1U) % HOST_OS_COUNT);
+            doled.host_os[os_slot] = next_os;
+            doled.host_os_locked_mask |= bit;
+            snprintf(t1, sizeof(t1), "OS");
+            snprintf(t2, sizeof(t2), "%s", host_os_names[next_os]);
+        }
         need_save = true;
         break;
     }
@@ -2659,6 +3825,21 @@ static const struct behavior_parameter_value_metadata dvibe_param_values[] = {
     {.display_name = "Dongle Prev Theme (22 HD)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_PREV},
     {.display_name = "Dongle Next Theme (22 HD)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_NEXT},
     {.display_name = "Dongle Theme Mode (RAND/SEQ/LOCK)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_THEME_AUTO},
+    {.display_name = "Toggle Vibe Coding Mode (L4)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_MODE_TOG},
+    {.display_name = "Coding AI Companion Next", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_NEXT},
+    {.display_name = "Coding AI Companion Prev", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_PREV},
+    {.display_name = "AI Companion: Gemini", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_GEMINI},
+    {.display_name = "AI Companion: Codex", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_CODEX},
+    {.display_name = "AI Companion: Claude", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_CLAUDE},
+    {.display_name = "AI Companion: Grok", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_GROK},
+    {.display_name = "AI Companion: DeepSeek", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_AGENT_DEEPSEEK},
+    {.display_name = "Dongle Immediate Sleep", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_SLEEP_NOW},
+    {.display_name = "Dongle Ring Brightness Up (+5%)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_RING_BRI},
+    {.display_name = "Dongle Ring Brightness Down (-5%)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_RING_BRD},
+    {.display_name = "Dongle Ring Hue Up (+15 deg)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_RING_HUI},
+    {.display_name = "Dongle Ring Hue Down (-15 deg)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_RING_HUD},
+    {.display_name = "Dongle Ring Speed Up (1..5)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_RING_SPI},
+    {.display_name = "Dongle Ring Speed Down (1..5)", .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE, .value = VIBE_RING_SPD},
 };
 
 static const struct behavior_parameter_metadata_set dvibe_meta_sets[] = {
@@ -2674,6 +3855,10 @@ static const struct behavior_parameter_metadata dvibe_metadata = {
 static void dongle_reboot_normal_work_fn(struct k_work *work) {
     ARG_UNUSED(work);
     dhub_flush_save_sync();
+    sofle_dongle_led_flush_save();
+    sofle_dongle_screen_flush_save();
+    zmk_endpoint_clear_reports();
+    k_sleep(K_MSEC(60));
 #if IS_ENABLED(CONFIG_RETENTION_BOOT_MODE)
     (void)bootmode_set(BOOT_MODE_TYPE_NORMAL);
     sys_reboot(SYS_REBOOT_WARM);
@@ -2686,6 +3871,10 @@ static K_WORK_DELAYABLE_DEFINE(dongle_reboot_normal_work, dongle_reboot_normal_w
 static void dongle_reboot_boot_work_fn(struct k_work *work) {
     ARG_UNUSED(work);
     dhub_flush_save_sync();
+    sofle_dongle_led_flush_save();
+    sofle_dongle_screen_flush_save();
+    zmk_endpoint_clear_reports();
+    k_sleep(K_MSEC(60));
 #if IS_ENABLED(CONFIG_RETENTION_BOOT_MODE)
     if (bootmode_set(BOOT_MODE_TYPE_BOOTLOADER) == 0) {
         sys_reboot(SYS_REBOOT_WARM);
@@ -2695,6 +3884,33 @@ static void dongle_reboot_boot_work_fn(struct k_work *work) {
 #endif
 }
 static K_WORK_DELAYABLE_DEFINE(dongle_reboot_boot_work, dongle_reboot_boot_work_fn);
+
+static bool dvibe_combo_busy;
+
+#define DONGLE_CODING_LAYER_ID 4U
+#define DONGLE_COMBO_POS_BASE  64U
+
+bool sofle_dongle_coding_mode_toggle(void) {
+#if ZMK_KEYMAP_LAYERS_LEN > 4
+    bool was = zmk_keymap_layer_active(DONGLE_CODING_LAYER_ID);
+    (void)zmk_keymap_layer_toggle(DONGLE_CODING_LAYER_ID, true);
+    return !was;
+#else
+    return false;
+#endif
+}
+
+void sofle_dongle_coding_mode_set(bool on) {
+#if ZMK_KEYMAP_LAYERS_LEN > 4
+    if (on) {
+        (void)zmk_keymap_layer_activate(DONGLE_CODING_LAYER_ID, true);
+    } else {
+        (void)zmk_keymap_layer_deactivate(DONGLE_CODING_LAYER_ID, true);
+    }
+#else
+    ARG_UNUSED(on);
+#endif
+}
 
 static uint32_t dvibe_hid_keycode(uint32_t cmd) {
     switch (cmd) {
@@ -2715,6 +3931,21 @@ static uint32_t dvibe_hid_keycode(uint32_t cmd) {
 
 static int dvibe_pressed(struct zmk_behavior_binding *binding,
                          struct zmk_behavior_binding_event event) {
+    if (binding->param1 >= VIBE_COMBO_1 && binding->param1 <= VIBE_COMBO_4) {
+        /* Route physical Dongle combo to Studio-editable virtual keymap position 64..67 */
+        if (dvibe_combo_busy || event.position >= DONGLE_COMBO_POS_BASE) {
+            return ZMK_BEHAVIOR_OPAQUE;
+        }
+        uint8_t slot = (uint8_t)(binding->param1 - VIBE_COMBO_1);
+        sofle_dongle_screen_note_combo_hit(slot);
+        sofle_dongle_led_key_pulse(slot);
+        dvibe_combo_busy = true;
+        (void)zmk_keymap_position_state_changed(event.source, DONGLE_COMBO_POS_BASE + slot, true,
+                                                event.timestamp);
+        dvibe_combo_busy = false;
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
     uint32_t kc = dvibe_hid_keycode(binding->param1);
     if (kc != 0U) {
         (void)raise_zmk_keycode_state_changed_from_encoded(kc, true, event.timestamp);
@@ -2724,15 +3955,17 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
     case VIBE_DICTATION: {
         enum sofle_vibe_state cur = sofle_dongle_vibe_get_state(NULL, 0);
         if (cur == SOFLE_VIBE_VOICE) {
-            sofle_dongle_vibe_set_state(SOFLE_VIBE_IDLE, "READY");
+            sofle_dongle_vibe_set_state(SOFLE_VIBE_IDLE, "IDLE");
             sofle_vibe_link_emit_key("VOICE_OFF");
             sofle_vibe_link_emit_state(SOFLE_VIBE_IDLE);
-            sofle_oled_notify_toast("VOICE", "OFF");
+            sofle_dongle_screen_note_action("MIC");
+            sofle_oled_notify_toast("MIC", "OFF");
         } else {
-            sofle_dongle_vibe_set_state(SOFLE_VIBE_VOICE, "VOICE ON");
+            sofle_dongle_vibe_set_state(SOFLE_VIBE_VOICE, "MIC");
             sofle_vibe_link_emit_key("VOICE_ON");
             sofle_vibe_link_emit_state(SOFLE_VIBE_VOICE);
-            sofle_oled_notify_toast("VOICE", "ON");
+            sofle_dongle_screen_note_action("MIC");
+            sofle_oled_notify_toast("MIC", "ON");
         }
         break;
     }
@@ -2745,58 +3978,123 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
     case VIBE_OUT_TOG: {
         zmk_endpoint_toggle_preferred_transport();
         enum zmk_transport pref = zmk_endpoint_get_preferred_transport();
-        sofle_oled_notify_toast("OUTPUT", (pref == ZMK_TRANSPORT_USB) ? "USB MODE" : "BLE MODE");
+        sofle_oled_notify_toast("OUT", (pref == ZMK_TRANSPORT_USB) ? "USB" : "BLE");
         break;
     }
     case VIBE_SOFT_OFF_HALVES:
-        sofle_oled_notify_toast("HALVES", "SOFT OFF");
-        k_work_submit(&dongle_push_soft_off_work);
+        dsys_start_action(SRGB_SYS_OFF, false);
         break;
     case VIBE_RING_TOG: {
         bool on = sofle_dongle_led_toggle_ring();
         bool amb = false, rail = false;
         uint8_t mode = 0;
         sofle_dongle_led_get_ring_status(&amb, &mode, &rail);
-        sofle_oled_notify_toast("RING", on ? sofle_dongle_ring_mode_name(mode) : "OFF (0mA)");
+        const char *mshort = (mode < SOFLE_RING_MODE_COUNT) ? ring_mode_short[mode] : "OFF";
+        sofle_oled_notify_toast("RNG", on ? mshort : "OFF");
         break;
     }
     case VIBE_RING_MODE: {
         uint8_t mode = sofle_dongle_led_next_mode();
-        sofle_oled_notify_toast("RING", sofle_dongle_ring_mode_name(mode));
+        const char *mshort = (mode < SOFLE_RING_MODE_COUNT) ? ring_mode_short[mode] : "OFF";
+        sofle_oled_notify_toast("RNG", mshort);
         break;
     }
     case VIBE_ACCEPT:
         sofle_vibe_link_emit_key("ACCEPT");
+        sofle_dongle_screen_note_action("OK");
         if (sofle_dongle_vibe_get_state(NULL, 0) == SOFLE_VIBE_WAITING) {
-            sofle_oled_notify_toast("VIBE", "APPROVED");
+            sofle_oled_notify_toast("AI", "OK");
         }
         break;
     case VIBE_ACCEPT_ALL:
         sofle_vibe_link_emit_key("ACCEPT_ALL");
-        sofle_oled_notify_toast("VIBE", "ACCEPT ALL");
+        sofle_dongle_screen_note_action("ALL");
+        sofle_oled_notify_toast("AI", "ALL");
         break;
     case VIBE_ABORT:
         sofle_vibe_link_emit_key("ABORT");
+        sofle_dongle_screen_note_action("ESC");
         break;
     case VIBE_KILL:
         sofle_vibe_link_emit_key("KILL");
-        sofle_oled_notify_toast("VIBE", "STOP ^C");
+        sofle_dongle_screen_note_action("^C");
+        sofle_oled_notify_toast("AI", "^C");
         break;
     case VIBE_MODE_CYCLE:
         sofle_vibe_link_emit_key("MODE_CYCLE");
-        sofle_oled_notify_toast("VIBE", "MODE");
+        sofle_dongle_screen_note_action("MOD");
+        sofle_oled_notify_toast("AI", "MOD");
         break;
     case VIBE_FOCUS_WAIT: {
         enum sofle_vibe_state vst = sofle_dongle_vibe_get_state(NULL, 0);
         if ((vst == SOFLE_VIBE_WAITING || vst == SOFLE_VIBE_ERROR) &&
             sofle_vibe_link_is_connected(NULL, NULL)) {
             sofle_vibe_link_emit_key("FOCUS_WAIT");
-            sofle_oled_notify_toast("VIBE", "FOCUS AI");
+            sofle_dongle_screen_note_action("FCS");
+            sofle_oled_notify_toast("AI", "FCS");
+        } else if (sofle_dongle_screen_is_coding_mode()) {
+            sofle_vibe_link_emit_key("FOCUS_WAIT");
+            (void)sofle_dongle_screen_step_companion(1);
         } else {
             sofle_dongle_screen_next_theme();
         }
         break;
     }
+    case VIBE_MODE_TOG:
+        (void)sofle_dongle_coding_mode_toggle();
+        break;
+    case VIBE_AGENT_NEXT:
+        (void)sofle_dongle_screen_step_companion(1);
+        break;
+    case VIBE_AGENT_PREV:
+        (void)sofle_dongle_screen_step_companion(-1);
+        break;
+    case VIBE_AGENT_GEMINI:
+        sofle_dongle_screen_set_companion(SOFLE_COMP_GEMINI, true);
+        break;
+    case VIBE_AGENT_CODEX:
+        sofle_dongle_screen_set_companion(SOFLE_COMP_CODEX, true);
+        break;
+    case VIBE_AGENT_CLAUDE:
+        sofle_dongle_screen_set_companion(SOFLE_COMP_CLAUDE, true);
+        break;
+    case VIBE_AGENT_GROK:
+        sofle_dongle_screen_set_companion(SOFLE_COMP_GROK, true);
+        break;
+    case VIBE_AGENT_DEEPSEEK:
+        sofle_dongle_screen_set_companion(SOFLE_COMP_DEEPSEEK, true);
+        break;
+    case VIBE_RING_BRI:
+    case VIBE_RING_BRD: {
+        uint8_t brt = sofle_dongle_led_adjust_brightness(
+            (binding->param1 == VIBE_RING_BRI) ? 5 : -5);
+        char msg[16];
+        snprintf(msg, sizeof(msg), "B %u%%", (unsigned)brt);
+        sofle_oled_notify_toast("RNG", msg);
+        break;
+    }
+    case VIBE_RING_HUI:
+    case VIBE_RING_HUD: {
+        uint16_t hue = sofle_dongle_led_adjust_hue(
+            (binding->param1 == VIBE_RING_HUI) ? 15 : -15);
+        char msg[16];
+        snprintf(msg, sizeof(msg), "H %u", (unsigned)hue);
+        sofle_oled_notify_toast("RNG", msg);
+        break;
+    }
+    case VIBE_RING_SPI:
+    case VIBE_RING_SPD: {
+        uint8_t spd = sofle_dongle_led_adjust_speed(
+            (binding->param1 == VIBE_RING_SPI) ? 1 : -1);
+        char msg[16];
+        snprintf(msg, sizeof(msg), "S %u/5", (unsigned)spd);
+        sofle_oled_notify_toast("RNG", msg);
+        break;
+    }
+    case VIBE_SLEEP_NOW:
+        sofle_dongle_screen_force_sleep();
+        sofle_dongle_led_force_sleep();
+        break;
     case VIBE_THEME_NEXT:
         sofle_dongle_screen_next_theme();
         break;
@@ -2807,12 +4105,14 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
         sofle_dongle_screen_cycle_theme_mode();
         break;
     case VIBE_DONGLE_RESET:
-        sofle_oled_notify_toast("DONGLE", "REBOOT...");
-        k_work_reschedule(&dongle_reboot_normal_work, K_MSEC(180));
+        sofle_oled_notify_system("SYS", "RST");
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dongle_reboot_normal_work,
+                                    K_MSEC(180));
         break;
     case VIBE_DONGLE_BOOT:
-        sofle_oled_notify_toast("DONGLE", "UF2 BOOT");
-        k_work_reschedule(&dongle_reboot_boot_work, K_MSEC(180));
+        sofle_oled_notify_system("SYS", "UF2");
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &dongle_reboot_boot_work,
+                                    K_MSEC(180));
         break;
     default:
         return -ENOTSUP;
@@ -2822,6 +4122,18 @@ static int dvibe_pressed(struct zmk_behavior_binding *binding,
 
 static int dvibe_released(struct zmk_behavior_binding *binding,
                           struct zmk_behavior_binding_event event) {
+    if (binding->param1 >= VIBE_COMBO_1 && binding->param1 <= VIBE_COMBO_4) {
+        if (dvibe_combo_busy || event.position >= DONGLE_COMBO_POS_BASE) {
+            return ZMK_BEHAVIOR_OPAQUE;
+        }
+        uint8_t slot = (uint8_t)(binding->param1 - VIBE_COMBO_1);
+        dvibe_combo_busy = true;
+        (void)zmk_keymap_position_state_changed(event.source, DONGLE_COMBO_POS_BASE + slot, false,
+                                                event.timestamp);
+        dvibe_combo_busy = false;
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
     uint32_t kc = dvibe_hid_keycode(binding->param1);
     if (kc != 0U) {
         (void)raise_zmk_keycode_state_changed_from_encoded(kc, false, event.timestamp);

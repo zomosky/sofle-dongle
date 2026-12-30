@@ -62,19 +62,34 @@ config SOFLE_DONGLE_BL_BAT_DIM_PCT
     range 5 50
 
 config SOFLE_DONGLE_LED_USB_CAP_PCT
-    int "Max brightness percent for 9x SK6812MINI-E ring on USB power"
-    default 40
+    int "Max brightness percent ceiling for 9x SK6812MINI-E ring on USB power (at 100% user brightness)"
+    default 32
     range 5 100
 
 config SOFLE_DONGLE_LED_BAT_CAP_PCT
-    int "Max brightness percent for 9x SK6812MINI-E ring on pure battery"
-    default 25
+    int "Max brightness percent ceiling for 9x SK6812MINI-E ring on pure battery"
+    default 20
     range 5 60
 
 config SOFLE_DONGLE_LED_BAT_SINGLE_PCT
     int "Low brightness percent for single-LED (LED6) status indicator on battery"
-    default 12
+    default 7
     range 4 30
+
+config SOFLE_DONGLE_LED_DEFAULT_BRT_PCT
+    int "Initial user brightness percent for 9-LED ring (5..100, perceptually gamma-mapped)"
+    default 25
+    range 5 100
+
+config SOFLE_DONGLE_LED_DEFAULT_HUE
+    int "Initial user hue (degrees 0..359) for BREATHE / COMET / SOLID ring modes"
+    default 205
+    range 0 359
+
+config SOFLE_DONGLE_LED_DEFAULT_SPEED
+    int "Initial animation speed level (1..5) for 9-LED ring"
+    default 3
+    range 1 5
 
 config SOFLE_DONGLE_LED_BAT_NOTIFY_MS
     int "Brief notification flash duration (ms) on pure battery before settling to single-LED/off"
@@ -92,9 +107,9 @@ config SOFLE_DONGLE_LED_BAT_MAX_MA
     range 15 140
 
 config SOFLE_DONGLE_RING_DEFAULT_MODE
-    int "Initial 9-LED rainbow ring mode (0=Rainbow, 1=Mac84, 2=Comet, 3=Breathe, 4=Theme, 5=Off)"
+    int "Initial 9-LED rainbow ring mode (0=Rainbow, 1=Mac84, 2=Comet, 3=Breathe, 4=Theme, 5=Solid, 6=Off)"
     default 4
-    range 0 5
+    range 0 6
 
 config SOFLE_DONGLE_RING_BAT_AMBIENT
     bool "Keep 9-LED ambient rainbow ring enabled automatically on pure battery"

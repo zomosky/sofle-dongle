@@ -16,6 +16,7 @@
  *       TOAST|<line1>|<line2>
  *       RING|<RAINBOW|MAC84|COMET|BREATHE|OFF|TOG>
  *       PAGE|<0..3>
+ *       OS|<MAC|WIN|IOS|LNX|AUTO>
  *       FINFO | FBEGIN | FERASE|<off_hex>|<len_hex> | FWRITE|<off_hex>|<crc32_hex>|<b64>
  *       FREAD|<off_hex>|<len> | FEND | FRELOAD
  *   - Dongle -> Host reverse events:
@@ -382,7 +383,60 @@ static void handle_vibe_command(char *line, bool from_ble) {
 
         sofle_dongle_vibe_set_rich(st, agent, run_c, wait_c, elapsed, prog,
                                    title, detail, true, from_ble);
+        if (agent && agent[0] != '\0') {
+            if (strstr(agent, "GEM") || strstr(agent, "AGY") || strstr(agent, "ANTIGRAV")) {
+                sofle_dongle_screen_set_companion(SOFLE_COMP_GEMINI, false);
+            } else if (strstr(agent, "CODEX") || strstr(agent, "OPENAI") || strstr(agent, "GPT")) {
+                sofle_dongle_screen_set_companion(SOFLE_COMP_CODEX, false);
+            } else if (strstr(agent, "CLAUDE") || strstr(agent, "ANTH")) {
+                sofle_dongle_screen_set_companion(SOFLE_COMP_CLAUDE, false);
+            } else if (strstr(agent, "GROK") || strstr(agent, "XAI")) {
+                sofle_dongle_screen_set_companion(SOFLE_COMP_GROK, false);
+            } else if (strstr(agent, "DEEP") || strstr(agent, "SEEK") || strcmp(agent, "DS") == 0) {
+                sofle_dongle_screen_set_companion(SOFLE_COMP_DEEPSEEK, false);
+            }
+        }
         vibe_reply(from_ble, "OK|V\n");
+        return;
+    }
+
+    /* 2b. MODE|<CODING|NORMAL|TOG> — Toggle or set dedicated Vibe Coding Mode (Layer 4) */
+    if (strcmp(cmd, "MODE") == 0 && nf >= 2) {
+        if (strcmp(f[1], "CODING") == 0 || strcmp(f[1], "CODE") == 0 || strcmp(f[1], "ON") == 0) {
+            sofle_dongle_coding_mode_set(true);
+        } else if (strcmp(f[1], "NORMAL") == 0 || strcmp(f[1], "OFF") == 0) {
+            sofle_dongle_coding_mode_set(false);
+        } else {
+            (void)sofle_dongle_coding_mode_toggle();
+        }
+        vibe_reply(from_ble, sofle_dongle_screen_is_coding_mode() ? "OK|MODE|CODING\n"
+                                                                  : "OK|MODE|NORMAL\n");
+        return;
+    }
+
+    /* 2c. AGENT|<GEMINI|CODEX|CLAUDE|GROK|DEEPSEEK|NEXT|PREV|0..4> — Switch Coding Monitor AI Companion */
+    if (strcmp(cmd, "AGENT") == 0 && nf >= 2) {
+        const char *tok = f[1];
+        if (strcmp(tok, "NEXT") == 0) {
+            (void)sofle_dongle_screen_step_companion(1);
+        } else if (strcmp(tok, "PREV") == 0) {
+            (void)sofle_dongle_screen_step_companion(-1);
+        } else if (strcmp(tok, "GEMINI") == 0 || strcmp(tok, "0") == 0) {
+            sofle_dongle_screen_set_companion(SOFLE_COMP_GEMINI, true);
+        } else if (strcmp(tok, "CODEX") == 0 || strcmp(tok, "1") == 0) {
+            sofle_dongle_screen_set_companion(SOFLE_COMP_CODEX, true);
+        } else if (strcmp(tok, "CLAUDE") == 0 || strcmp(tok, "2") == 0) {
+            sofle_dongle_screen_set_companion(SOFLE_COMP_CLAUDE, true);
+        } else if (strcmp(tok, "GROK") == 0 || strcmp(tok, "3") == 0) {
+            sofle_dongle_screen_set_companion(SOFLE_COMP_GROK, true);
+        } else if (strcmp(tok, "DEEPSEEK") == 0 || strcmp(tok, "DS") == 0 ||
+                   strcmp(tok, "WHALE") == 0 || strcmp(tok, "4") == 0) {
+            sofle_dongle_screen_set_companion(SOFLE_COMP_DEEPSEEK, true);
+        }
+        char resp[32];
+        snprintf(resp, sizeof(resp), "OK|AGENT|%s\n",
+                 sofle_dongle_companion_name(sofle_dongle_screen_get_companion()));
+        vibe_reply(from_ble, resp);
         return;
     }
 
@@ -394,11 +448,32 @@ static void handle_vibe_command(char *line, bool from_ble) {
         return;
     }
 
-    /* 4. RING|<RAINBOW|MAC84|COMET|BREATHE|THEME|OFF|TOG> */
+    /* 4. RING|<RAINBOW|MAC84|COMET|BREATHE|THEME|SOLID|OFF|TOG|BRT|HUE|SPD> */
     if (strcmp(cmd, "RING") == 0 && nf >= 2) {
         if (strcmp(f[1], "TOG") == 0) {
             bool on = sofle_dongle_led_toggle_ring();
             vibe_reply(from_ble, on ? "OK|RING|ON\n" : "OK|RING|OFF\n");
+            return;
+        }
+        if (strcmp(f[1], "BRT") == 0 && nf >= 3) {
+            uint8_t brt = sofle_dongle_led_set_brightness((uint8_t)CLAMP(atoi(f[2]), 5, 100));
+            char resp[32];
+            snprintf(resp, sizeof(resp), "OK|RING|BRT=%u\n", (unsigned)brt);
+            vibe_reply(from_ble, resp);
+            return;
+        }
+        if (strcmp(f[1], "HUE") == 0 && nf >= 3) {
+            uint16_t hue = sofle_dongle_led_set_hue((uint16_t)(atoi(f[2]) % 360));
+            char resp[32];
+            snprintf(resp, sizeof(resp), "OK|RING|HUE=%u\n", (unsigned)hue);
+            vibe_reply(from_ble, resp);
+            return;
+        }
+        if (strcmp(f[1], "SPD") == 0 && nf >= 3) {
+            uint8_t spd = sofle_dongle_led_set_speed((uint8_t)CLAMP(atoi(f[2]), 1, 5));
+            char resp[32];
+            snprintf(resp, sizeof(resp), "OK|RING|SPD=%u\n", (unsigned)spd);
+            vibe_reply(from_ble, resp);
             return;
         }
         uint8_t mode = SOFLE_RING_RAINBOW;
@@ -410,6 +485,8 @@ static void handle_vibe_command(char *line, bool from_ble) {
             mode = SOFLE_RING_BREATHE;
         } else if (strcmp(f[1], "THEME") == 0 || strcmp(f[1], "SYNC") == 0) {
             mode = SOFLE_RING_THEME;
+        } else if (strcmp(f[1], "SOLID") == 0) {
+            mode = SOFLE_RING_SOLID;
         } else if (strcmp(f[1], "OFF") == 0) {
             mode = SOFLE_RING_OFF;
         }
@@ -427,6 +504,39 @@ static void handle_vibe_command(char *line, bool from_ble) {
         char resp[24];
         snprintf(resp, sizeof(resp), "OK|PAGE|%d\n", pg);
         vibe_reply(from_ble, resp);
+        return;
+    }
+
+    /* 5a. OS|<MAC|WIN|IOS|LNX|AUTO> — Host bridge OS hint or re-enable auto-detection */
+    if (strcmp(cmd, "OS") == 0 && nf >= 2) {
+        const char *tok = f[1];
+        if (strcmp(tok, "AUTO") == 0) {
+            sofle_dongle_set_host_os_auto();
+            vibe_reply(from_ble, "OK|OS|AUTO\n");
+            return;
+        }
+        if (strcmp(tok, "MAC") == 0 || strcmp(tok, "MACOS") == 0 ||
+            strcmp(tok, "DARWIN") == 0 || strcmp(tok, "0") == 0) {
+            sofle_dongle_set_host_os_hint(0U, false);
+            vibe_reply(from_ble, "OK|OS|MAC\n");
+            return;
+        }
+        if (strcmp(tok, "WIN") == 0 || strcmp(tok, "WINDOWS") == 0 || strcmp(tok, "1") == 0) {
+            sofle_dongle_set_host_os_hint(1U, false);
+            vibe_reply(from_ble, "OK|OS|WIN\n");
+            return;
+        }
+        if (strcmp(tok, "IOS") == 0 || strcmp(tok, "IPADOS") == 0 || strcmp(tok, "2") == 0) {
+            sofle_dongle_set_host_os_hint(2U, false);
+            vibe_reply(from_ble, "OK|OS|IOS\n");
+            return;
+        }
+        if (strcmp(tok, "LNX") == 0 || strcmp(tok, "LINUX") == 0 || strcmp(tok, "3") == 0) {
+            sofle_dongle_set_host_os_hint(3U, false);
+            vibe_reply(from_ble, "OK|OS|LNX\n");
+            return;
+        }
+        vibe_reply(from_ble, "ERR|OS\n");
         return;
     }
 

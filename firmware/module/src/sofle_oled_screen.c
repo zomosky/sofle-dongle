@@ -1390,11 +1390,11 @@ static void draw_top_bar(int shift_x, int64_t now_ms, const struct sofle_rgb_sta
      *   Row 2 (Y=10): This half's real local battery gauge (L/R XX% or animated CHG bar)
      *   Row 3 (Y=19): Left  -> Live WPM / Uptime (HH:MM) <-> Lifetime Keys
      *                 Right -> RGB Brightness (B:XX%) <-> Hue (H:XXX) or RAND/SEQ/LOCK <-> Uptime
-     *   Row 4 (Y=28): Synced Active Layer Bold Pill (BASE/FUNC/RAIS/ADJ or CAPS) + Status Dot */
+     *   Row 4 (Y=28): Synced Active Layer Bold Pill (BASE/FUNC/RAIS/ADJ/CODE or CAPS) + Status Dot */
     static const char *const r_eff_names[SOFLE_RGB_EFF_COUNT] = {
         "RIP", "CRS", "SPL", "RBM", "PIN", "BCN", "AUR", "SWL", "DRN", "STR", "BRH", "SLD", "UDG",
     };
-    static const char *const r_layer_names[4] = {"BASE", "FUNC", "RAIS", "ADJ"};
+    static const char *const r_layer_names[5] = {"BASE", "FUNC", "RAIS", "ADJ", "CODE"};
     char buf[16];
     bool alt_phase = ((now_ms / 2500) % 2) != 0;
 
@@ -1482,7 +1482,7 @@ static void draw_top_bar(int shift_x, int64_t now_ms, const struct sofle_rgb_sta
         fb_rect_fill(1, 28, 30, 9, 1);
         fb_text_bold_pill(1, 30, 29, "CAPS", 0);
     } else {
-        uint8_t lyr = MIN(rs->active_layer, 3U);
+        uint8_t lyr = MIN(rs->active_layer, 4U);
         fb_rect_fill(1, 28, 25, 9, 1);
         fb_text_bold_pill(1, 25, 29, r_layer_names[lyr], 0);
         bool dot_on = IS_LEFT_HALF ? rs->ambient_on : ost.auto_cycle;
@@ -7034,6 +7034,31 @@ void sofle_oled_notify_toast(const char *line1, const char *line2) {
     if (atomic_get(&screen_ready) && awake) {
         k_work_submit_to_queue(zmk_display_work_q(), &oled_render_work);
     }
+}
+
+void sofle_oled_notify_system(const char *line1, const char *line2) {
+    int64_t now = k_uptime_get();
+    k_mutex_lock(&oled_lock, K_FOREVER);
+    ost.splash_kind = OLED_SPLASH_NONE;
+    ost.splash_until_ms = 0;
+    ost.milestone_kind = OLED_MS_NONE;
+    ost.milestone_until_ms = 0;
+    ost.last_activity_ms = now;
+    snprintf(ost.toast_l1, sizeof(ost.toast_l1), "%.5s", line1 ? line1 : "");
+    snprintf(ost.toast_l2, sizeof(ost.toast_l2), "%.5s", line2 ? line2 : "");
+    ost.toast_os = -1;
+    ost.toast_until_ms = now + 1200;
+    bool awake = ost.awake;
+    oled_apply_adaptive_fps_locked(now);
+    k_mutex_unlock(&oled_lock);
+
+    if (atomic_get(&screen_ready) && awake) {
+        k_work_submit_to_queue(zmk_display_work_q(), &oled_render_work);
+    }
+}
+
+void sofle_oled_flush_nvs_now(void) {
+    oled_flush_save_if_pending(true);
 }
 
 uint8_t sofle_oled_get_page(void) {

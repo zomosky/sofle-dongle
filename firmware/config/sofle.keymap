@@ -9,9 +9,12 @@
  * - Layer 1 (FUNC)：继承老 Func 层 F1–F12 + ESDF 左手方向键，清理重复键并补全 [](){}_+~| 等编程符号
  * - Layer 2 (RAISE)：继承双手方向键 (ESDF + IJKL) + 补齐 macOS 高频快捷键（截图/录屏/Spotlight/切桌面/编辑/亮度/锁屏）
  * - Layer 3 (ADJUST，同时按住 FUNC + RAISE 进入)：
- *     - 蓝牙 5 通道 + USB/BLE 切换 + RESET / BOOT / 长按 1s 软关机
+ *     - 蓝牙 5 通道 + USB/BLE 切换 + 原子双半软关机(\| 1s) / 一键双半齐进刷机(C 1.5s) / 左右独立刷机重启(V/B/N/M 1.5s)
+ *     - 防死锁单手独立长按 1.5s 组合键（任一半关机/断联/刷机中时另一半照常独立触发，OLED 实时 25%→75% 读条）：
+ *         左手单手：LCTRL + FUNC + V(左刷机) / B(左重启) / C(双半齐刷) / ESC(双半/左手软关机)
+ *         右手单手：RSHFT + RAISE + M(右刷机) / N(右重启) / \|(双半/右手软关机，右手 MCU 本地独立识别)
  *     - 独立 RGB 开关 / 13 套灯效 / HSB / 速度 / 衰减 / 电池 Boost / 一键查电
- *     - OLED 12 套页面切换（6 套独立 + 6 套双屏联动）+ 自动轮播开关 (O_AUTO) + 速度 (O_SPD-/+) + 随机/顺序切换 (O_RAND，默认随机) + 7 秒双屏彩蛋一键召唤 (O_EGG)
+ *     - OLED 20 套页面切换（10 套独立含 4 套 3D + 10 套双屏联动含 4 套 3D）+ 自动轮播开关 (O_AUTO) + 速度 (O_SPD-/+) + 随机/顺序切换 (O_RAND，默认随机) + 7 秒双屏彩蛋一键召唤 (O_EGG)
  *     - BASE 层秘密组合键强行触发 7 秒双屏彩蛋：双旋钮同按=随机、1+2+3=烟花、2+3+4=龙卷风、3+4+5=外星龙、5+6+7=巨鲸、6+7+8=UFO、7+8+9=流星雨、8+9+0=火箭、ESC+BSPC=超新星
  *     - ZMK Studio 免解锁直连改键（CONFIG_ZMK_STUDIO_LOCKING=n）
  */
@@ -181,22 +184,22 @@
             bindings = <&m_bt_clr>, <&none>;
         };
 
-        /* 106: B / N 键（ADJUST 层）：长按 1.5s 软重启所在半手主控（短按无动作防误触） */
-        ht_reset: ht_reset {
+        /* 长按 1.0s 触发可靠双半原子系统指令（\| 软关机：先确认右手断电再关左手，短按无动作防误触） */
+        ht_sys_1s: ht_sys_1s {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
             flavor = "tap-preferred";
-            tapping-term-ms = <1500>;
-            bindings = <&sys_reset>, <&none>;
+            tapping-term-ms = <1000>;
+            bindings = <&sofle_rgb>, <&none>;
         };
 
-        /* V / M 键（ADJUST 层）：长按 1.5s 进所在半手 UF2 刷机模式（短按无动作防误触） */
-        ht_boot: ht_boot {
+        /* 长按 1.5s 触发可靠分体系统指令（C 双半齐进刷机 / V,B,N,M 左右独立刷机重启，短按无动作防误触） */
+        ht_sys_1500: ht_sys_1500 {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
             flavor = "tap-preferred";
             tapping-term-ms = <1500>;
-            bindings = <&bootloader>, <&none>;
+            bindings = <&sofle_rgb>, <&none>;
         };
     };
 
@@ -280,21 +283,22 @@
          * |BTCLR*| BT1* | BT2* | BT3* | BT4*  | BT5*  |               |OUT_TOG|OS_TAG |       |       |      |       |
          * |RGB_TOG| EFF+| HUI+| SAI+ | BRI+  | SPD+  |               |OLED_PR|OLED_NX|OLED_L |OLED_R |O_EGG |SOFTOF*|
          * |RGB_BST| EFF-| HUD-| SAD- | BRD-  | SPD-  |               |O_AUTO |O_SPD- |O_SPD+ |O_RAND |      |       |
-         * |RGB_IND|DECAY|BATT |      |BOOT_L*|RST_L* |RGBTOG| |OLEDNX|RST_R* |BOOT_R*|       |       |      |       |
+         * |RGB_IND|DECAY|BATT |BOOT* |BOOT_L*|RST_L* |RGBTOG| |OLEDNX|RST_R* |BOOT_R*|       |       |      |       |
          *               |     |      |       |       |      | |      |       |       |       |       |
-         *  带 * 为长按防误触：BT1..5 短按切设备 / 长按 1.5s 清该槽配对；BTCLR/RST/BOOT 长按 1.5s；SOFTOF 位于 \| 键长按 1s
-         *  左右对称刷机/重启（V/B/N/M）：V=BOOT_L*（左刷机）、B=RST_L*（左重启）｜ N=RST_R*（右重启）、M=BOOT_R*（右刷机）
+         *  带 * 为长按防误触：BT1..5 短按切设备 / 长按 1.5s 清该槽配对；BTCLR/RST/BOOT 长按 1.5s；SOFTOF(\|) 长按 1s 原子双半软关机
+         *  一键双半齐刷 & 左右对称刷机重启（C/V/B/N/M）：C=BOOT*(双边齐进UF2)、V=BOOT_L*、B=RST_L* ｜ N=RST_R*、M=BOOT_R*
+         *  单手独立防死锁组合键(1.5s)：左 LCTRL+FUNC+V/B/C/ESC ｜ 右 RSHFT+RAISE+M/N/\|（对侧关机/刷机中照常有效）
          *  OS_TAG (7 键)：为当前蓝牙/USB 通道标记主机类型（MAC / WIN / IOS / LNX），掉电记忆并在 OLED 显示
-         *  OLED 仅保留 上一页/下一页/左屏/右屏/轮播控制，不再为单页占满直达键（ZMK Studio 中仍可按需绑定）
+         *  OLED 仅保留 上一页/下一页/左屏/右屏/轮播控制，不再为单页占满直达键（ZMK Studio 中仍可按需绑定全部 20 页）
          *  旋钮：左旋钮调 RGB 亮度，右旋钮调 RGB 色相
          * ===================================================================== */
         adjust_layer {
             display-name = "ADJ";
             bindings = <
 &ht_bt_clr 0 0        &bt_ht 0 0          &bt_ht 1 1          &bt_ht 2 2          &bt_ht 3 3          &bt_ht 4 4                                                  &out OUT_TOG          &sofle_oled OLED_OS   &none                 &none         &none &none
-&sofle_rgb SRGB_TOG   &sofle_rgb SRGB_EFF &sofle_rgb SRGB_HUI &sofle_rgb SRGB_SAI &sofle_rgb SRGB_BRI &sofle_rgb SRGB_SPI         &sofle_oled OLED_PREV &sofle_oled OLED_NEXT &sofle_oled OLED_L_NEXT &sofle_oled OLED_R_NEXT &sofle_oled OLED_EGG &soft_off
+&sofle_rgb SRGB_TOG   &sofle_rgb SRGB_EFF &sofle_rgb SRGB_HUI &sofle_rgb SRGB_SAI &sofle_rgb SRGB_BRI &sofle_rgb SRGB_SPI         &sofle_oled OLED_PREV &sofle_oled OLED_NEXT &sofle_oled OLED_L_NEXT &sofle_oled OLED_R_NEXT &sofle_oled OLED_EGG &ht_sys_1s SRGB_SYS_OFF 0
 &sofle_rgb SRGB_BOOST &sofle_rgb SRGB_EFR &sofle_rgb SRGB_HUD &sofle_rgb SRGB_SAD &sofle_rgb SRGB_BRD &sofle_rgb SRGB_SPD         &sofle_oled OLED_AUTO &sofle_oled OLED_SPD  &sofle_oled OLED_SPI    &sofle_oled OLED_RAND   &none         &none
-&sofle_rgb SRGB_IND   &sofle_rgb SRGB_DEC &sofle_rgb SRGB_BATT &none              &ht_boot 0 0        &ht_reset 0 0       &sofle_rgb SRGB_TOG &sofle_oled OLED_NEXT &ht_reset 0 0  &ht_boot 0 0         &none                   &none         &none &none
+&sofle_rgb SRGB_IND   &sofle_rgb SRGB_DEC &sofle_rgb SRGB_BATT &ht_sys_1500 SRGB_SYS_BOOT_ALL 0 &ht_sys_1500 SRGB_SYS_BOOT_L 0 &ht_sys_1500 SRGB_SYS_RST_L 0 &sofle_rgb SRGB_TOG &sofle_oled OLED_NEXT &ht_sys_1500 SRGB_SYS_RST_R 0 &ht_sys_1500 SRGB_SYS_BOOT_R 0 &none &none &none &none
                                           &none               &none               &none               &trans              &none               &none                 &trans                &none                &none                &none
             >;
 

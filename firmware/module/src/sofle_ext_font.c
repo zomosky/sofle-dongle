@@ -51,8 +51,8 @@ static const struct device *const ext_flash_dev = DEVICE_DT_GET(DT_NODELABEL(ext
 #define SFNT_ENTRY_SIZE 16U
 #define SFNT_MAX_BOX 18U
 #define SFNT_MAX_BITMAP_BYTES (((SFNT_MAX_BOX * SFNT_MAX_BOX) + 1U) / 2U) /* 162 B */
-#define SFNT_CACHE_SLOTS 64U
-#define SFNT_COARSE_BUCKETS 128U
+#define SFNT_CACHE_SLOTS 32U
+#define SFNT_COARSE_BUCKETS 64U
 
 struct sfnt_header {
     uint8_t magic[4];

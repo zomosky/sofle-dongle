@@ -38,7 +38,7 @@ struct sofle_rgb_status {
     bool usb_powered;
     bool peer_usb_powered; /* Central only: Right half has USB 5V VBUS */
     uint16_t est_ma;       /* Estimated ambient + indicator mA */
-    uint8_t active_layer;  /* Synced active layer index (0=BASE, 1=FUNC, 2=RAIS, 3=ADJ) */
+    uint8_t active_layer;  /* Synced active layer index (0=BASE, 1=FUNC, 2=RAIS, 3=ADJ, 4=CODE) */
 };
 
 void sofle_rgb_get_status(struct sofle_rgb_status *out);
@@ -73,10 +73,15 @@ enum sofle_oled_page {
 
 #if IS_ENABLED(CONFIG_SOFLE_OLED_HUB) || IS_ENABLED(CONFIG_SOFLE_DONGLE_HUB)
 void sofle_oled_notify_toast(const char *line1, const char *line2);
+void sofle_oled_notify_system(const char *line1, const char *line2);
 uint8_t sofle_oled_get_page(void);
 void sofle_oled_set_page(uint8_t page);
 #else
 static inline void sofle_oled_notify_toast(const char *line1, const char *line2) {
+    (void)line1;
+    (void)line2;
+}
+static inline void sofle_oled_notify_system(const char *line1, const char *line2) {
     (void)line1;
     (void)line2;
 }
@@ -88,6 +93,7 @@ static inline void sofle_oled_set_page(uint8_t page) { (void)page; }
 void sofle_oled_sync_peer(void);
 void sofle_oled_note_peer_activity(void);
 void sofle_oled_set_peer_battery(uint8_t pct, bool valid);
+void sofle_oled_flush_nvs_now(void);
 #else
 static inline void sofle_oled_sync_peer(void) {}
 static inline void sofle_oled_note_peer_activity(void) {}
@@ -95,6 +101,7 @@ static inline void sofle_oled_set_peer_battery(uint8_t pct, bool valid) {
     (void)pct;
     (void)valid;
 }
+static inline void sofle_oled_flush_nvs_now(void) {}
 #endif
 
 /* Vibe Coding / Dongle status state machine (V1 local + V2 USB/BLE host push API) */
@@ -144,11 +151,21 @@ enum sofle_art_theme {
 enum sofle_dongle_ring_mode {
     SOFLE_RING_RAINBOW = 0, /* 360-deg independent flowing rainbow across all 9 LEDs */
     SOFLE_RING_MAC84 = 1,   /* Classic 1984 6-color Apple Macintosh rainbow shimmer */
-    SOFLE_RING_COMET = 2,   /* Smooth orbiting cyan-violet perimeter comet */
-    SOFLE_RING_BREATHE = 3, /* Warm Macintosh-cream & pastel halo breathing */
-    SOFLE_RING_THEME = 4,   /* Representative active screen theme / keyboard RGB aura */
-    SOFLE_RING_OFF = 5,     /* Ambient ring OFF (AO3401A hardware cutoff = 0.000 mA) */
-    SOFLE_RING_MODE_COUNT = 6,
+    SOFLE_RING_COMET = 2,   /* Smooth angular-interpolated user-hue perimeter comet */
+    SOFLE_RING_BREATHE = 3, /* Silky CIE-gamma raised-cosine breathing in user hue */
+    SOFLE_RING_THEME = 4,   /* Representative active screen theme / AI Companion / keyboard RGB aura */
+    SOFLE_RING_SOLID = 5,   /* Steady user-hue ambient glow (adjustable hue & brightness) */
+    SOFLE_RING_OFF = 6,     /* Ambient ring OFF (AO3401A hardware cutoff = 0.000 mA) */
+    SOFLE_RING_MODE_COUNT = 7,
+};
+
+enum sofle_vibe_companion {
+    SOFLE_COMP_GEMINI = 0,   /* Google DeepMind Gemini (Blue-Violet Star Cat) */
+    SOFLE_COMP_CODEX = 1,    /* OpenAI Codex (Celestial Ice White Dragon) */
+    SOFLE_COMP_CLAUDE = 2,   /* Anthropic Claude (Warm Terracotta Daisy Lady) */
+    SOFLE_COMP_GROK = 3,     /* xAI Grok (Obsidian-Crimson Gothic Rebel) */
+    SOFLE_COMP_DEEPSEEK = 4, /* DeepSeek Whale Maid (Deep-Ocean Cobalt Whale Girl) */
+    SOFLE_COMP_COUNT = 5,
 };
 
 enum sofle_milestone_egg {
@@ -205,10 +222,21 @@ void sofle_dongle_led_channel_pulse(bool is_usb, uint8_t bt_profile, bool connec
 void sofle_dongle_led_wake_sweep(uint8_t wake_style, uint32_t duration_ms);
 void sofle_dongle_led_set_theme_hint(uint8_t theme_id, uint32_t accent_rgb24,
                                      uint32_t border_rgb24, bool on_pet_page);
+void sofle_dongle_led_set_coding_hint(bool coding_mode, uint8_t companion,
+                                      uint32_t accent_rgb24, uint32_t border_rgb24);
+void sofle_dongle_led_force_sleep(void);
 bool sofle_dongle_led_toggle_ring(void);
 uint8_t sofle_dongle_led_next_mode(void);
 void sofle_dongle_led_set_ring_mode(uint8_t mode);
 void sofle_dongle_led_get_ring_status(bool *ambient_on, uint8_t *mode, bool *rail_active);
+uint8_t sofle_dongle_led_adjust_brightness(int8_t delta_pct);
+uint8_t sofle_dongle_led_set_brightness(uint8_t pct);
+uint16_t sofle_dongle_led_adjust_hue(int16_t delta_deg);
+uint16_t sofle_dongle_led_set_hue(uint16_t hue_deg);
+uint8_t sofle_dongle_led_adjust_speed(int8_t delta);
+uint8_t sofle_dongle_led_set_speed(uint8_t speed);
+void sofle_dongle_led_get_prefs(uint8_t *brt_pct, uint16_t *hue_deg, uint8_t *speed);
+void sofle_dongle_led_flush_save(void);
 const char *sofle_dongle_ring_mode_name(uint8_t mode);
 void sofle_dongle_screen_next_page(int8_t delta);
 void sofle_dongle_screen_next_theme(void);
@@ -216,6 +244,21 @@ void sofle_dongle_screen_prev_theme(void);
 void sofle_dongle_screen_set_theme(int8_t theme, bool auto_cycle);
 void sofle_dongle_screen_cycle_theme_mode(void);
 void sofle_dongle_screen_set_theme_mode(bool auto_cycle, bool auto_random);
+uint8_t sofle_dongle_screen_get_companion(void);
+uint8_t sofle_dongle_screen_step_companion(int8_t delta);
+void sofle_dongle_screen_set_companion(uint8_t comp, bool notify);
+const char *sofle_dongle_companion_name(uint8_t comp);
+uint32_t sofle_dongle_companion_accent_hex(uint8_t comp);
+uint32_t sofle_dongle_companion_border_hex(uint8_t comp);
+bool sofle_dongle_screen_is_coding_mode(void);
+bool sofle_dongle_coding_mode_toggle(void);
+void sofle_dongle_coding_mode_set(bool on);
+void sofle_dongle_screen_force_sleep(void);
+void sofle_dongle_screen_flush_save(void);
+void sofle_dongle_set_host_os_hint(uint8_t os_id, bool manual_lock);
+void sofle_dongle_set_host_os_auto(void);
+void sofle_dongle_screen_note_combo_hit(uint8_t combo_idx);
+void sofle_dongle_screen_note_action(const char *label);
 void sofle_dongle_screen_on_vibe_update(enum sofle_vibe_state prev, enum sofle_vibe_state next,
                                         bool from_host);
 void sofle_dongle_screen_on_milestone(uint8_t kind, int64_t start_ms, int64_t until_ms,
@@ -244,6 +287,8 @@ struct sofle_dongle_hub_telemetry {
     uint8_t oled_cycle_pct;
     uint16_t oled_cycle_sec;
     uint16_t oled_rem_sec;
+    uint8_t host_os;      /* Active output channel OS: 0=MAC, 1=WIN, 2=IOS, 3=LNX */
+    bool host_os_auto;    /* True when active channel uses auto-detection (not manually locked) */
 };
 
 void sofle_dongle_get_hub_telemetry(struct sofle_dongle_hub_telemetry *out);
@@ -256,6 +301,19 @@ void sofle_dongle_get_hub_telemetry(struct sofle_dongle_hub_telemetry *out);
 #define SOFLE_ART_SOFLE_H  44U
 #define SOFLE_ART_SPLASH_W 160U
 #define SOFLE_ART_SPLASH_H 120U
+#define SOFLE_ART_COMP_W   124U
+#define SOFLE_ART_COMP_H   116U
+
+struct sofle_art_comp_ctx {
+    uint8_t companion; /* enum sofle_vibe_companion (0..4) */
+    enum sofle_vibe_state vibe_state;
+    uint32_t frame;
+    int64_t now_ms;
+    uint8_t wpm;
+    bool coding_mode;
+    bool typing_hit;
+    bool caps_on;
+};
 
 struct sofle_art_splash_ctx {
     int64_t elapsed_ms;
@@ -338,6 +396,7 @@ struct sofle_art_ctx {
 const lv_image_dsc_t *sofle_art_get_stage_dsc(void);
 const lv_image_dsc_t *sofle_art_get_sofle_dsc(void);
 const lv_image_dsc_t *sofle_art_get_splash_dsc(void);
+const lv_image_dsc_t *sofle_art_get_companion_dsc(void);
 const char *sofle_art_theme_name(uint8_t theme);
 const char *sofle_art_oled_name(uint8_t kbd_page);
 const char *sofle_art_egg_title(uint8_t kind);
@@ -349,6 +408,7 @@ void sofle_art_render_sofle_map(const struct sofle_art_ctx *ctx);
 void sofle_art_render_boot_splash(const struct sofle_art_splash_ctx *ctx);
 void sofle_art_render_wake_splash(const struct sofle_art_splash_ctx *ctx);
 void sofle_art_render_milestone_egg(const struct sofle_art_egg_ctx *ctx);
+void sofle_art_render_companion(const struct sofle_art_comp_ctx *ctx);
 
 /* Dual-channel Vibe link (USB CDC-ACM + BLE GATT) */
 #if IS_ENABLED(CONFIG_SOFLE_DONGLE_VIBE_LINK)

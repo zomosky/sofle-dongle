@@ -30,6 +30,9 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/fatal.h>
+#if IS_ENABLED(CONFIG_RETENTION_BOOT_MODE)
+#include <zephyr/retention/bootmode.h>
+#endif
 
 #include <drivers/behavior.h>
 #include <dt-bindings/zmk/hid_indicators.h>
@@ -889,8 +892,16 @@ static void srgb_queue_save(void) {
     k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_save_work,
                                 K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));
 }
+
+static void srgb_flush_save_now(void) {
+    if (k_work_delayable_is_pending(&srgb_save_work)) {
+        k_work_cancel_delayable(&srgb_save_work);
+        srgb_save_work_fn(NULL);
+    }
+}
 #else
 static void srgb_queue_save(void) {}
+static void srgb_flush_save_now(void) {}
 #endif
 
 /* ============================================================================
@@ -1542,7 +1553,13 @@ static void srgb_render_work_fn(struct k_work *work) {
                 case 2: /* Layer 2: Amber */
                     pixels[target] = (struct led_rgb){.r = 28, .g = 16, .b = 0};
                     break;
-                default: /* Layer 3+ ADJUST: Violet */
+                case 3: /* Layer 3 ADJUST: Violet */
+                    pixels[target] = (struct led_rgb){.r = 24, .g = 4, .b = 28};
+                    break;
+                case 4: /* Layer 4 CODE: Emerald */
+                    pixels[target] = (struct led_rgb){.r = 0, .g = 28, .b = 14};
+                    break;
+                default:
                     pixels[target] = (struct led_rgb){.r = 24, .g = 4, .b = 28};
                     break;
                 }
@@ -2129,6 +2146,8 @@ static void sofle_peer_connected(struct bt_conn *conn, uint8_t err) {
     }
 }
 
+static void srgb_sys_on_peer_disconnected_locked(void);
+
 static void sofle_peer_disconnected(struct bt_conn *conn, uint8_t reason) {
     ARG_UNUSED(reason);
     k_mutex_lock(&srgb_lock, K_FOREVER);
@@ -2156,6 +2175,7 @@ static void sofle_peer_disconnected(struct bt_conn *conn, uint8_t reason) {
     k_work_cancel_delayable(&sofle_peer_read_work);
     k_work_cancel_delayable(&sofle_layer_deferred_sync_work);
     k_work_cancel_delayable(&sofle_oled_deferred_sync_work);
+    srgb_sys_on_peer_disconnected_locked();
     k_mutex_unlock(&srgb_lock);
 
     if (old_conn) {
@@ -2239,22 +2259,702 @@ static void srgb_wake_activity_work_fn(struct k_work *work) {
 }
 static K_WORK_DEFINE(srgb_wake_activity_work, srgb_wake_activity_work_fn);
 
-#if IS_ENABLED(CONFIG_ZMK_PM_SOFT_OFF)
-static void srgb_soft_off_work_fn(struct k_work *work) {
-    ARG_UNUSED(work);
-#if IS_ENABLED(CONFIG_SETTINGS)
-    if (k_work_delayable_is_pending(&srgb_save_work)) {
-        k_work_cancel_delayable(&srgb_save_work);
-        srgb_save_work_fn(NULL);
-    }
-#endif
-    zmk_pm_soft_off();
-}
-static K_WORK_DELAYABLE_DEFINE(srgb_soft_off_work, srgb_soft_off_work_fn);
-#endif
-
 #endif /* IS_CENTRAL_HALF */
 #endif /* CONFIG_ZMK_SPLIT_BLE */
+
+/* ============================================================================
+ * Reliable Split-Aware Power / Bootloader / Reset + Standalone Single-Hand Chords
+ *   - Replaces stock &soft_off (which suffered from per-half release race & 100ms < 165ms
+ *     BLE slave-latency truncation) with confirmed atomic execution
+ *   - Decouples physical half identity (IS_LEFT_HALF) from BLE role (IS_CENTRAL_HALF)
+ *     so left_periph, right_periph, and left_direct all filter targets & decode local
+ *     1.5s anti-deadlock single-hand chords accurately!
+ * ============================================================================ */
+
+#define POS_BIT(p)         (1ULL << (p))
+#define CHORD_HOLD_MS      1500
+#define CHORD_TICK_MS      100
+#define CHORD_PEER_WAIT_MS 1900
+
+/* Left standalone single-hand chords (LCTRL=50 + FUNC=53 + key) */
+#define CHORD_L_BOOT     (POS_BIT(50) | POS_BIT(53) | POS_BIT(40)) /* LCTRL+FUNC+V   -> BOOT_L */
+#define CHORD_L_RST      (POS_BIT(50) | POS_BIT(53) | POS_BIT(41)) /* LCTRL+FUNC+B   -> RST_L  */
+#define CHORD_L_BOOT_ALL (POS_BIT(50) | POS_BIT(53) | POS_BIT(39)) /* LCTRL+FUNC+C   -> BOOT*  */
+#define CHORD_L_OFF      (POS_BIT(50) | POS_BIT(53) | POS_BIT(0))  /* LCTRL+FUNC+ESC -> OFF*   */
+
+/* Right standalone single-hand chords (RSHFT=59 + RAISE=56 + key) */
+#define CHORD_R_BOOT (POS_BIT(59) | POS_BIT(56) | POS_BIT(45)) /* RSHFT+RAISE+M  -> BOOT_R */
+#define CHORD_R_RST  (POS_BIT(59) | POS_BIT(56) | POS_BIT(44)) /* RSHFT+RAISE+N  -> RST_R  */
+#define CHORD_R_OFF  (POS_BIT(59) | POS_BIT(56) | POS_BIT(23)) /* RSHFT+RAISE+\| -> OFF*   */
+
+enum sofle_sys_action {
+    SYS_ACT_NONE = 0,
+    SYS_ACT_OFF,
+    SYS_ACT_BOOT_ALL,
+    SYS_ACT_RST_ALL,
+    SYS_ACT_BOOT_SELF,
+    SYS_ACT_RST_SELF,
+#if IS_CENTRAL_HALF
+    SYS_ACT_PEER_ONLY,
+#endif
+};
+
+enum sofle_chord_id {
+    CHORD_NONE = 0,
+#if IS_CENTRAL_HALF
+    CHORD_ID_L_BOOT,
+    CHORD_ID_L_RST,
+    CHORD_ID_L_BOOT_ALL,
+    CHORD_ID_L_OFF,
+    CHORD_ID_R_OFF_REMOTE,
+#elif IS_LEFT_HALF
+    CHORD_ID_L_BOOT,
+    CHORD_ID_L_RST,
+    CHORD_ID_L_BOOT_ALL,
+    CHORD_ID_L_OFF,
+#else
+    CHORD_ID_R_BOOT,
+    CHORD_ID_R_RST,
+    CHORD_ID_R_OFF,
+#endif
+};
+
+struct srgb_sys_state {
+    bool active;
+    uint8_t action;
+#if IS_CENTRAL_HALF
+    uint32_t peer_cmd;
+    bool peer_was_conn;
+    uint8_t tx_count;
+    int64_t start_ms;
+    char done_l1[8];
+#endif
+};
+
+struct srgb_chord_state {
+    uint64_t local_mask;
+#if IS_CENTRAL_HALF
+    uint64_t remote_mask;
+#endif
+    uint8_t active_id;
+    uint8_t last_stage;
+    int64_t start_ms;
+};
+
+static struct srgb_sys_state sys_st;
+static struct srgb_chord_state chord_st;
+
+static inline bool srgb_is_sys_cmd(uint32_t cmd) {
+    return cmd >= SRGB_SYS_OFF && cmd <= SRGB_SYS_RST_ALL;
+}
+
+static void sofle_exec_local_action(uint8_t act) {
+    /* Persist any pending RGB prefs & OLED page/odometer before poweroff or reboot */
+    srgb_flush_save_now();
+    sofle_oled_flush_nvs_now();
+
+    if (act == SYS_ACT_OFF) {
+#if IS_ENABLED(CONFIG_ZMK_PM_SOFT_OFF)
+        int err = zmk_pm_soft_off();
+        if (err < 0) {
+            LOG_ERR("Sofle soft-off failed (%d)", err);
+        }
+#endif
+        return;
+    }
+
+#if IS_CENTRAL_HALF
+    /* Clear held chord/ADJUST modifiers on host before rebooting MCU */
+    zmk_endpoint_clear_reports();
+    k_sleep(K_MSEC(60));
+#endif
+
+    if (act == SYS_ACT_BOOT_ALL || act == SYS_ACT_BOOT_SELF) {
+#if IS_ENABLED(CONFIG_RETENTION_BOOT_MODE)
+        int ret = bootmode_set(BOOT_MODE_TYPE_BOOTLOADER);
+        if (ret < 0) {
+            LOG_ERR("Sofle bootmode_set(BOOTLOADER) failed (%d)", ret);
+            return;
+        }
+        sys_reboot(SYS_REBOOT_WARM);
+#else
+        /* Adafruit nRF52 UF2 bootloader magic (same fallback as ZMK behavior_reset) */
+        sys_reboot(0x57);
+#endif
+    } else if (act == SYS_ACT_RST_ALL || act == SYS_ACT_RST_SELF) {
+#if IS_ENABLED(CONFIG_RETENTION_BOOT_MODE)
+        (void)bootmode_set(BOOT_MODE_TYPE_NORMAL);
+        sys_reboot(SYS_REBOOT_WARM);
+#else
+        sys_reboot(SYS_REBOOT_COLD);
+#endif
+    }
+}
+
+#if IS_CENTRAL_HALF && IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+static void srgb_send_sys_to_peer(uint32_t cmd) {
+    struct zmk_behavior_binding binding = {
+        .behavior_dev = DEVICE_DT_NAME(DT_DRV_INST(0)),
+        .param1 = cmd,
+        .param2 = 0,
+    };
+    struct zmk_behavior_binding_event ev = {
+        .position = 0,
+        .timestamp = k_uptime_get(),
+    };
+    zmk_split_central_invoke_behavior(0, &binding, ev, true);
+}
+#endif
+
+static struct k_work_delayable srgb_sys_exec_work;
+static struct k_work_delayable srgb_chord_work;
+
+#if IS_CENTRAL_HALF
+static void srgb_sys_exec_work_fn(struct k_work *work) {
+    ARG_UNUSED(work);
+    int64_t now = k_uptime_get();
+    uint32_t resend_cmd = 0;
+    uint8_t exec_act = SYS_ACT_NONE;
+    bool done_peer_only = false;
+    char toast1[8] = {0};
+    char toast2[8] = {0};
+
+    k_mutex_lock(&srgb_lock, K_FOREVER);
+    if (!sys_st.active) {
+        k_mutex_unlock(&srgb_lock);
+        return;
+    }
+
+    int64_t elapsed = now - sys_st.start_ms;
+    bool peer_conn = rt.split_connected;
+
+    if (sys_st.action == SYS_ACT_BOOT_SELF || sys_st.action == SYS_ACT_RST_SELF) {
+        if (elapsed >= 120) {
+            exec_act = sys_st.action;
+            sys_st.active = false;
+        } else {
+            k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work,
+                                        K_MSEC(120 - elapsed));
+        }
+    } else if (sys_st.action == SYS_ACT_PEER_ONLY) {
+        if (!peer_conn) {
+            snprintf(toast1, sizeof(toast1), "%s", sys_st.done_l1);
+            snprintf(toast2, sizeof(toast2), "OK!");
+            sys_st.active = false;
+            done_peer_only = true;
+        } else if (elapsed >= 650) {
+            snprintf(toast1, sizeof(toast1), "%s", sys_st.done_l1);
+            snprintf(toast2, sizeof(toast2), "SENT");
+            sys_st.active = false;
+            done_peer_only = true;
+        } else {
+            if ((sys_st.tx_count == 0) || (sys_st.tx_count == 1 && elapsed >= 160) ||
+                (sys_st.tx_count == 2 && elapsed >= 340)) {
+                resend_cmd = sys_st.peer_cmd;
+                sys_st.tx_count++;
+            }
+            k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work,
+                                        K_MSEC(50));
+        }
+    } else {
+        /* Dual-half atomic action: OFF / BOOT_ALL / RST_ALL */
+        if (!sys_st.peer_was_conn) {
+            if (elapsed >= 160) {
+                exec_act = sys_st.action;
+                sys_st.active = false;
+            } else {
+                k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work,
+                                            K_MSEC(160 - elapsed));
+            }
+        } else if (!peer_conn && elapsed >= 100) {
+            /* Peer confirmed drop -> execute locally immediately */
+            exec_act = sys_st.action;
+            sys_st.active = false;
+        } else if (elapsed >= 650) {
+            /* Safety ceiling well above 165ms max BLE slave latency */
+            exec_act = sys_st.action;
+            sys_st.active = false;
+        } else {
+            if (peer_conn && ((sys_st.tx_count == 0) || (sys_st.tx_count == 1 && elapsed >= 160) ||
+                              (sys_st.tx_count == 2 && elapsed >= 340))) {
+                resend_cmd = sys_st.peer_cmd;
+                sys_st.tx_count++;
+            }
+            k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work,
+                                        K_MSEC(50));
+        }
+    }
+    k_mutex_unlock(&srgb_lock);
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE) && DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+    if (resend_cmd != 0) {
+        srgb_send_sys_to_peer(resend_cmd);
+    }
+#else
+    ARG_UNUSED(resend_cmd);
+#endif
+    if (done_peer_only && toast1[0] != '\0') {
+        sofle_oled_notify_system(toast1, toast2);
+    }
+    if (exec_act != SYS_ACT_NONE) {
+        sofle_exec_local_action(exec_act);
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(srgb_sys_exec_work, srgb_sys_exec_work_fn);
+
+static void srgb_start_sys_action_central(uint32_t cmd, bool already_tx_by_global) {
+    char t1[8] = {0};
+    char t2[8] = {0};
+    bool peer_offline_err = false;
+
+    k_mutex_lock(&srgb_lock, K_FOREVER);
+    if (sys_st.active) {
+        k_mutex_unlock(&srgb_lock);
+        return;
+    }
+
+    bool peer_conn = rt.split_connected;
+    uint8_t act = SYS_ACT_NONE;
+    uint32_t peer_cmd = 0;
+
+    switch (cmd) {
+    case SRGB_SYS_OFF:
+        act = SYS_ACT_OFF;
+        peer_cmd = SRGB_SYS_OFF;
+        snprintf(t1, sizeof(t1), "POWER");
+        snprintf(t2, sizeof(t2), "%s", peer_conn ? "OFF.." : "OFF!");
+        break;
+    case SRGB_SYS_BOOT_ALL:
+        act = SYS_ACT_BOOT_ALL;
+        peer_cmd = SRGB_SYS_BOOT_R;
+        snprintf(t1, sizeof(t1), "BOOT*");
+        snprintf(t2, sizeof(t2), "%s", peer_conn ? "R->L" : "UF2!");
+        break;
+    case SRGB_SYS_RST_ALL:
+        act = SYS_ACT_RST_ALL;
+        peer_cmd = SRGB_SYS_RST_R;
+        snprintf(t1, sizeof(t1), "RST*");
+        snprintf(t2, sizeof(t2), "%s", peer_conn ? "R->L" : "GO!");
+        break;
+    case SRGB_SYS_BOOT_L:
+        act = SYS_ACT_BOOT_SELF;
+        snprintf(t1, sizeof(t1), "BOOTL");
+        snprintf(t2, sizeof(t2), "UF2!");
+        break;
+    case SRGB_SYS_RST_L:
+        act = SYS_ACT_RST_SELF;
+        snprintf(t1, sizeof(t1), "RST L");
+        snprintf(t2, sizeof(t2), "GO!");
+        break;
+    case SRGB_SYS_BOOT_R:
+        if (!peer_conn) {
+            snprintf(t1, sizeof(t1), "PEER");
+            snprintf(t2, sizeof(t2), "OFF!");
+            peer_offline_err = true;
+        } else {
+            act = SYS_ACT_PEER_ONLY;
+            peer_cmd = SRGB_SYS_BOOT_R;
+            snprintf(t1, sizeof(t1), "BOOTR");
+            snprintf(t2, sizeof(t2), "SYNC");
+            snprintf(sys_st.done_l1, sizeof(sys_st.done_l1), "BOOTR");
+        }
+        break;
+    case SRGB_SYS_RST_R:
+        if (!peer_conn) {
+            snprintf(t1, sizeof(t1), "PEER");
+            snprintf(t2, sizeof(t2), "OFF!");
+            peer_offline_err = true;
+        } else {
+            act = SYS_ACT_PEER_ONLY;
+            peer_cmd = SRGB_SYS_RST_R;
+            snprintf(t1, sizeof(t1), "RST R");
+            snprintf(t2, sizeof(t2), "SYNC");
+            snprintf(sys_st.done_l1, sizeof(sys_st.done_l1), "RST R");
+        }
+        break;
+    default:
+        k_mutex_unlock(&srgb_lock);
+        return;
+    }
+
+    if (!peer_offline_err && act != SYS_ACT_NONE) {
+        sys_st.active = true;
+        sys_st.action = act;
+        sys_st.peer_cmd = peer_cmd;
+        sys_st.peer_was_conn = peer_conn;
+        sys_st.start_ms = k_uptime_get();
+        sys_st.tx_count = (peer_cmd != 0 && peer_conn && already_tx_by_global) ? 1U : 0U;
+        chord_st.active_id = CHORD_NONE;
+        chord_st.last_stage = 0;
+        k_work_cancel_delayable(&srgb_chord_work);
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work,
+                                    (peer_cmd != 0 && peer_conn && !already_tx_by_global)
+                                        ? K_NO_WAIT
+                                        : K_MSEC(50));
+    }
+    k_mutex_unlock(&srgb_lock);
+
+    if (t1[0] != '\0') {
+        sofle_oled_notify_system(t1, t2);
+    }
+}
+
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
+static void srgb_sys_on_peer_disconnected_locked(void) {
+    chord_st.remote_mask = 0;
+    if (chord_st.active_id == CHORD_ID_R_OFF_REMOTE) {
+        chord_st.active_id = CHORD_NONE;
+        chord_st.last_stage = 0;
+        k_work_cancel_delayable(&srgb_chord_work);
+    }
+    if (sys_st.active &&
+        (sys_st.action == SYS_ACT_PEER_ONLY || sys_st.action == SYS_ACT_OFF ||
+         sys_st.action == SYS_ACT_BOOT_ALL || sys_st.action == SYS_ACT_RST_ALL)) {
+        /* Expedite Central completion right after confirmed Right-half disconnect */
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work,
+                                    K_MSEC(30));
+    }
+}
+#endif
+
+#else /* Peripheral (Left Peripheral OR Right Peripheral — filtered by IS_LEFT_HALF) */
+
+static void srgb_sys_exec_work_fn(struct k_work *work) {
+    ARG_UNUSED(work);
+    uint8_t exec_act = SYS_ACT_NONE;
+    k_mutex_lock(&srgb_lock, K_FOREVER);
+    if (sys_st.active) {
+        exec_act = sys_st.action;
+        sys_st.active = false;
+    }
+    k_mutex_unlock(&srgb_lock);
+
+    if (exec_act != SYS_ACT_NONE) {
+        sofle_exec_local_action(exec_act);
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(srgb_sys_exec_work, srgb_sys_exec_work_fn);
+
+static void srgb_start_sys_action_peripheral(uint32_t cmd) {
+    char t1[8] = {0};
+    char t2[8] = {0};
+    uint8_t act = SYS_ACT_NONE;
+
+    switch (cmd) {
+    case SRGB_SYS_OFF:
+        act = SYS_ACT_OFF;
+        snprintf(t1, sizeof(t1), "PWR");
+        snprintf(t2, sizeof(t2), "OFF");
+        break;
+    case SRGB_SYS_BOOT_ALL:
+        act = SYS_ACT_BOOT_SELF;
+        snprintf(t1, sizeof(t1), "%s", IS_LEFT_HALF ? "BOOTL" : "BOOTR");
+        snprintf(t2, sizeof(t2), "UF2");
+        break;
+    case SRGB_SYS_BOOT_L:
+#if IS_LEFT_HALF
+        act = SYS_ACT_BOOT_SELF;
+        snprintf(t1, sizeof(t1), "BOOTL");
+        snprintf(t2, sizeof(t2), "UF2");
+        break;
+#else
+        return;
+#endif
+    case SRGB_SYS_BOOT_R:
+#if !IS_LEFT_HALF
+        act = SYS_ACT_BOOT_SELF;
+        snprintf(t1, sizeof(t1), "BOOTR");
+        snprintf(t2, sizeof(t2), "UF2");
+        break;
+#else
+        return;
+#endif
+    case SRGB_SYS_RST_ALL:
+        act = SYS_ACT_RST_SELF;
+        snprintf(t1, sizeof(t1), "%s", IS_LEFT_HALF ? "RST L" : "RST R");
+        snprintf(t2, sizeof(t2), "GO");
+        break;
+    case SRGB_SYS_RST_L:
+#if IS_LEFT_HALF
+        act = SYS_ACT_RST_SELF;
+        snprintf(t1, sizeof(t1), "RST L");
+        snprintf(t2, sizeof(t2), "GO");
+        break;
+#else
+        return;
+#endif
+    case SRGB_SYS_RST_R:
+#if !IS_LEFT_HALF
+        act = SYS_ACT_RST_SELF;
+        snprintf(t1, sizeof(t1), "RST R");
+        snprintf(t2, sizeof(t2), "GO");
+        break;
+#else
+        return;
+#endif
+    default:
+        return;
+    }
+
+    k_mutex_lock(&srgb_lock, K_FOREVER);
+    if (sys_st.active) {
+        /* Already armed (e.g. from 1st packet); safely ignore duplicate re-transmits */
+        k_mutex_unlock(&srgb_lock);
+        return;
+    }
+    sys_st.active = true;
+    sys_st.action = act;
+    chord_st.active_id = CHORD_NONE;
+    chord_st.last_stage = 0;
+    k_work_cancel_delayable(&srgb_chord_work);
+    k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_sys_exec_work, K_MSEC(80));
+    k_mutex_unlock(&srgb_lock);
+
+    if (t1[0] != '\0') {
+        sofle_oled_notify_system(t1, t2);
+    }
+}
+#endif /* IS_CENTRAL_HALF */
+
+static uint8_t srgb_match_chord_locked(void) {
+#if IS_CENTRAL_HALF
+    bool raise_held = (chord_st.remote_mask & POS_BIT(56)) != 0;
+    if (!raise_held) {
+        if (chord_st.local_mask == CHORD_L_BOOT) {
+            return CHORD_ID_L_BOOT;
+        }
+        if (chord_st.local_mask == CHORD_L_RST) {
+            return CHORD_ID_L_RST;
+        }
+        if (chord_st.local_mask == CHORD_L_BOOT_ALL) {
+            return CHORD_ID_L_BOOT_ALL;
+        }
+        if (chord_st.local_mask == CHORD_L_OFF) {
+            return CHORD_ID_L_OFF;
+        }
+    }
+    if (chord_st.local_mask == 0 && chord_st.remote_mask == CHORD_R_OFF) {
+        return CHORD_ID_R_OFF_REMOTE;
+    }
+    return CHORD_NONE;
+#elif IS_LEFT_HALF
+    if (chord_st.local_mask == CHORD_L_BOOT) {
+        return CHORD_ID_L_BOOT;
+    }
+    if (chord_st.local_mask == CHORD_L_RST) {
+        return CHORD_ID_L_RST;
+    }
+    if (chord_st.local_mask == CHORD_L_BOOT_ALL) {
+        return CHORD_ID_L_BOOT_ALL;
+    }
+    if (chord_st.local_mask == CHORD_L_OFF) {
+        return CHORD_ID_L_OFF;
+    }
+    return CHORD_NONE;
+#else
+    if (chord_st.local_mask == CHORD_R_BOOT) {
+        return CHORD_ID_R_BOOT;
+    }
+    if (chord_st.local_mask == CHORD_R_RST) {
+        return CHORD_ID_R_RST;
+    }
+    if (chord_st.local_mask == CHORD_R_OFF) {
+        return CHORD_ID_R_OFF;
+    }
+    return CHORD_NONE;
+#endif
+}
+
+static const char *srgb_chord_label_locked(uint8_t cid) {
+#if IS_CENTRAL_HALF
+    switch (cid) {
+    case CHORD_ID_L_BOOT:
+        return "BOOTL";
+    case CHORD_ID_L_RST:
+        return "RST L";
+    case CHORD_ID_L_BOOT_ALL:
+        return "BOOT*";
+    case CHORD_ID_L_OFF:
+        return rt.split_connected ? "OFF*" : "OFF L";
+    case CHORD_ID_R_OFF_REMOTE:
+        return "OFF*";
+    default:
+        return "";
+    }
+#elif IS_LEFT_HALF
+    switch (cid) {
+    case CHORD_ID_L_BOOT:
+        return "BOOTL";
+    case CHORD_ID_L_RST:
+        return "RST L";
+    case CHORD_ID_L_BOOT_ALL:
+        return rt.split_connected ? "BOOT*" : "BOOTL";
+    case CHORD_ID_L_OFF:
+        return rt.split_connected ? "OFF*" : "OFF L";
+    default:
+        return "";
+    }
+#else
+    switch (cid) {
+    case CHORD_ID_R_BOOT:
+        return "BOOTR";
+    case CHORD_ID_R_RST:
+        return "RST R";
+    case CHORD_ID_R_OFF:
+        return rt.split_connected ? "OFF*" : "OFF R";
+    default:
+        return "";
+    }
+#endif
+}
+
+static void srgb_chord_work_fn(struct k_work *work) {
+    ARG_UNUSED(work);
+    char t1[8] = {0};
+    char t2[8] = {0};
+    uint32_t trigger_cmd = 0;
+
+    k_mutex_lock(&srgb_lock, K_FOREVER);
+    if (chord_st.active_id == CHORD_NONE || sys_st.active) {
+        k_mutex_unlock(&srgb_lock);
+        return;
+    }
+
+    int64_t elapsed = k_uptime_get() - chord_st.start_ms;
+    uint8_t cid = chord_st.active_id;
+    const char *lbl = srgb_chord_label_locked(cid);
+
+    if (elapsed < 350) {
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                    K_MSEC(CHORD_TICK_MS));
+    } else if (elapsed < 700) {
+        if (chord_st.last_stage < 1) {
+            chord_st.last_stage = 1;
+            snprintf(t1, sizeof(t1), "%s", lbl);
+            snprintf(t2, sizeof(t2), "25%%");
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                    K_MSEC(CHORD_TICK_MS));
+    } else if (elapsed < 1100) {
+        if (chord_st.last_stage < 2) {
+            chord_st.last_stage = 2;
+            snprintf(t1, sizeof(t1), "%s", lbl);
+            snprintf(t2, sizeof(t2), "50%%");
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                    K_MSEC(CHORD_TICK_MS));
+    } else if (elapsed < CHORD_HOLD_MS) {
+        if (chord_st.last_stage < 3) {
+            chord_st.last_stage = 3;
+            snprintf(t1, sizeof(t1), "%s", lbl);
+            snprintf(t2, sizeof(t2), "75%%");
+        }
+        k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                    K_MSEC(CHORD_TICK_MS));
+    } else {
+#if IS_CENTRAL_HALF
+        switch (cid) {
+        case CHORD_ID_L_BOOT:
+            trigger_cmd = SRGB_SYS_BOOT_L;
+            break;
+        case CHORD_ID_L_RST:
+            trigger_cmd = SRGB_SYS_RST_L;
+            break;
+        case CHORD_ID_L_BOOT_ALL:
+            trigger_cmd = SRGB_SYS_BOOT_ALL;
+            break;
+        case CHORD_ID_L_OFF:
+        case CHORD_ID_R_OFF_REMOTE:
+            trigger_cmd = SRGB_SYS_OFF;
+            break;
+        default:
+            break;
+        }
+        chord_st.active_id = CHORD_NONE;
+        chord_st.last_stage = 0;
+#elif IS_LEFT_HALF
+        if (cid == CHORD_ID_L_BOOT) {
+            trigger_cmd = SRGB_SYS_BOOT_L;
+            chord_st.active_id = CHORD_NONE;
+            chord_st.last_stage = 0;
+        } else if (cid == CHORD_ID_L_RST) {
+            trigger_cmd = SRGB_SYS_RST_L;
+            chord_st.active_id = CHORD_NONE;
+            chord_st.last_stage = 0;
+        } else if (cid == CHORD_ID_L_BOOT_ALL) {
+            if (!rt.split_connected || elapsed >= CHORD_PEER_WAIT_MS) {
+                /* Fallback to local Left UF2 bootloader if Dongle offline or sync timed out */
+                trigger_cmd = SRGB_SYS_BOOT_L;
+                chord_st.active_id = CHORD_NONE;
+                chord_st.last_stage = 0;
+            } else {
+                /* Wait briefly for Dongle Hub to orchestrate synced L+R SRGB_SYS_BOOT_ALL */
+                if (chord_st.last_stage < 4) {
+                    chord_st.last_stage = 4;
+                    snprintf(t1, sizeof(t1), "BOOT*");
+                    snprintf(t2, sizeof(t2), "SYNC");
+                }
+                k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                            K_MSEC(CHORD_TICK_MS));
+            }
+        } else if (cid == CHORD_ID_L_OFF) {
+            if (!rt.split_connected || elapsed >= CHORD_PEER_WAIT_MS) {
+                /* Standalone local soft-off (Dongle offline, or Dongle sync fallback elapsed) */
+                trigger_cmd = SRGB_SYS_OFF;
+                chord_st.active_id = CHORD_NONE;
+                chord_st.last_stage = 0;
+            } else {
+                /* Wait briefly for Dongle Hub to orchestrate synced L+R SRGB_SYS_OFF */
+                if (chord_st.last_stage < 4) {
+                    chord_st.last_stage = 4;
+                    snprintf(t1, sizeof(t1), "PWR");
+                    snprintf(t2, sizeof(t2), "SYNC");
+                }
+                k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                            K_MSEC(CHORD_TICK_MS));
+            }
+        }
+#else
+        if (cid == CHORD_ID_R_BOOT) {
+            trigger_cmd = SRGB_SYS_BOOT_R;
+            chord_st.active_id = CHORD_NONE;
+            chord_st.last_stage = 0;
+        } else if (cid == CHORD_ID_R_RST) {
+            trigger_cmd = SRGB_SYS_RST_R;
+            chord_st.active_id = CHORD_NONE;
+            chord_st.last_stage = 0;
+        } else if (cid == CHORD_ID_R_OFF) {
+            if (!rt.split_connected || elapsed >= CHORD_PEER_WAIT_MS) {
+                /* Standalone local soft-off (Dongle/Central offline, or sync fallback elapsed) */
+                trigger_cmd = SRGB_SYS_OFF;
+                chord_st.active_id = CHORD_NONE;
+                chord_st.last_stage = 0;
+            } else {
+                /* Wait briefly for Dongle/Central to orchestrate atomic dual-half SRGB_SYS_OFF */
+                if (chord_st.last_stage < 4) {
+                    chord_st.last_stage = 4;
+                    snprintf(t1, sizeof(t1), "PWR");
+                    snprintf(t2, sizeof(t2), "SYNC");
+                }
+                k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                            K_MSEC(CHORD_TICK_MS));
+            }
+        }
+#endif
+    }
+    k_mutex_unlock(&srgb_lock);
+
+    if (trigger_cmd != 0) {
+#if IS_CENTRAL_HALF
+        srgb_start_sys_action_central(trigger_cmd, false);
+#else
+        srgb_start_sys_action_peripheral(trigger_cmd);
+#endif
+    } else if (t1[0] != '\0') {
+        sofle_oled_notify_system(t1, t2);
+    }
+}
+static K_WORK_DELAYABLE_DEFINE(srgb_chord_work, srgb_chord_work_fn);
 
 /* --- Event Listeners --- */
 
@@ -2264,7 +2964,50 @@ static int srgb_event_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *pos = as_zmk_position_state_changed(eh);
     if (pos) {
         bool push_wake = false;
+        bool chord_aborted = false;
         int64_t now = k_uptime_get();
+
+        if (pos->position < 60U) {
+            uint64_t bit = POS_BIT(pos->position);
+#if IS_CENTRAL_HALF
+            if (pos->source == ZMK_POSITION_STATE_CHANGE_SOURCE_LOCAL) {
+                if (pos->state) {
+                    chord_st.local_mask |= bit;
+                } else {
+                    chord_st.local_mask &= ~bit;
+                }
+            } else {
+                if (pos->state) {
+                    chord_st.remote_mask |= bit;
+                } else {
+                    chord_st.remote_mask &= ~bit;
+                }
+            }
+#else
+            if (pos->state) {
+                chord_st.local_mask |= bit;
+            } else {
+                chord_st.local_mask &= ~bit;
+            }
+#endif
+            uint8_t matched = srgb_match_chord_locked();
+            if (matched != chord_st.active_id) {
+                if (chord_st.active_id != CHORD_NONE && chord_st.last_stage >= 1 &&
+                    !sys_st.active) {
+                    chord_aborted = true;
+                }
+                chord_st.active_id = matched;
+                chord_st.last_stage = 0;
+                chord_st.start_ms = now;
+                if (matched != CHORD_NONE && !sys_st.active) {
+                    k_work_reschedule_for_queue(zmk_workqueue_lowprio_work_q(), &srgb_chord_work,
+                                                K_MSEC(CHORD_TICK_MS));
+                } else {
+                    k_work_cancel_delayable(&srgb_chord_work);
+                }
+            }
+        }
+
         if (pos->state && rt.awake && rt.ambient_on && is_reactive_effect(rt.effect)) {
             int8_t r, c;
             if (pos_to_local_rc(pos->position, &r, &c)) {
@@ -2293,6 +3036,9 @@ static int srgb_event_listener(const zmk_event_t *eh) {
         }
 #endif
         k_mutex_unlock(&srgb_lock);
+        if (chord_aborted) {
+            sofle_oled_notify_system("HOLD", "ABRT");
+        }
 #if IS_CENTRAL_HALF && IS_ENABLED(CONFIG_ZMK_SPLIT_BLE)
         if (push_wake) {
             srgb_queue_push_wake();
@@ -2563,6 +3309,27 @@ static const struct behavior_parameter_value_metadata srgb_param_values[] = {
     {.display_name = "Show Battery LED Bar",
      .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
      .value = SRGB_BATT},
+    {.display_name = "Atomic Dual Soft-Off",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_OFF},
+    {.display_name = "Bootloader L+R (Both)",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_BOOT_ALL},
+    {.display_name = "Bootloader Left Only",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_BOOT_L},
+    {.display_name = "Bootloader Right Only",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_BOOT_R},
+    {.display_name = "Reset Left Only",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_RST_L},
+    {.display_name = "Reset Right Only",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_RST_R},
+    {.display_name = "Reset L+R (Both)",
+     .type = BEHAVIOR_PARAMETER_VALUE_TYPE_VALUE,
+     .value = SRGB_SYS_RST_ALL},
 };
 
 static const struct behavior_parameter_metadata_set srgb_meta_sets[] = {
@@ -2718,7 +3485,7 @@ static int srgb_convert_central_params(struct zmk_behavior_binding *binding,
                                        struct zmk_behavior_binding_event event) {
     ARG_UNUSED(event);
     if (binding->param1 == SRGB_SYNC_STATE || binding->param1 == SRGB_SYNC_LAYER ||
-        binding->param1 == SRGB_SYNC_WAKE || binding->param1 == SRGB_SOFT_OFF) {
+        binding->param1 == SRGB_SYNC_WAKE || srgb_is_sys_cmd(binding->param1)) {
         return 0;
     }
 
@@ -2755,20 +3522,21 @@ static int srgb_convert_central_params(struct zmk_behavior_binding *binding,
 
 static int srgb_behavior_pressed(struct zmk_behavior_binding *binding,
                                  struct zmk_behavior_binding_event event) {
+    ARG_UNUSED(event);
     char t1[10] = {0};
     char t2[10] = {0};
     bool should_save = false;
 
-    k_mutex_lock(&srgb_lock, K_FOREVER);
-
-    if (binding->param1 == SRGB_SOFT_OFF) {
-        k_mutex_unlock(&srgb_lock);
-#if !IS_CENTRAL_HALF && IS_ENABLED(CONFIG_ZMK_PM_SOFT_OFF)
-        sofle_oled_notify_toast("SOFT", "OFF");
-        k_work_reschedule(&srgb_soft_off_work, K_MSEC(150));
+    if (srgb_is_sys_cmd(binding->param1)) {
+#if IS_CENTRAL_HALF
+        srgb_start_sys_action_central(binding->param1, true);
+#else
+        srgb_start_sys_action_peripheral(binding->param1);
 #endif
         return ZMK_BEHAVIOR_OPAQUE;
     }
+
+    k_mutex_lock(&srgb_lock, K_FOREVER);
 
     if (binding->param1 == SRGB_SYNC_WAKE) {
         k_mutex_unlock(&srgb_lock);
@@ -2780,7 +3548,7 @@ static int srgb_behavior_pressed(struct zmk_behavior_binding *binding,
     }
 
     if (binding->param1 == SRGB_SYNC_LAYER) {
-        rt.active_layer = (uint8_t)(binding->param2 & 0xFFU);
+        rt.active_layer = MIN((uint8_t)(binding->param2 & 0xFFU), 4U);
         srgb_schedule_locked();
         k_mutex_unlock(&srgb_lock);
 #if !IS_CENTRAL_HALF
@@ -2892,6 +3660,8 @@ static int srgb_behavior_pressed(struct zmk_behavior_binding *binding,
 
 static int srgb_behavior_released(struct zmk_behavior_binding *binding,
                                   struct zmk_behavior_binding_event event) {
+    ARG_UNUSED(binding);
+    ARG_UNUSED(event);
     return ZMK_BEHAVIOR_OPAQUE;
 }
 

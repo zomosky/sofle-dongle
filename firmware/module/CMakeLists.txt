@@ -14,6 +14,7 @@ if(CONFIG_SOFLE_DONGLE_HUB)
         src/sofle_dongle_hub.c
         src/sofle_dongle_led.c
         src/sofle_dongle_screen.c
+        src/sofle_font_wpm28.c
     )
     target_sources_ifdef(CONFIG_SOFLE_DONGLE_EXT_FONT app PRIVATE
         src/sofle_ext_font.c
