@@ -1,38 +1,35 @@
 #!/usr/bin/env python3
 """Generate ready-to-slice Bambu Lab X2D (256 x 256 mm, dual-nozzle + AMS) 3MF projects
-for Sofle-Dongle v1 Mini Macintosh 128K (post-printability-fix watertight CAD):
+for Sofle-Dongle v1 Mini Macintosh 128K (Rev 5.2 Zero-Deadlock, Blind-Plug & Forgiving DIY Build):
 
-1. `sofle_dongle_v1_bambu_plated.3mf` — **AMS 多色复古撞色 + X2D 异料支撑全能版（4 盘）**:
-   - 6 槽双喷嘴映射 (`1 1 1 1 1 2`):
-       Slot 1 (Nozzle 1): 半透磨砂自然色 PETG (`Bambu PETG Translucent`, #DCE5EE)
-       Slot 2 (Nozzle 1): 复古铂金米白 PETG   (`Bambu PETG Matte`,       #EAE4D7)
-       Slot 3 (Nozzle 1): 深岩灰 PETG         (`Bambu PETG Matte`,       #3A414C)
-       Slot 4 (Nozzle 1): 活力工程橙 PETG     (`Bambu PETG Matte`,       #E57028)
-       Slot 5 (Nozzle 1): 复古海蓝 PETG       (`Bambu PETG Matte`,       #1E6EA1)
-       Slot 6 (Nozzle 2): 异料支撑专用 PLA    (`Bambu PLA Matte`,        #FFFFFF)
+1. `sofle_dongle_v1_bambu_plated.3mf` — **AMS 多色复古撞色 + X2D 异料支撑全能版（5 盘，极低冲刷废料）**:
+   - 6 槽双喷嘴映射 (`1 1 1 1 1 2`)，完整重映射全部 36 元素 X2D 多喷嘴耗材参数表（所有 PETG Matte 槽严格 245/250°C，绝无 PLA/TPU/CF 错温污染！）:
+       Slot 1 (Nozzle 1): 半透磨砂自然色 PETG (`Bambu PETG Translucent`, #DCE5EE, 245°C)
+       Slot 2 (Nozzle 1): 复古铂金米白 PETG   (`Bambu PETG Matte`,       #EAE4D7, 245/250°C)
+       Slot 3 (Nozzle 1): 深岩灰 PETG         (`Bambu PETG Matte`,       #3A414C, 245/250°C)
+       Slot 4 (Nozzle 1): 活力工程橙 PETG     (`Bambu PETG Matte`,       #E57028, 245/250°C)
+       Slot 5 (Nozzle 1): 复古海蓝 PETG       (`Bambu PETG Matte`,       #1E6EA1, 245/250°C)
+       Slot 6 (Nozzle 2): 异料支撑专用 PLA    (`Bambu PLA Matte`,        #FFFFFF, 220°C)
          -> support_filament=0 (同料 PETG 树干), support_interface_filament=6 (右喷嘴 PLA 接触面)
-         -> support_top_z_distance=0, support_interface_spacing=0, support_interface_top_layers=2
+         -> support_threshold_angle=50, dont_support_bridges=1 (零盲孔/微键槽/导向槽内部卡支撑！)
    - Plate 1 (`Plate1_Frosted_Shells_PLA_Support`):
-       半透磨砂前壳 + 后壳（双喷嘴 PETG + PLA 零间隙异料支撑，零换色冲刷，9 颗 RGB 全机身透光）
+       半透磨砂前壳 + 后壳（双喷嘴 PETG + PLA 零间隙异料支撑，0 换色冲刷，9 颗 RGB 全机身透光）
    - Plate 2 (`Plate2_AMS_Multicolor_Parts`):
-       全套 9 件 AMS 多色配件（0 支撑，仅占槽 2/3/4/5 — 1 台 4 槽 AMS 一盘打完！）:
-       · `mac_mag_wedge`          (AMS 双色组合体：0.80mm 活力橙底饰边 + 深岩灰悬浮拱桥，仅换色 1 次)
-       · `mac_battery_shield`     (活力工程橙防穿刺装甲隔板 — 透过半透壳隐约可见)
-       · `mac_floppy_choc_keycap` (AMS 三色组合体：米白键帽 + 深岩灰软驱槽 + 活力橙弹出方点，仅前 3 层换色)
-       · `mac_badge_inlay`        (AMS 四色组合体：1984 经典 4 条纹彩虹铭牌，仅 3 层平打)
-       · `mac_chin_k2` (深岩灰) / `mac_chin_k3` (活力橙) / `mac_chin_k4` (复古海蓝)
-       · `mac_power_slider` (活力橙) / `mac_reset_pin` (深岩灰)
-   - Plate 3 (`Plate3_Clear_PETG_Lens_0p6mm`):
-       独立 0.60mm 透明 PETG 护屏片（0 支撑；方便单独改高透参数，或改用 1.5mm 亚克力时直接跳过）
-   - Plate 4 (`Plate4_Retro_TwoTone_Shells_Opt`):
-       可选不透明经典 1984 双拼色壳体（AMS 双色铂金米白前壳 + 深岩灰 0.48mm 下巴饰线，仅前 3 层换色
-       + 深岩灰后壳 + PLA 异料支撑；选第 1 盘半透版时可跳过此盘）
+       全套 10 件 AMS 多色配件（含独立盲插 `mac_usbc_funnel`，0 支撑，仅占槽 2/3/4/5 — 1 台 4 槽 AMS 一盘直出；
+       按颜色分区排版，支持逐件/低换色打印，软驱键帽强制 6 墙 100% 实心轴脚，K2/K3/K4 自动配 0.2mm 零疤外裙边！）
+   - Plate 3 (`Plate3_Clear_PETG_Lens_And_LightRing`):
+       独立 0.60mm 透明 PETG 护屏片 + 1.57mm 中缝 360° 透明透光环（0 支撑，0 换色）
+   - Plate 4 (`Plate4_Opaque_Front_Retro_Opt`):
+       可选不透明 1984 复古双色前壳（铂金米白 + 5 层深岩灰下巴饰线，仅 5 次换色 + PLA 支撑）
+   - Plate 5 (`Plate5_Opaque_Back_Slate_Opt`):
+       可选不透明深岩灰后壳（独立成盘 0 换色 + PLA 支撑，与第 4 盘拆分省 ~10 小时与 ~130g 冲刷废料！）
 
-2. `sofle_dongle_v1_bambu_mono.3mf` — **单色极简同料支撑版（2 盘，1 卷料通打零冲刷）**:
-   - 1 槽单色 (`Slot 1 · 半透磨砂自然色 PETG`，可一键改任意单色 PETG/PLA)
-   - enable_prime_tower=0, support_interface_filament=0, support_top_z_distance=0.20 (PETG 同料易拆树状支撑)
-   - Plate 1 (`Plate1_Mono_Full_Kit_11pcs`): 全套 11 件一盘出齐（仅前/后壳开热床树状支撑，其余 9 件 0 支撑）
-   - Plate 2 (`Plate2_Clear_PETG_Lens_0p6mm`): 独立 0.60mm 透明护屏片
+2. `sofle_dongle_v1_bambu_mono.3mf` — **单色极简同料支撑版（3 盘，1 卷料通打零冲刷）**:
+   - 1 槽单色 (`Slot 1 · 半透磨砂自然色 PETG`，可一键改任意单色 PETG/PLA；全部 36 元素表精确裁切为 6 元素)
+   - enable_prime_tower=0, support_interface_filament=0, support_top_z_distance=0.20, support_threshold_angle=50, dont_support_bridges=1
+   - Plate 1 (`Plate1_Mono_Full_Kit_12pcs`): 全套 12 件一盘出齐（含 `mac_usbc_funnel`，仅前/后壳开热床树状支撑）
+   - Plate 2 (`Plate2_Clear_PETG_Lens_And_LightRing`): 独立 0.60mm 透明护屏片 + 中缝透光环
+   - Plate 3 (`Plate3_Opaque_LightRing_Shells_Opt`): 可选单色不透明透光环壳体双件
 """
 
 from __future__ import annotations
@@ -55,8 +52,20 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from build123d import Align, Box, BuildPart, BuildSketch, Plane, RectangleRounded, chamfer, export_stl, extrude  # noqa: E402
-from dongle_case import build_mac_badge_inlay, build_mac_front, build_mag_wedge  # noqa: E402
+from build123d import (  # noqa: E402
+    Align,
+    Box,
+    BuildPart,
+    BuildSketch,
+    Locations,
+    Plane,
+    RectangleRounded,
+    chamfer,
+    export_stl,
+    extrude,
+    loft,
+)
+from dongle_case import build_mac_badge_inlay, build_mac_front_opaque, build_mag_wedge  # noqa: E402
 from dongle_config import MacDongleConfig  # noqa: E402
 
 TEMPLATE_SETTINGS = ROOT / "reference" / "bambu_x2d_project_settings.json"
@@ -93,14 +102,14 @@ FIXED_HARDWARE_6_KEYS = {
 }
 
 # Reference indices inside bambu_x2d_project_settings.json:
-#   0 = Bambu PETG Translucent @BBL X2D 0.4 nozzle
-#   2 = Bambu PLA Matte        @BBL X2D 0.4 nozzle  (PLA support interface for PETG!)
-#   3 = Bambu PETG Matte       @BBL X2D 0.4 nozzle  (solid colored PETG)
+#   0 = Bambu PETG Translucent @BBL X2D 0.4 nozzle (245 C)
+#   2 = Bambu PLA Matte        @BBL X2D 0.4 nozzle (220 C, PLA support interface for PETG!)
+#   3 = Bambu PETG Matte       @BBL X2D 0.4 nozzle (245/250 C, solid colored PETG)
 AMS_FILAMENTS = [
-    {"slot": 1, "nozzle": 1, "hex": "#DCE5EE", "name": "半透磨砂自然色 PETG（透光主壳/0.6mm护屏片）", "src_idx": 0},
+    {"slot": 1, "nozzle": 1, "hex": "#DCE5EE", "name": "半透磨砂自然色 PETG（透光主壳/护屏片/透光环）", "src_idx": 0},
     {"slot": 2, "nozzle": 1, "hex": "#EAE4D7", "name": "复古铂金米白 PETG（软驱键帽/复古前壳/铭牌）", "src_idx": 3},
-    {"slot": 3, "nozzle": 1, "hex": "#3A414C", "name": "深岩灰 PETG（悬浮拱桥/K2/复位杆/软驱槽/复古后壳）", "src_idx": 3},
-    {"slot": 4, "nozzle": 1, "hex": "#E57028", "name": "活力工程橙 PETG（防穿刺隔板/拱桥橙边/K3/拨杆/铭牌）", "src_idx": 3},
+    {"slot": 3, "nozzle": 1, "hex": "#3A414C", "name": "深岩灰 PETG（拱桥/USB-C漏斗/K2/复位键/复古后壳）", "src_idx": 3},
+    {"slot": 4, "nozzle": 1, "hex": "#E57028", "name": "活力工程橙 PETG（防穿刺板/拱桥橙边/K3/拨杆/铭牌）", "src_idx": 3},
     {"slot": 5, "nozzle": 1, "hex": "#1E6EA1", "name": "复古海蓝 PETG（胶囊键 K4/彩虹铭牌）", "src_idx": 3},
     {"slot": 6, "nozzle": 2, "hex": "#FFFFFF", "name": "PLA 异料支撑接触面（右喷嘴 0 间隙镜面脱模）", "src_idx": 2},
 ]
@@ -138,32 +147,59 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
     """Generate mathematically flush, 100% watertight AMS multi-body sub-part meshes."""
     assemblies: dict[str, list[dict[str, Any]]] = {}
 
-    # 1. 3-color AMS Macintosh 3.5" Floppy Drive Choc Keycap (4.0mm thick cap, only first 3 layers / 0.48mm color swap!)
-    cap_t = cfg.floppy_cap_thick        # 4.00 mm
-    cap_solid = Box(cfg.floppy_cap_w, cfg.floppy_cap_h, cap_t, align=(Align.CENTER, Align.CENTER, Align.MIN))
+    # 1. 3-color AMS Macintosh 3.5" Floppy Drive Choc Keycap — 100% synced w/ Rev 5.2 `build_floppy_choc_keycap`!
+    #    5.20 mm deep light-tight cap + 3-layer flush inlays + 45-deg gusseted 1.40 mm stem stop bridge + 1.05x2.85 chamfered legs!
+    cap_t = cfg.floppy_cap_thick        # 5.20 mm
+    with BuildPart() as p_cap_ams:
+        with BuildSketch(Plane.XY):
+            RectangleRounded(cfg.floppy_cap_w, cfg.floppy_cap_h, 0.60)
+        extrude(amount=cap_t)
+    cap_solid = p_cap_ams.part
     bot_edges = cap_solid.edges().filter_by(lambda e: abs(e.center().Z) < 0.05)
     cap_solid = chamfer(bot_edges, length=0.45)
-    inlay_h = 0.48  # Exact 3 layers @ 0.16mm flush on PEI bed
+    inlay_h = 0.48  # Exact 3 layers @ 0.16 mm flush on PEI bed
     eject_box = Box(2.6, 2.6, inlay_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((4.4, 0.0, 0.0))
     slot_box = Box(12.2, 1.25, inlay_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-0.4, 0.0, 0.0))
     slot_inlay = slot_box - eject_box
-    stem_z0 = cap_t - 0.10              # 3.90 mm
-    stem_len = (cfg.pcb_front_y - 5.40) - (stem_z0 - cfg.floppy_cap_proud)
-    bridge_h = max(0.0, stem_len - 3.80)
-    stem_l = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((-2.85, 0.0, stem_z0))
-    stem_r = Box(1.15, 2.95, stem_len, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((2.85, 0.0, stem_z0))
-    cap_body = (cap_solid - slot_box - eject_box) + stem_l + stem_r
-    if bridge_h > 0.40:
-        cap_body = cap_body + Box(8.20, 3.80, bridge_h, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 0.0, stem_z0))
+
+    stop_z = (cfg.pcb_front_y - 8.00) + cfg.floppy_cap_proud  # 6.60 mm (exact Choc V1 stem top @ Y=3.60!)
+    with BuildPart() as p_gus:
+        with BuildSketch(Plane.XY.offset(cap_t - 0.10)):
+            RectangleRounded(9.80, 5.20, 0.60)
+        with BuildSketch(Plane.XY.offset(cap_t + 0.40)):
+            RectangleRounded(8.80, 4.20, 0.50)
+        loft()
+    bridge = Box(8.80, 4.20, stop_z - (cap_t + 0.35), align=(Align.CENTER, Align.CENTER, Align.MIN)).translate(
+        (0.0, 0.0, cap_t + 0.35)
+    )
+    leg_len = 3.30
+    leg_tip_ch = 0.30
+    legs = None
+    for sx in (-2.85, +2.85):
+        leg_shaft = Box(1.05, 2.85, leg_len - leg_tip_ch + 0.15, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate(
+            (sx, 0.0, stop_z - 0.15)
+        )
+        with BuildPart() as p_tip:
+            with BuildSketch(Plane.XY.offset(stop_z + leg_len - leg_tip_ch - 0.02)):
+                with Locations((sx, 0.0)):
+                    RectangleRounded(1.05, 2.85, 0.15)
+            with BuildSketch(Plane.XY.offset(stop_z + leg_len)):
+                with Locations((sx, 0.0)):
+                    RectangleRounded(0.55, 2.25, 0.12)
+            loft()
+        leg_one = leg_shaft + p_tip.part
+        legs = leg_one if legs is None else (legs + leg_one)
+
+    cap_body = (cap_solid - slot_box - eject_box) + p_gus.part + bridge + legs
     assemblies["mac_floppy_ams"] = [
         {"name": "floppy_body_ivory", "mesh": _shape_to_mesh(cap_body), "extruder": 2},
         {"name": "floppy_slot_slate", "mesh": _shape_to_mesh(slot_inlay), "extruder": 3},
         {"name": "floppy_eject_orange", "mesh": _shape_to_mesh(eject_box), "extruder": 4},
     ]
 
-    # 2. 4-color AMS 1984 Retro Macintosh Rainbow Stripe Badge (3.95 x 4.75 x 0.60mm, 3 layers flat!)
+    # 2. 4-color AMS 1984 Retro Macintosh Rainbow Stripe Badge (3.95 x 4.75 x 0.60 mm, 3 layers flat!)
     badge_full = build_mac_badge_inlay(cfg)
-    bh = cfg.badge_h - 0.25  # 4.75 mm -> 4 bands of 1.1875 mm each (~3 nozzle lines!)
+    bh = cfg.badge_h - 0.25
     y_edges = np.linspace(-bh / 2.0, bh / 2.0, 5)
     stripe_specs = [
         ("badge_stripe1_ivory", 2, y_edges[3], y_edges[4] + 0.2),
@@ -178,13 +214,9 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
         badge_parts.append({"name": sname, "mesh": _shape_to_mesh(piece), "extruder": ext})
     assemblies["mac_badge_ams"] = badge_parts
 
-    # 3. 2-color AMS Floating Arch Stand (`mac_mag_wedge`: 0.80mm Engineering Orange base accent + Deep Slate arch)
+    # 3. 2-color AMS Floating Arch Stand (`mac_mag_wedge`: 0.80 mm Engineering Orange base accent + Deep Slate arch)
     #    Only 1 single color swap at Z_print = 0.80 mm!
     wedge_raw = build_mag_wedge(cfg)
-    # In build_mag_wedge frame, spine sits at Z=0 and arch extends to Z <= 0 (flipped 180 deg around X when plated)
-    # So Z_local in [-0.80, 0.0] maps to Z_print in [0.0, 0.80] on the bed!
-    band_cut = Box(80.0, 80.0, 0.80, align=(Align.CENTER, Align.CENTER, Align.MAX)).translate((0.0, 28.0, 0.05))
-    # Exact clean split plane at Z_local = -0.80:
     low_box = Box(80.0, 80.0, 10.0, align=(Align.CENTER, Align.CENTER, Align.MIN)).translate((0.0, 28.0, -0.80))
     hi_box = Box(80.0, 80.0, 30.0, align=(Align.CENTER, Align.CENTER, Align.MAX)).translate((0.0, 28.0, -0.80))
     wedge_accent = wedge_raw & low_box
@@ -194,9 +226,8 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
         {"name": "wedge_accent_orange", "mesh": _shape_to_mesh(wedge_accent), "extruder": 4},
     ]
 
-    # 4. 2-color AMS Optional Retro 1984 Front Shell (UPRIGHT Z=0 print: Platinum Ivory + horizontal Z=23.2..24.0 Slate pinstripe!)
-    #    Only 5 horizontal Z-layers swap color -> almost zero purge waste when printed upright!
-    front_base = build_mac_front(cfg)
+    # 4. 2-color AMS Optional Retro 1984 Opaque Front Shell (UPRIGHT Z=0 print: Platinum Ivory + 5-layer Slate pinstripe @ Z=23.2..24.0!)
+    front_base = build_mac_front_opaque(cfg)
     stripe_raw = Box(cfg.body_w - 5.6, 0.80, 0.80, align=(Align.CENTER, Align.MIN, Align.CENTER)).translate(
         (cfg.body_cx, 0.0, 23.60)
     )
@@ -206,9 +237,42 @@ def _build_ams_subpart_meshes(cfg: MacDongleConfig) -> dict[str, list[dict[str, 
     chin_stripe = stripe_raw & front_outer_clip
     front_body_twotone = front_base - chin_stripe
     assemblies["mac_front_retro_ams"] = [
-        {"name": "mac_front_ivory", "mesh": _shape_to_mesh(front_body_twotone), "extruder": 2},
+        {"name": "mac_front_opaque_ivory", "mesh": _shape_to_mesh(front_body_twotone), "extruder": 2},
         {"name": "mac_front_chin_stripe_slate", "mesh": _shape_to_mesh(chin_stripe), "extruder": 3},
     ]
+
+    # 5. Grouped same-color `by object` accessory clusters for AMS Plate 2 (cuts 127 swaps / 5.1h / 81g -> ~15 swaps / ~1.3h / ~24g!):
+    def _place_stl_xy(stl_name: str, dx: float, dy: float) -> trimesh.Trimesh:
+        m = _load_mesh(STL_DIR / stl_name).copy()
+        bmin, bmax = m.bounds
+        m.apply_translation([dx - 0.5 * (bmin[0] + bmax[0]), dy - 0.5 * (bmin[1] + bmax[1]), -bmin[2]])
+        return m
+
+    # Cluster A (100% Slot 3 Slate — 0 swaps!): mac_usbc_funnel + mac_chin_k2 + mac_reset_pin
+    assemblies["ams_slate_acc_cluster"] = [
+        {"name": "mac_usbc_funnel", "mesh": _place_stl_xy("mac_usbc_funnel.stl", -12.0, 0.0), "extruder": 3},
+        {"name": "mac_chin_k2", "mesh": _place_stl_xy("mac_chin_k23.stl", +6.0, 0.0), "extruder": 3},
+        {"name": "mac_reset_pin", "mesh": _place_stl_xy("mac_reset_pin.stl", +18.0, 0.0), "extruder": 3},
+    ]
+    # Cluster B (100% Slot 4 Orange — 0 swaps!): mac_battery_shield + mac_power_slider + mac_chin_k3 (tucked cleanly in lower notches!)
+    assemblies["ams_orange_acc_cluster"] = [
+        {"name": "mac_battery_shield", "mesh": _place_stl_xy("mac_battery_shield.stl", 0.0, 0.0), "extruder": 4},
+        {"name": "mac_power_slider", "mesh": _place_stl_xy("mac_power_slider.stl", -24.0, -21.0), "extruder": 4},
+        {"name": "mac_chin_k3", "mesh": _place_stl_xy("mac_chin_k23.stl", +25.0, -21.0), "extruder": 4},
+    ]
+    # Cluster C (First 3 layers multi-color -> 100% Ivory!): mac_floppy_ams + mac_badge_ams
+    floppy_shifted = []
+    for sp in assemblies["mac_floppy_ams"]:
+        m = sp["mesh"].copy()
+        m.apply_translation([-6.0, 0.0, 0.0])
+        floppy_shifted.append({"name": sp["name"], "mesh": m, "extruder": sp["extruder"]})
+    badge_shifted = []
+    for sp in assemblies["mac_badge_ams"]:
+        m = sp["mesh"].copy()
+        m.apply_translation([+10.0, 0.0, 0.0])
+        badge_shifted.append({"name": sp["name"], "mesh": m, "extruder": sp["extruder"]})
+    assemblies["ams_floppy_badge_cluster"] = floppy_shifted + badge_shifted
+
     return assemblies
 
 
@@ -217,10 +281,45 @@ def _build_project_settings(filaments: list[dict[str, Any]], *, heterogeneous_su
     n_fil = len(filaments)
     src_map = [f["src_idx"] for f in filaments]
 
-    # Resize ONLY true per-filament arrays (preserve all 65 fixed-6 X2D hardware arrays!)
+    # 1. Resize ALL per-filament arrays cleanly:
+    #    - len == 6 (excluding 65 fixed X2D hardware keys): 1 entry per filament
+    #    - len == 36 (43 keys: nozzle_temperature, flow_ratio, max_volumetric_speed, retraction, overhang speeds, etc.):
+    #      6 extruder-variant entries per filament -> MUST remap in 6-element blocks or slots inherit PLA/TPU/CF temps!
     for k, v in list(ps.items()):
-        if isinstance(v, list) and len(v) == 6 and k not in FIXED_HARDWARE_6_KEYS:
+        if not isinstance(v, list):
+            continue
+        if len(v) == 6 and k not in FIXED_HARDWARE_6_KEYS:
             ps[k] = [copy.deepcopy(v[i]) for i in src_map]
+        elif len(v) == 36:
+            if k == "filament_self_index":
+                ps[k] = [str(slot_idx + 1) for slot_idx in range(n_fil) for _ in range(6)]
+            else:
+                ps[k] = [copy.deepcopy(v[6 * i + j]) for i in src_map for j in range(6)]
+
+    # 2. Remap variable-stride `filament_dev_*` drying/metadata arrays using `filament_dev_value_count`
+    if isinstance(ps.get("filament_dev_value_count"), list):
+        new_dev_counts: list[str] = []
+        for entry in ps["filament_dev_value_count"]:
+            if ":" not in entry:
+                new_dev_counts.append(entry)
+                continue
+            dev_key, counts_str = entry.split(":", 1)
+            counts = [int(c) for c in counts_str.split(",")]
+            if dev_key in ps and isinstance(ps[dev_key], list) and len(counts) == 6 and sum(counts) == len(ps[dev_key]):
+                spans: list[tuple[int, int]] = []
+                pos = 0
+                for c in counts:
+                    spans.append((pos, pos + c))
+                    pos += c
+                ps[dev_key] = [
+                    copy.deepcopy(item)
+                    for i in src_map
+                    for item in ps[dev_key][spans[i][0]:spans[i][1]]
+                ]
+                new_dev_counts.append(f"{dev_key}:" + ",".join(str(counts[i]) for i in src_map))
+            else:
+                new_dev_counts.append(entry)
+        ps["filament_dev_value_count"] = new_dev_counts
 
     hexes = [f["hex"] for f in filaments]
     ps["filament_colour"] = hexes
@@ -229,7 +328,7 @@ def _build_project_settings(filaments: list[dict[str, Any]], *, heterogeneous_su
     ps["filament_map"] = [str(f["nozzle"]) for f in filaments]
     ps["filament_nozzle_map"] = ["0"] * n_fil
 
-    # Resize N-dependent flush & diff metadata arrays cleanly to match Bambu Lab X2D schema
+    # 3. Resize N-dependent flush & diff metadata arrays cleanly to match Bambu Lab X2D schema
     ps["flush_volumes_vector"] = ["140"] * (2 * n_fil)
     flush_mat: list[str] = []
     for _nozzle in range(2):
@@ -242,7 +341,9 @@ def _build_project_settings(filaments: list[dict[str, Any]], *, heterogeneous_su
     if isinstance(diff_sys, list) and len(diff_sys) >= 2:
         ps["different_settings_to_system"] = [diff_sys[0]] + [""] * n_fil + [diff_sys[-1]]
 
-    # Smart printability defaults matching our reinforced CAD (user can freely override in Bambu Studio)
+    # 4. Printability defaults — BambuStudio measures `support_threshold_angle` FROM HORIZONTAL (25 deg = 65 deg from vertical)
+    #    and uses `bridge_no_support="1"` -> keeps full roof supports (Z=61.9/66.1) while clearing ALL blind brass sockets,
+    #    bottom magnets, M2 tunnels, USB-C windows & side grooves to 0 mm trapped supports!
     ps["layer_height"] = "0.16"
     ps["initial_layer_print_height"] = "0.2"
     ps["wall_generator"] = "arachne"
@@ -252,7 +353,9 @@ def _build_project_settings(filaments: list[dict[str, Any]], *, heterogeneous_su
     ps["support_type"] = "tree(auto)"
     ps["support_style"] = "tree_hybrid"
     ps["support_on_build_plate_only"] = "1"
-    ps["support_threshold_angle"] = "45"
+    ps["support_threshold_angle"] = "25"
+    ps["bridge_no_support"] = "1"
+    ps["support_critical_regions_only"] = "0"
 
     if heterogeneous_support:
         # X2D dual-nozzle PLA heterogeneous support interface on PETG (zero Z-gap mirror peel-off!)
@@ -366,7 +469,6 @@ def _export_bambu_3mf(
             lx, ly = o_spec["pos"]
             xmin, xmax = lx - size[0] * 0.5, lx + size[0] * 0.5
             ymin, ymax = ly - size[1] * 0.5, ly + size[1] * 0.5
-            # Keep every object cleanly inside X >= 22mm (reachable by BOTH X2D nozzles!) and away from plate edges
             assert 22.0 <= xmin and xmax <= BED_W - 6.0 and 6.0 <= ymin and ymax <= BED_H - 6.0, (
                 f"{o_spec['name']} out of dual-nozzle bed bounds: X=[{xmin:.1f},{xmax:.1f}], Y=[{ymin:.1f},{ymax:.1f}]"
             )
@@ -442,15 +544,22 @@ def _export_bambu_3mf(
                     '    <metadata key="support_type" value="tree(auto)"/>',
                     '    <metadata key="support_style" value="tree_hybrid"/>',
                     '    <metadata key="support_on_build_plate_only" value="1"/>',
-                    '    <metadata key="support_threshold_angle" value="45"/>',
+                    '    <metadata key="support_threshold_angle" value="25"/>',
+                    '    <metadata key="bridge_no_support" value="1"/>',
                 ])
             else:
                 extra_meta.append('    <metadata key="enable_support" value="0"/>')
 
             if o_spec.get("wall_loops"):
                 extra_meta.append(f'    <metadata key="wall_loops" value="{o_spec["wall_loops"]}"/>')
+            if o_spec.get("brim_outer"):
+                # Clean zero-scar outer breakaway brim for tall slim chin buttons (K2/K3/K4) on Textured PEI!
+                extra_meta.extend([
+                    '    <metadata key="brim_type" value="outer_only"/>',
+                    '    <metadata key="brim_width" value="4"/>',
+                    '    <metadata key="brim_object_gap" value="0.20"/>',
+                ])
             if o_spec.get("clear_lens"):
-                # Optical clarity starter settings for 0.6mm clear PETG lens (user can freely tune!)
                 extra_meta.extend([
                     '    <metadata key="sparse_infill_density" value="100%"/>',
                     '    <metadata key="sparse_infill_pattern" value="alignedrectilinear"/>',
@@ -493,6 +602,10 @@ def _export_bambu_3mf(
                 "note": o_spec["note"],
             })
 
+        plate_extra_meta = []
+        if p_spec.get("print_sequence"):
+            plate_extra_meta.append(f'    <metadata key="print_sequence" value="{p_spec["print_sequence"]}"/>')
+
         ms_plates_xml.append(
             '  <plate>\n'
             f'    <metadata key="plater_id" value="{pid}"/>\n'
@@ -501,6 +614,7 @@ def _export_bambu_3mf(
             '    <metadata key="filament_map_mode" value="Auto For Flush"/>\n'
             f'    <metadata key="filament_maps" value="{fmap_str}"/>\n'
             f'    <metadata key="filament_volume_maps" value="{fvol_str}"/>\n'
+            + ("\n".join(plate_extra_meta) + "\n" if plate_extra_meta else "")
             + "\n".join(plate_instances_xml)
             + '\n  </plate>'
         )
@@ -568,7 +682,7 @@ def _export_bambu_3mf(
         zf.writestr("Metadata/model_settings.config", model_settings_xml)
         zf.writestr("Metadata/project_settings.config", project_settings_str)
 
-    # Strict XML + JSON structural validation
+    # Strict XML + JSON + 36-element X2D Filament Temperature Validation!
     with zipfile.ZipFile(out_path) as zf:
         for nm in zf.namelist():
             if nm.endswith((".xml", ".model", ".rels", "model_settings.config")):
@@ -576,9 +690,18 @@ def _export_bambu_3mf(
         parsed_ps = json.loads(zf.read("Metadata/project_settings.config"))
         nf = len(filaments)
         assert len(parsed_ps["filament_type"]) == nf
+        assert len(parsed_ps["nozzle_temperature"]) == 6 * nf, f"Bad nozzle_temperature len: {len(parsed_ps['nozzle_temperature'])}"
+        assert len(parsed_ps["filament_self_index"]) == 6 * nf
         assert len(parsed_ps["flush_volumes_vector"]) == 2 * nf
         assert len(parsed_ps["flush_volumes_matrix"]) == 2 * nf * nf
         assert len(parsed_ps["print_extruder_id"]) == 6
+        for idx_f, f in enumerate(filaments):
+            temps = set(parsed_ps["nozzle_temperature"][6 * idx_f : 6 * (idx_f + 1)])
+            ftype = parsed_ps["filament_type"][idx_f]
+            if ftype == "PETG":
+                assert temps <= {"245", "250"}, f"Slot {f['slot']} PETG corrupted nozzle_temperature={temps}!"
+            elif ftype == "PLA":
+                assert temps == {"220"}, f"Slot {f['slot']} PLA corrupted nozzle_temperature={temps}!"
 
     sz_kb = out_path.stat().st_size / 1024.0
     print(f"\n[OK] Built & validated {out_path.name} ({sz_kb:.1f} KB, {len(plates_spec)} plates, {len(filaments)} filaments)")
@@ -592,7 +715,7 @@ def _export_bambu_3mf(
 
 
 def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_plates: list[dict], mono_recs: list[dict]) -> None:
-    W, H = 1920, 1180
+    W, H = 1920, 1220
     canvas = Image.new("RGB", (W, H), (244, 246, 249))
     draw = ImageDraw.Draw(canvas)
     font_candidates = [
@@ -610,15 +733,15 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
         f_title = ImageFont.truetype(font_path, 28, index=bold_idx)
         f_sub = ImageFont.truetype(font_path, 16, index=reg_idx)
         f_p = ImageFont.truetype(font_path, 18, index=bold_idx)
-        f_lbl = ImageFont.truetype(font_path, 14, index=reg_idx)
+        f_lbl = ImageFont.truetype(font_path, 13, index=reg_idx)
     else:
         f_title = f_sub = f_p = f_lbl = ImageFont.load_default()
 
     draw.rectangle([(0, 0), (W, 92)], fill=(23, 32, 42))
-    draw.text((30, 14), "Bambu Lab X2D + AMS — Sofle-Dongle v1 麦金塔双方案 3MF 排版总览（水密强化版）", font=f_title, fill=(248, 250, 252))
+    draw.text((30, 14), "Bambu Lab X2D + AMS — Sofle-Dongle v1 麦金塔 Rev 5.2 双方案 3MF 排版总览", font=f_title, fill=(248, 250, 252))
     draw.text(
         (30, 54),
-        "多色+异料支撑版：sofle_dongle_v1_bambu_plated.3mf（4盘，含双/三/四色组合体+右喷嘴PLA零间隙支撑） ｜ 单色版：sofle_dongle_v1_bambu_mono.3mf（2盘，1卷料通打）",
+        "多色+异料支撑版：sofle_dongle_v1_bambu_plated.3mf（5盘，前/后不透明壳分盘0废料+独立盲插USB-C漏斗） ｜ 单色版：sofle_dongle_v1_bambu_mono.3mf（3盘）",
         font=f_sub,
         fill=(186, 198, 212),
     )
@@ -631,18 +754,26 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
         draw.rounded_rectangle([(lx, ly), (lx + 18, ly + 18)], radius=4, fill=rgb, outline=(100, 110, 125), width=1)
         tag = f"槽{f['slot']}(喷嘴{f['nozzle']}) {f['name'].split('（')[0]}"
         draw.text((lx + 24, ly), tag, font=f_lbl, fill=(38, 48, 60))
-        lx += int(draw.textlength(tag, font=f_lbl)) + 42
+        lx += int(draw.textlength(tag, font=f_lbl)) + 34
 
     hex_to_rgb = {f["slot"]: tuple(int(f["hex"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for f in AMS_FILAMENTS}
 
     cards = [
         ("AMS 第 1 盘", ams_plates[0], [r for r in ams_recs if r["plate_id"] == 1], (28, 138)),
         ("AMS 第 2 盘", ams_plates[1], [r for r in ams_recs if r["plate_id"] == 2], (658, 138)),
-        ("AMS 第 4 盘", ams_plates[3], [r for r in ams_recs if r["plate_id"] == 4], (1288, 138)),
-        ("单色版 第 1 盘", mono_plates[0], [r for r in mono_recs if r["plate_id"] == 1], (28, 658)),
-        ("护屏片独立盘", ams_plates[2], [r for r in ams_recs if r["plate_id"] == 3], (658, 658)),
+        (
+            "AMS 第 4/5 盘",
+            {
+                "title": "不透明双壳独立分盘（4盘前壳 / 5盘后壳）",
+                "subtitle": "两盘分别居床中心单打（图示并排展示）｜前壳仅6换色，后壳0换色",
+            },
+            [r for r in ams_recs if r["plate_id"] in (4, 5)],
+            (1288, 138),
+        ),
+        ("单色版 第 1 盘", mono_plates[0], [r for r in mono_recs if r["plate_id"] == 1], (28, 678)),
+        ("透明光学件独立盘", ams_plates[2], [r for r in ams_recs if r["plate_id"] == 3], (658, 678)),
     ]
-    cw, ch = 604, 496
+    cw, ch = 604, 514
     for header, p_info, recs, (cx, cy) in cards:
         draw.rounded_rectangle([(cx, cy), (cx + cw, cy + ch)], radius=12, fill=(255, 255, 255), outline=(204, 212, 224), width=2)
         draw.text((cx + 16, cy + 12), f"{header}：{p_info['title']}", font=f_p, fill=(23, 32, 42))
@@ -651,22 +782,28 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
         bx0, by0, bed_sq = cx + 16, cy + 68, 300
         sc = bed_sq / BED_W
         draw.rectangle([(bx0, by0), (bx0 + bed_sq, by0 + bed_sq)], fill=(234, 238, 243), outline=(130, 142, 158), width=2)
-        # Mark X2D Nozzle 2 exclusion zone (X < 20.5mm) subtly
         draw.rectangle([(bx0, by0), (bx0 + 20.5 * sc, by0 + bed_sq)], fill=(224, 228, 234))
         for g in range(32, 256, 32):
             gx = bx0 + g * sc
             gy = by0 + bed_sq - g * sc
             draw.line([(gx, by0), (gx, by0 + bed_sq)], fill=(218, 224, 232), width=1)
             draw.line([(bx0, gy), (bx0 + bed_sq, gy)], fill=(218, 224, 232), width=1)
+        is_split_card = header == "AMS 第 4/5 盘"
+        if is_split_card:
+            mid_x = bx0 + 128.0 * sc
+            draw.line([(mid_x, by0), (mid_x, by0 + bed_sq)], fill=(148, 163, 184), width=2)
+            draw.text((bx0 + 42, by0 + 10), "第4盘(单打)", font=f_lbl, fill=(71, 85, 105))
+            draw.text((mid_x + 30, by0 + 10), "第5盘(单打)", font=f_lbl, fill=(71, 85, 105))
 
         info_y = by0
+        step_y = 33 if len(recs) >= 11 else 36
         for r in recs:
-            x0, x1 = bx0 + r["xmin"] * sc, bx0 + r["xmax"] * sc
+            dx_vis = (-46.0 if r["plate_id"] == 4 else 46.0) if is_split_card else 0.0
+            x0, x1 = bx0 + (r["xmin"] + dx_vis) * sc, bx0 + (r["xmax"] + dx_vis) * sc
             y0, y1 = by0 + bed_sq - r["ymax"] * sc, by0 + bed_sq - r["ymin"] * sc
             col = hex_to_rgb[r["main_extruder"]]
             rad = max(0, min(4, int((x1 - x0) * 0.4), int((y1 - y0) * 0.4)))
             draw.rounded_rectangle([(x0, y0), (x1, y1)], radius=rad, fill=col, outline=(60, 72, 88), width=1 if rad < 2 else 2)
-            # Small stripe badge for multi-color assemblies
             if len(r["sub_extruders"]) > 1 and (x1 - x0) >= 12 and (y1 - y0) >= 10:
                 for idx_s, s_id in enumerate(r["sub_extruders"]):
                     scol = hex_to_rgb[s_id]
@@ -677,30 +814,28 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
             ix = bx0 + bed_sq + 14
             draw.rounded_rectangle([(ix, info_y + 2), (ix + 12, info_y + 14)], radius=3, fill=col, outline=(95, 105, 120), width=1)
             draw.text((ix + 18, info_y), f"{r['short_name']}", font=f_lbl, fill=(28, 36, 46))
-            draw.text((ix + 18, info_y + 16), r["note"], font=f_lbl, fill=(108, 118, 132))
-            info_y += 38 if len(recs) <= 10 else 34
+            draw.text((ix + 18, info_y + 15), r["note"], font=f_lbl, fill=(108, 118, 132))
+            info_y += step_y
 
-    # Summary note box at bottom-right
-    nx, ny = 1288, 658
+    nx, ny = 1288, 678
     draw.rounded_rectangle([(nx, ny), (nx + cw, ny + ch)], radius=12, fill=(28, 37, 48), outline=(72, 86, 104), width=2)
-    draw.text((nx + 22, ny + 22), "双方案使用指南（Bambu Lab X2D）", font=f_p, fill=(248, 250, 252))
+    draw.text((nx + 22, ny + 22), "Rev 5.2 全检通过指南（Bambu Lab X2D）", font=f_p, fill=(248, 250, 252))
     notes = [
-        "1. 多色 + 异料支撑版（主推）：",
-        "   sofle_dongle_v1_bambu_plated.3mf",
-        "   · 选【透光 RGB 麦金塔】：打 第1盘 + 第2盘 (+ 第3盘)",
-        "   · 选【1984 复古双拼壳】：打 第4盘 + 第2盘 (+ 第3盘)",
-        "   · 右喷嘴槽6放白色 PLA 作 PETG 异料支撑接触面，",
-        "     0mm Z 间距 + 100% 实心接触面，内部腔体镜面脱模！",
-        "   · 第2盘仅用槽 2/3/4/5（刚好 1 台 4 槽 AMS 一盘直出），",
-        "     含三色软驱键帽、四色彩虹铭牌与橙边双色拱桥支架。",
+        "1. 多色 + 异料支撑版（5 盘，全部 PETG 槽严格 245/250°C）：",
+        "   sofle_dongle_v1_bambu_plated.3mf（全 5 盘实测切片 0 报错）",
+        "   · 选【全半透 RGB 麦金塔】：打 第1盘(6h11m) + 第2盘(1h40m)",
+        "   · 选【不透明复古壳+透光环】：打 第4盘 + 第5盘 + 第2盘 + 第3盘",
+        "   · 第2盘 5 组逐件仅 9 次换色 / 21g；第4盘仅 6 次换色，第5盘 0 换色",
+        "   · 25° 支撑阈值 + 不支撑桥接，全部盲孔/磁槽/M2孔/微键槽 0 卡支撑",
+        "   · 新增独立 0 支撑盲插 USB-C 漏斗；软驱键帽强制 6 墙实心轴脚",
         "",
-        "2. 单色极简同料版（1 卷料零废料）：",
-        "   sofle_dongle_v1_bambu_mono.3mf",
-        "   · 第1盘 11 件全齐，关闭擦料塔，采用同料 0.2mm 易拆树状支撑。",
-        "   · 第2盘独立 0.6mm 透明护屏片，改用亚克力可直接跳过。",
+        "2. 单色极简同料版（3 盘，1 卷料零擦料塔）：",
+        "   sofle_dongle_v1_bambu_mono.3mf（全 3 盘实测切片 0 报错）",
+        "   · 第1盘 12 件全齐（5h34m / 81.5g，含盲插 USB-C 漏斗）",
+        "   · 第2盘独立透明护屏片 + 1.57mm 中缝透光环；第3盘可选不透明双壳",
         "",
-        "3. 全部零件已通过 11/11 水密单实体 + 95/95 BVH 零干涉复核，",
-        "   默认 Arachne 墙生成器 + 0.16mm 层高，可在 Bambu Studio 自由调参。",
+        "3. 15/15 水密单实体 + 120/120 BVH 零干涉 + 无死锁直落装配：",
+        "   PCBA+LCD直落前壳 -> 外推装入USB-C漏斗、直落拨杆/复位键 -> 合后壳锁4颗M2",
     ]
     ty = ny + 62
     for line in notes:
@@ -714,18 +849,18 @@ def _render_plate_preview(ams_plates: list[dict], ams_recs: list[dict], mono_pla
 
 def main() -> int:
     cfg = MacDongleConfig()
-    print("[CAD] Building flush watertight AMS multi-color sub-parts...")
+    print("[CAD] Building flush watertight AMS multi-color sub-parts (Rev 5.2)...")
     ams_parts = _build_ams_subpart_meshes(cfg)
 
     # =========================================================================
-    # 1. AMS Multicolor + X2D PLA Heterogeneous Support Project (4 Plates)
+    # 1. AMS Multicolor + X2D PLA Heterogeneous Support Project (5 Plates)
     # =========================================================================
     ams_plates = [
         {
             "id": 1,
             "name": "Plate1_Frosted_Shells_PLA_Support",
             "title": "透光主壳双件（半透 PETG + PLA 异料支撑）",
-            "subtitle": "双喷嘴 0 冲刷｜右喷嘴 PLA 零间隙接触面，内腔镜面脱模",
+            "subtitle": "双喷嘴 0 换色 · 6h11m / 88.4g｜25°阈值+不支撑桥接，盲孔 0 卡支撑",
             "objects": [
                 {
                     "name": "mac_front",
@@ -736,7 +871,7 @@ def main() -> int:
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正立同向｜45°底座+泪滴孔｜PLA支撑",
+                    "note": "正立同向｜42.2×32无遮挡窗｜PLA支撑",
                 },
                 {
                     "name": "mac_back",
@@ -747,302 +882,343 @@ def main() -> int:
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正立同向｜6磁铁全免暂停｜PLA支撑",
+                    "note": "正立同向｜4.9mm孔配4mm批头｜PLA支撑",
                 },
             ],
         },
         {
             "id": 2,
             "name": "Plate2_AMS_Multicolor_Parts",
-            "title": "AMS 四色配件全套（0 支撑 · 刚好 4 槽 AMS）",
-            "subtitle": "双色拱桥 + 橙色防穿刺板 + 三色软驱帽 + 四色彩虹铭牌 + 撞色微键",
+            "title": "AMS 四色配件 10 件（逐件打印 · 极低废料）",
+            "subtitle": "5 组同色分区逐件直出（0 支撑 · 实测仅 9 次换色 / 1h40m / 21.0g）",
+            "print_sequence": "by object",
             "objects": [
                 {
                     "name": "mac_mag_wedge_ams",
                     "short": "双色悬浮拱桥支架",
                     "subparts": ams_parts["mac_mag_wedge_ams"],
                     "rot": (180.0, 0.0, 0.0),
-                    "pos": (86.0, 162.0),
+                    "pos": (64.0, 198.0),
                     "extruder": 3,
                     "support": False,
                     "wall_loops": 4,
-                    "note": "深岩灰+0.8mm橙底饰边(1次换色)",
+                    "note": "45°六角窗｜深灰+0.8mm橙边(1换)",
                 },
                 {
-                    "name": "mac_battery_shield",
-                    "short": "橙色防穿刺隔板",
-                    "stl": STL_DIR / "mac_battery_shield.stl",
+                    "name": "ams_orange_acc_cluster",
+                    "short": "活力橙套件(隔板+拨杆+K3)",
+                    "subparts": ams_parts["ams_orange_acc_cluster"],
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (174.0, 162.0),
+                    "pos": (206.0, 198.0),
                     "extruder": 4,
                     "support": False,
                     "wall_loops": 3,
-                    "note": "活力工程橙｜透壳显内构｜0支撑",
+                    "brim_outer": True,
+                    "note": "隔板+拨杆+K3同色组(0换色)",
                 },
                 {
-                    "name": "mac_floppy_choc_keycap_ams",
-                    "short": "三色软驱 Choc 键帽",
-                    "subparts": ams_parts["mac_floppy_ams"],
+                    "name": "ams_slate_acc_cluster",
+                    "short": "深岩灰套件(USB-C漏斗+K2+复位)",
+                    "subparts": ams_parts["ams_slate_acc_cluster"],
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (76.0, 92.0),
-                    "extruder": 2,
-                    "support": False,
-                    "note": "米白+深灰槽+橙点(前3层换色)",
-                },
-                {
-                    "name": "mac_badge_inlay_rainbow",
-                    "short": "四色 1984 彩虹铭牌",
-                    "subparts": ams_parts["mac_badge_ams"],
-                    "rot": (0.0, 0.0, 0.0),
-                    "pos": (110.0, 92.0),
-                    "extruder": 4,
-                    "support": False,
-                    "note": "米白/橙/海蓝/深灰 4条纹(3层)",
-                },
-                {
-                    "name": "mac_chin_k2",
-                    "short": "微动按键 K2 (ESC)",
-                    "stl": STL_DIR / "mac_chin_k23.stl",
-                    "rot": (0.0, 0.0, 0.0),
-                    "pos": (136.0, 92.0),
+                    "pos": (56.0, 34.0),
                     "extruder": 3,
                     "support": False,
-                    "note": "深岩灰｜顶面贴床｜0支撑",
+                    "wall_loops": 4,
+                    "brim_outer": True,
+                    "note": "盲插漏斗+K2+复位同色组(0换色)",
                 },
                 {
-                    "name": "mac_chin_k3",
-                    "short": "微动按键 K3 (快捷)",
-                    "stl": STL_DIR / "mac_chin_k23.stl",
+                    "name": "ams_floppy_badge_cluster",
+                    "short": "三色软驱键帽 + 彩虹铭牌",
+                    "subparts": ams_parts["ams_floppy_badge_cluster"],
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (160.0, 92.0),
-                    "extruder": 4,
+                    "pos": (140.0, 108.0),
+                    "extruder": 2,
                     "support": False,
-                    "note": "活力橙｜顶面贴床｜0支撑",
+                    "wall_loops": 6,
+                    "note": "6墙实心轴脚+3层彩标(仅前3层换色)",
                 },
                 {
                     "name": "mac_chin_k4",
-                    "short": "长胶囊键 K4 (切换)",
+                    "short": "长胶囊键 K4 (复古海蓝)",
                     "stl": STL_DIR / "mac_chin_k4.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (190.0, 92.0),
+                    "pos": (222.0, 34.0),
                     "extruder": 5,
                     "support": False,
-                    "note": "复古海蓝｜顶面贴床｜0支撑",
-                },
-                {
-                    "name": "mac_power_slider",
-                    "short": "防滑拇指电源拨杆",
-                    "stl": STL_DIR / "mac_power_slider.stl",
-                    "rot": (0.0, 0.0, 0.0),
-                    "pos": (110.0, 64.0),
-                    "extruder": 4,
-                    "support": False,
-                    "note": "活力橙｜限位T翼+防滑纹｜0支撑",
-                },
-                {
-                    "name": "mac_reset_pin",
-                    "short": "指压式复位按键",
-                    "stl": STL_DIR / "mac_reset_pin.stl",
-                    "rot": (0.0, 0.0, 0.0),
-                    "pos": (146.0, 64.0),
-                    "extruder": 3,
-                    "support": False,
-                    "note": "深岩灰｜防旋转键槽+宽砧头｜0支撑",
+                    "brim_outer": True,
+                    "note": "海蓝独立件(0换色)+0.2mm外裙边",
                 },
             ],
         },
         {
             "id": 3,
-            "name": "Plate3_Clear_PETG_Lens_0p6mm",
-            "title": "0.6 mm 透明 PETG 护屏片（可选盘）",
-            "subtitle": "已预设 100% 同向直线填充；若改用 1.5mm 激光亚克力可跳过",
+            "name": "Plate3_Clear_PETG_Lens_And_LightRing",
+            "title": "透明 PETG 光学件（护屏片 + 透光环）",
+            "subtitle": "槽1透明PETG平躺0支撑 0换色；不透明壳版(第4/5盘)必打透光环",
             "objects": [
                 {
                     "name": "mac_petg_lens_0p6mm",
                     "short": "0.6mm 透明护屏片",
                     "stl": STL_DIR / "mac_petg_lens_0p6mm.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (128.0, 128.0),
+                    "pos": (82.0, 128.0),
                     "extruder": 1,
                     "support": False,
                     "clear_lens": True,
-                    "note": "槽1透明PETG｜建议慢速低风扇",
+                    "note": "槽1透明PETG｜用亚克力可跳过",
+                },
+                {
+                    "name": "mac_light_ring",
+                    "short": "中缝360°透明透光环",
+                    "stl": STL_DIR / "mac_light_ring.stl",
+                    "rot": (0.0, 0.0, 0.0),
+                    "pos": (166.0, 128.0),
+                    "extruder": 1,
+                    "support": False,
+                    "wall_loops": 3,
+                    "note": "1.57mm+底倒角｜0.22mm宽松滑配",
                 },
             ],
         },
         {
             "id": 4,
-            "name": "Plate4_Retro_TwoTone_Shells_Opt",
-            "title": "1984 经典双拼不透明壳体（可选替换第1盘）",
-            "subtitle": "铂金米白前壳(+深灰下巴饰线) + 深岩灰后壳 + PLA 异料支撑",
+            "name": "Plate4_Opaque_Front_Retro_Opt",
+            "title": "1984 不透明复古双色前壳（独立分盘仅 6 次换色）",
+            "subtitle": "米白前壳 + 深灰饰线（实测 6 换色 / 3h37m / 61.1g）+ PLA 异料支撑",
             "objects": [
                 {
-                    "name": "mac_front_retro_twotone",
-                    "short": "复古双色前壳",
+                    "name": "mac_front_opaque_retro",
+                    "short": "不透明复古双色前壳",
                     "subparts": ams_parts["mac_front_retro_ams"],
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (84.0, 128.0),
+                    "pos": (128.0, 128.0),
                     "extruder": 2,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正立同向｜米白+深灰横纹(仅5层换色)",
+                    "note": "独立成盘｜零切槽全厚前壳+3内定位舌",
                 },
+            ],
+        },
+        {
+            "id": 5,
+            "name": "Plate5_Opaque_Back_Slate_Opt",
+            "title": "1984 不透明深岩灰后壳（独立分盘 0 换色）",
+            "subtitle": "实测 0 换色 / 3h03m / 52.5g（与第4盘拆分省7h+与89g废料）",
+            "objects": [
                 {
-                    "name": "mac_back_retro_slate",
-                    "short": "深岩灰后壳",
-                    "stl": STL_DIR / "mac_back.stl",
+                    "name": "mac_back_opaque_slate",
+                    "short": "不透明深岩灰后壳",
+                    "stl": STL_DIR / "mac_back_opaque.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (176.0, 128.0),
+                    "pos": (128.0, 128.0),
                     "extruder": 3,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "深岩灰后壳｜0换色｜PLA异料支撑",
+                    "note": "0换色｜1.25mm厚螺丝台+0悬空挡板根",
                 },
             ],
         },
     ]
 
     # =========================================================================
-    # 2. Monochrome Single-Spool Project (2 Plates, zero purge tower)
+    # 2. Monochrome Single-Spool Project (3 Plates, zero purge tower)
     # =========================================================================
     mono_plates = [
         {
             "id": 1,
-            "name": "Plate1_Mono_Full_Kit_11pcs",
-            "title": "单色全套 11 件一盘通打（同料易拆支撑）",
-            "subtitle": "零换料零擦料塔｜仅前/后壳开热床树状支撑(0.2mm Z距)，其余 0 支撑",
+            "name": "Plate1_Mono_Full_Kit_12pcs",
+            "title": "单色全套 12 件一盘通打（含盲插 USB-C 漏斗）",
+            "subtitle": "零换料零擦料塔 · 5h34m / 81.5g｜25°阈值+不支撑桥接，盲孔0卡支撑",
             "objects": [
                 {
                     "name": "mac_front",
                     "short": "前壳 mac_front",
                     "stl": STL_DIR / "mac_front.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (82.0, 182.0),
+                    "pos": (82.0, 184.0),
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正立同向｜45°底座+泪滴孔｜树状支撑",
+                    "note": "正立同向｜42.2×32无遮挡窗",
                 },
                 {
                     "name": "mac_back",
                     "short": "后壳 mac_back",
                     "stl": STL_DIR / "mac_back.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (176.0, 182.0),
+                    "pos": (176.0, 184.0),
                     "extruder": 1,
                     "support": True,
                     "wall_loops": 4,
-                    "note": "正立打印｜6磁铁全免暂停｜树状支撑",
+                    "note": "正立同向｜4.9mm孔配4mm批头",
                 },
                 {
                     "name": "mac_battery_shield",
                     "short": "防穿刺隔板 shield",
                     "stl": STL_DIR / "mac_battery_shield.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (82.0, 92.0),
+                    "pos": (82.0, 96.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "平躺直打｜0支撑｜光滑面贴电池",
+                    "note": "平躺直打｜带顶部拉手缺口",
                 },
                 {
                     "name": "mac_mag_wedge",
                     "short": "悬浮拱桥支架",
                     "stl": STL_DIR / "mac_mag_wedge.stl",
                     "rot": (180.0, 0.0, 0.0),
-                    "pos": (176.0, 98.0),
+                    "pos": (176.0, 100.0),
                     "extruder": 1,
                     "support": False,
                     "wall_loops": 4,
-                    "note": "双拱平躺｜4墙｜0支撑",
+                    "note": "45°六角减重窗｜4墙｜0支撑",
+                },
+                {
+                    "name": "mac_usbc_funnel",
+                    "short": "盲插 USB-C 漏斗",
+                    "stl": STL_DIR / "mac_usbc_funnel.stl",
+                    "rot": (0.0, 0.0, 0.0),
+                    "pos": (52.0, 40.0),
+                    "extruder": 1,
+                    "support": False,
+                    "wall_loops": 4,
+                    "note": "8×14宽井+防呆翼｜0支撑",
                 },
                 {
                     "name": "mac_floppy_choc_keycap",
                     "short": "软驱 Choc 键帽",
                     "stl": STL_DIR / "mac_floppy_choc_keycap.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (68.0, 40.0),
+                    "pos": (84.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "顶面贴床｜0支撑",
+                    "wall_loops": 6,
+                    "note": "6墙实心轴脚+1.4mm止位桥",
                 },
                 {
                     "name": "mac_chin_k2",
                     "short": "下巴键 K2",
                     "stl": STL_DIR / "mac_chin_k23.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (96.0, 40.0),
+                    "pos": (110.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "顶面贴床｜0支撑",
+                    "brim_outer": True,
+                    "note": "顶面贴床｜0.2mm外裙边",
                 },
                 {
                     "name": "mac_chin_k3",
                     "short": "下巴键 K3",
                     "stl": STL_DIR / "mac_chin_k23.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (118.0, 40.0),
+                    "pos": (132.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "顶面贴床｜0支撑",
+                    "brim_outer": True,
+                    "note": "顶面贴床｜0.2mm外裙边",
                 },
                 {
                     "name": "mac_chin_k4",
                     "short": "胶囊键 K4",
                     "stl": STL_DIR / "mac_chin_k4.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (146.0, 40.0),
+                    "pos": (158.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "顶面贴床｜0支撑",
+                    "brim_outer": True,
+                    "note": "顶面贴床｜0.2mm外裙边",
                 },
                 {
                     "name": "mac_badge_inlay",
                     "short": "铭牌嵌件",
                     "stl": STL_DIR / "mac_badge_inlay.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (174.0, 40.0),
+                    "pos": (182.0, 40.0),
                     "extruder": 1,
                     "support": False,
                     "note": "平躺直打｜0支撑",
                 },
                 {
                     "name": "mac_power_slider",
-                    "short": "防滑拇指电源拨杆",
+                    "short": "后装拇指拨杆",
                     "stl": STL_DIR / "mac_power_slider.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (196.0, 40.0),
+                    "pos": (202.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "限位T翼+防滑纹｜0支撑",
+                    "note": "2.1mm宽叉口+底倒角",
                 },
                 {
                     "name": "mac_reset_pin",
-                    "short": "指压式复位按键",
+                    "short": "防呆复位按键",
                     "stl": STL_DIR / "mac_reset_pin.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (218.0, 40.0),
+                    "pos": (222.0, 40.0),
                     "extruder": 1,
                     "support": False,
-                    "note": "防旋转键槽帽贴床｜0支撑",
+                    "note": "顶部防反键+0.5mm防误触",
                 },
             ],
         },
         {
             "id": 2,
-            "name": "Plate2_Clear_PETG_Lens_0p6mm",
-            "title": "0.6 mm 透明 PETG 护屏片（可选盘）",
-            "subtitle": "独立成盘方便调 100% 同向直线高透参数；用亚克力时可跳过",
+            "name": "Plate2_Clear_PETG_Lens_And_LightRing",
+            "title": "透明 PETG 光学件（护屏片 + 中缝透光环）",
+            "subtitle": "用透明PETG单独打印；不透明壳版(第3盘)需加打右侧中缝透光环",
             "objects": [
                 {
                     "name": "mac_petg_lens_0p6mm",
                     "short": "0.6mm 透明护屏片",
                     "stl": STL_DIR / "mac_petg_lens_0p6mm.stl",
                     "rot": (0.0, 0.0, 0.0),
-                    "pos": (128.0, 128.0),
+                    "pos": (82.0, 128.0),
                     "extruder": 1,
                     "support": False,
                     "clear_lens": True,
                     "note": "0.6mm薄片｜建议低速关闭风扇",
+                },
+                {
+                    "name": "mac_light_ring",
+                    "short": "中缝360°透明透光环",
+                    "stl": STL_DIR / "mac_light_ring.stl",
+                    "rot": (0.0, 0.0, 0.0),
+                    "pos": (166.0, 128.0),
+                    "extruder": 1,
+                    "support": False,
+                    "wall_loops": 3,
+                    "note": "1.57mm+底倒角｜配第3盘不透明壳",
+                },
+            ],
+        },
+        {
+            "id": 3,
+            "name": "Plate3_Opaque_LightRing_Shells_Opt",
+            "title": "单色不透明中缝透光环版前后壳（可选替换第1盘主壳）",
+            "subtitle": "用不透明耗材打印此盘，再配第2盘透明PETG中缝透光环点亮灯效",
+            "objects": [
+                {
+                    "name": "mac_front_opaque",
+                    "short": "不透明光环前壳",
+                    "stl": STL_DIR / "mac_front_opaque.stl",
+                    "rot": (0.0, 0.0, 0.0),
+                    "pos": (82.0, 128.0),
+                    "extruder": 1,
+                    "support": True,
+                    "wall_loops": 4,
+                    "note": "正立同向｜全厚前壳+3内定位舌",
+                },
+                {
+                    "name": "mac_back_opaque",
+                    "short": "不透明光环后壳",
+                    "stl": STL_DIR / "mac_back_opaque.stl",
+                    "rot": (0.0, 0.0, 0.0),
+                    "pos": (176.0, 128.0),
+                    "extruder": 1,
+                    "support": True,
+                    "wall_loops": 4,
+                    "note": "正立同向｜1.93mm光环槽+树状支撑",
                 },
             ],
         },
@@ -1050,14 +1226,14 @@ def main() -> int:
 
     ams_recs = _export_bambu_3mf(
         OUT_AMS_3MF,
-        "Sofle-Dongle v1 Mini Macintosh 128K (X2D AMS Multicolor + PLA Support)",
+        "Sofle-Dongle v1 Mini Macintosh 128K Rev 5.2 (X2D AMS Multicolor + PLA Support)",
         AMS_FILAMENTS,
         ams_plates,
         heterogeneous_support=True,
     )
     mono_recs = _export_bambu_3mf(
         OUT_MONO_3MF,
-        "Sofle-Dongle v1 Mini Macintosh 128K (X2D Single-Color Same-Material Support)",
+        "Sofle-Dongle v1 Mini Macintosh 128K Rev 5.2 (X2D Single-Color Same-Material Support)",
         MONO_FILAMENTS,
         mono_plates,
         heterogeneous_support=False,

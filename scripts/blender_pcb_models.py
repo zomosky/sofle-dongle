@@ -884,16 +884,18 @@ def build_switches_and_connectors(mats: MatBank, parent: bpy.types.Object, spec:
 
 
 def build_lcd_module_2p0(mats: MatBank, parent: bpy.types.Object) -> tuple[bpy.types.Object, bpy.types.Object]:
-    """Build REAL Goldenmorning GMT020-02-8P VER:1.21 2.0" ST7789V 4:3 IPS Module (62.0 x 37.1 mm PCB)."""
-    # Part A: Extended J_LCD 1x8P black header spanning carrier front (Y_TOP) to LCD PCB back (8.25)
-    #         + gold square pins extending from front solder tips (Y=5.55) to carrier PCB front
+    """Build REAL Goldenmorning GMT020-02-8P VER:1.21 2.0" ST7789V 4:3 IPS Module on REAL flush 2.54 mm header."""
+    # Part A: Real flush 1x8P 2.54 mm black header spanning carrier front (Y_TOP=11.60) to LCD PCB back (9.06)
     bm_h = bmesh.new()
-    hdr_h = max(2.54, Y_TOP - 8.25)
+    hdr_h = _CFG.lcd_hdr_h                               # 2.54 mm
+    lcd_pcb_y1 = Y_TOP - hdr_h                           # 9.06 mm
+    lcd_pcb_y0 = lcd_pcb_y1 - 1.20                       # 7.86 mm
+    lcd_glass_y0 = lcd_pcb_y0 - 2.80                     # 5.06 mm
     for i in range(8):
         py_l = 46.09 - i * 2.54
         cx, cz = 51.9 - 27.0, py_l + 6.0
         _add_box(bm_h, (cx, Y_TOP - 0.5 * hdr_h, cz), (2.48, hdr_h, 2.48), mat_idx=0, bevel=0.10)
-        pin_y0, pin_y1 = 5.55, Y_TOP + 0.10
+        pin_y0, pin_y1 = lcd_pcb_y0 - 1.40, Y_TOP + 0.10
         _add_box(bm_h, (cx, 0.5 * (pin_y0 + pin_y1), cz), (0.64, pin_y1 - pin_y0, 0.64), mat_idx=1)
     bmesh.ops.recalc_face_normals(bm_h, faces=bm_h.faces)
     obj_hdr = _new_obj("PCBA_J_LCD_Header", bm_h, [mats.plastic_black, mats.gold], parent)
@@ -912,37 +914,37 @@ def build_lcd_module_2p0(mats: MatBank, parent: bpy.types.Object) -> tuple[bpy.t
         mats.solder,
     ]
 
-    # Blue GMT020-02-8P PCB (62.00 x 1.20 x 37.10, centered X=-3.30, Z=42.84, Y in [7.05, 8.25])
-    _add_box(bm, (-3.30, 7.65, 42.84), (62.00, 1.20, 37.10), mat_idx=0, bevel=0.18)
+    # Blue GMT020-02-8P PCB (62.00 x 1.20 x 37.10, centered X=-3.30, Z=42.84, Y in [7.86, 9.06])
+    _add_box(bm, (-3.30, 0.5 * (lcd_pcb_y0 + lcd_pcb_y1), 42.84), (62.00, 1.20, 37.10), mat_idx=0, bevel=0.18)
     # 4 corner Φ2.50mm mounting holes (58.0 x 28.0 mm spacing around X=-3.30, Z=42.84) with ENIG gold rings
     for sx_h in (-29.0, 29.0):
         for sz_h in (-14.0, 14.0):
-            _add_cyl(bm, (-3.30 + sx_h, 7.65, 42.84 + sz_h), 1.95, 1.95, 1.24, axis="Y", segs=18, mat_idx=1)
-            _add_cyl(bm, (-3.30 + sx_h, 7.65, 42.84 + sz_h), 1.25, 1.25, 1.28, axis="Y", segs=18, mat_idx=6)
+            _add_cyl(bm, (-3.30 + sx_h, 0.5 * (lcd_pcb_y0 + lcd_pcb_y1), 42.84 + sz_h), 1.95, 1.95, 1.24, axis="Y", segs=18, mat_idx=1)
+            _add_cyl(bm, (-3.30 + sx_h, 0.5 * (lcd_pcb_y0 + lcd_pcb_y1), 42.84 + sz_h), 1.25, 1.25, 1.28, axis="Y", segs=18, mat_idx=6)
 
     # 8 ENIG gold pads on right edge of LCD PCB + front solder fillets
     for i in range(8):
         py_l = 46.09 - i * 2.54
-        _add_cyl(bm, (51.9 - 27.0, 7.01, py_l + 6.0), 0.85, 0.85, 0.12, axis="Y", segs=16, mat_idx=1)
-        _add_solder_fillet(bm, 51.9, py_l, 7.05, -1.0, r_base=0.60, h=0.45, mat_idx=7)
+        _add_cyl(bm, (51.9 - 27.0, lcd_pcb_y0 - 0.04, py_l + 6.0), 0.85, 0.85, 0.12, axis="Y", segs=16, mat_idx=1)
+        _add_solder_fillet(bm, 51.9, py_l, lcd_pcb_y0, -1.0, r_base=0.60, h=0.45, mat_idx=7)
 
-    # Rear SMD components on back of LCD PCB (Y = 8.25 .. 9.85, right side near header)
-    _add_box(bm, (13.0, 8.95, 48.0), (2.9, 1.40, 1.8), mat_idx=6, bevel=0.06)
-    _add_box(bm, (13.0, 8.85, 39.0), (2.9, 1.20, 1.8), mat_idx=6, bevel=0.06)
+    # Rear SMD components on back of LCD PCB (Y = 9.06 .. 10.46, right side near header)
+    _add_box(bm, (13.0, lcd_pcb_y1 + 0.70, 48.0), (2.9, 1.40, 1.8), mat_idx=6, bevel=0.06)
+    _add_box(bm, (13.0, lcd_pcb_y1 + 0.60, 39.0), (2.9, 1.20, 1.8), mat_idx=6, bevel=0.06)
     for dz in (44.0, 41.8, 36.2, 34.0):
-        _add_box(bm, (13.0, 8.52, dz), (1.6, 0.54, 0.80), mat_idx=6)
+        _add_box(bm, (13.0, lcd_pcb_y1 + 0.27, dz), (1.6, 0.54, 0.80), mat_idx=6)
 
     # Amber Kapton FPC flex cable looping from left chin of IPS glass around onto back of LCD PCB
-    _add_box(bm, (-27.8, 6.80, 42.84), (2.4, 2.80, 18.0), mat_idx=5, bevel=0.08)
+    _add_box(bm, (-27.8, lcd_pcb_y0 - 0.25, 42.84), (2.4, 2.80, 18.0), mat_idx=5, bevel=0.08)
 
-    # Brushed metal LCD BL frame (51.20 x 2.58 x 35.70, centered X=-3.30, Z=42.84, Y in [4.47, 7.05])
-    _add_box(bm, (-3.30, 5.76, 42.84), (51.20, 2.58, 35.70), mat_idx=2, bevel=0.18)
-    # Glossy obsidian glass front face (50.6 x 0.24 x 35.1, Y in [4.25, 4.49])
-    _add_box(bm, (-3.30, 4.37, 42.84), (50.60, 0.24, 35.10), mat_idx=3, bevel=0.06)
+    # Brushed metal LCD BL frame (51.20 x 2.58 x 35.70, Y in [5.28, 7.86])
+    _add_box(bm, (-3.30, lcd_pcb_y0 - 1.29, 42.84), (51.20, 2.58, 35.70), mat_idx=2, bevel=0.18)
+    # Glossy obsidian glass front face (50.6 x 0.24 x 35.1, Y in [5.06, 5.30])
+    _add_box(bm, (-3.30, lcd_glass_y0 + 0.12, 42.84), (50.60, 0.24, 35.10), mat_idx=3, bevel=0.06)
 
-    # Backlit 4:3 Active IPS Display Plane (40.80 x 30.60 mm, exact GMT020-02-8P center X=-0.54, Z=42.84, Y=4.22)
+    # Backlit 4:3 Active IPS Display Plane (40.80 x 30.60 mm, exact GMT020-02-8P center X=-0.54, Z=42.84, Y=5.03)
     hw, hh = 20.40, 15.30
-    y_scr = 4.22
+    y_scr = lcd_glass_y0 - 0.03
     vs0 = bm.verts.new((-0.54 - hw, y_scr, 42.84 - hh))
     vs1 = bm.verts.new((-0.54 + hw, y_scr, 42.84 - hh))
     vs2 = bm.verts.new((-0.54 + hw, y_scr, 42.84 + hh))

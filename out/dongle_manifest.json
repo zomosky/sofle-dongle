@@ -2,8 +2,8 @@
   "style": "Mini Apple Macintosh 128K (Translucent Frosted PETG Edition)",
   "outer_dimensions_mm": {
     "width": 68.8,
-    "depth": 35.8,
-    "height": 67.5
+    "depth": 36.6,
+    "height": 68.3
   },
   "printable_parts": {
     "mac_front": {
@@ -12,7 +12,7 @@
       "size_mm": [
         68.8,
         18.7,
-        67.5
+        68.3
       ]
     },
     "mac_back": {
@@ -20,8 +20,8 @@
       "stl": "out/stl/mac_back.stl",
       "size_mm": [
         68.8,
-        22.5,
-        67.5
+        23.2,
+        68.3
       ]
     },
     "mac_battery_shield": {
@@ -29,7 +29,7 @@
       "stl": "out/stl/mac_battery_shield.stl",
       "size_mm": [
         63.4,
-        53.2,
+        53.3,
         1.2
       ]
     },
@@ -39,15 +39,15 @@
       "size_mm": [
         17.0,
         8.6,
-        9.2
+        9.9
       ]
     },
     "mac_chin_k23": {
       "step": "out/step/mac_chin_k23.step",
       "stl": "out/stl/mac_chin_k23.stl",
       "size_mm": [
-        4.6,
-        4.6,
+        4.4,
+        4.4,
         10.25
       ]
     },
@@ -56,7 +56,7 @@
       "stl": "out/stl/mac_chin_k4.stl",
       "size_mm": [
         11.6,
-        4.6,
+        4.4,
         10.25
       ]
     },
@@ -73,18 +73,27 @@
       "step": "out/step/mac_power_slider.step",
       "stl": "out/stl/mac_power_slider.stl",
       "size_mm": [
-        6.5,
+        6.6,
         8.2,
-        3.6
+        4.75
       ]
     },
     "mac_reset_pin": {
       "step": "out/step/mac_reset_pin.step",
       "stl": "out/stl/mac_reset_pin.stl",
       "size_mm": [
-        5.8,
-        5.0,
-        4.1
+        6.4,
+        3.55,
+        3.85
+      ]
+    },
+    "mac_usbc_funnel": {
+      "step": "out/step/mac_usbc_funnel.step",
+      "stl": "out/stl/mac_usbc_funnel.stl",
+      "size_mm": [
+        19.2,
+        12.0,
+        10.0
       ]
     },
     "mac_mag_wedge": {
@@ -92,8 +101,8 @@
       "stl": "out/stl/mac_mag_wedge.stl",
       "size_mm": [
         62.0,
-        51.13,
-        14.01
+        51.14,
+        14.2
       ]
     },
     "mac_petg_lens_0p6mm": {
@@ -103,6 +112,33 @@
         44.0,
         34.0,
         0.6
+      ]
+    },
+    "mac_front_opaque": {
+      "step": "out/step/mac_front_opaque.step",
+      "stl": "out/stl/mac_front_opaque.stl",
+      "size_mm": [
+        68.8,
+        18.7,
+        68.3
+      ]
+    },
+    "mac_back_opaque": {
+      "step": "out/step/mac_back_opaque.step",
+      "stl": "out/stl/mac_back_opaque.stl",
+      "size_mm": [
+        68.8,
+        23.2,
+        68.3
+      ]
+    },
+    "mac_light_ring": {
+      "step": "out/step/mac_light_ring.step",
+      "stl": "out/stl/mac_light_ring.stl",
+      "size_mm": [
+        68.6,
+        61.98,
+        1.57
       ]
     }
   }

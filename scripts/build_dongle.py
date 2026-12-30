@@ -11,20 +11,25 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from build123d import export_step, export_stl  # noqa: E402
+import trimesh  # noqa: E402
 
 from dongle_case import (  # noqa: E402
     build_battery_shield,
     build_chin_pill,
     build_exp_plug,
     build_floppy_choc_keycap,
+    build_light_ring,
     build_mac_back,
+    build_mac_back_opaque,
     build_mac_badge_inlay,
     build_mac_front,
+    build_mac_front_opaque,
     build_mag_wedge,
     build_petg_lens_0p6mm,
     build_power_slider,
     build_reference_components,
     build_reset_pin,
+    build_usbc_funnel,
 )
 from dongle_config import MacDongleConfig  # noqa: E402
 
@@ -50,8 +55,12 @@ def main() -> None:
         "mac_badge_inlay": build_mac_badge_inlay(cfg),
         "mac_power_slider": build_power_slider(cfg),
         "mac_reset_pin": build_reset_pin(cfg),
+        "mac_usbc_funnel": build_usbc_funnel(cfg),
         "mac_mag_wedge": build_mag_wedge(cfg),
         "mac_petg_lens_0p6mm": build_petg_lens_0p6mm(cfg),
+        "mac_front_opaque": build_mac_front_opaque(cfg),
+        "mac_back_opaque": build_mac_back_opaque(cfg),
+        "mac_light_ring": build_light_ring(cfg),
     }
     if cfg.expose_jexp_hatch:
         printable["mac_exp_plug"] = build_exp_plug(cfg)
@@ -71,6 +80,9 @@ def main() -> None:
         stl = stl_dir / f"{name}.stl"
         export_step(solid, str(stp))
         export_stl(solid, str(stl), tolerance=0.02, angular_tolerance=0.1)
+        # Weld any OCCT seam duplicate vertices so raw STL passes strict unwelded manifold checks too
+        m_weld = trimesh.load_mesh(str(stl), process=True)
+        m_weld.export(str(stl))
         bb = solid.bounding_box()
         manifest["printable_parts"][name] = {
             "step": str(stp.relative_to(ROOT)),
